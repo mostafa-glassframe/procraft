@@ -273,7 +273,7 @@ object Pc {
     /** The top bar's spacing: its margins, the gaps between its tool and action buttons, and how wide those are. */
     data class BarFit(val margin: Dp, val toolGap: Dp, val actionGap: Dp, val button: Dp) {
         /** The width it takes for the bar's two ends not to meet: the gallery and six actions, five tools. */
-        val needs: Dp get() = margin * 2 + (button + actionGap) * 3 + 30.dp + button * 5 + toolGap * 4
+        val needs: Dp get() = margin * 2 + (button + actionGap) * 4 + 30.dp + button * 5 + toolGap * 4
     }
 
     /** Tighter and tighter, for windows too narrow for the measured steps. */
