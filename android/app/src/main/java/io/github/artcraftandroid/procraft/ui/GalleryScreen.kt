@@ -314,18 +314,29 @@ fun GalleryScreen(vm: CanvasViewModel) {
                     backLit = backLit,
                     onBackPlaced = { dropPlaces.back = it },
                     onBack = { vm.showStack(null) },
-                    onClose = { (context as? androidx.activity.ComponentActivity)?.onBackPressedDispatcher?.onBackPressed() },
+                    // the studio is where the app opens, so the X goes on with the drawing he was in
+                    // rather than out of the app: the most recent project, or the stack it is in
+                    canClose = shownEntries.isNotEmpty(),
+                    onClose = {
+                        when (val first = shownEntries.firstOrNull()) {
+                            is io.github.artcraftandroid.procraft.gallery.Stack -> vm.showStack(first)
+                            is Artwork -> vm.openArtwork(first)
+                            else -> Unit
+                        }
+                    },
                     onDotsPlaced = { dotsCentre = it },
                     onMore = { moreOpen = !moreOpen },
                     canShare = shownEntries.isNotEmpty(),
-                    // what is on screen, as Select's Share would take all of it
+                    // one project, not everything on screen: the most recent, which is the first card,
+                    // and a stack shares its artworks as it does everywhere else
                     onShare = {
-                        if (shownEntries.isNotEmpty()) {
-                            val all = shownEntries.flatMap { e ->
-                                if (e is io.github.artcraftandroid.procraft.gallery.Stack) e.artworks else listOf(e as Artwork)
-                            }
-                            sharing = GalleryShare(all, null, "ProCraft projects")
+                        val first = shownEntries.firstOrNull()
+                        val one = when (first) {
+                            is io.github.artcraftandroid.procraft.gallery.Stack -> first.artworks
+                            is Artwork -> listOf(first)
+                            else -> emptyList()
                         }
+                        if (one.isNotEmpty()) sharing = GalleryShare(one, null, first?.name ?: "ProCraft")
                     },
                 )
             }
@@ -971,6 +982,8 @@ private fun StudioHeader(
     onClose: () -> Unit,
     onDotsPlaced: (Float) -> Unit,
     onMore: () -> Unit,
+    canClose: Boolean,
+    onClose: () -> Unit,
     canShare: Boolean,
     onShare: () -> Unit,
 ) {
@@ -978,10 +991,11 @@ private fun StudioHeader(
         if (stack == null) {
             // the way out of the studio: a round press rather than a word
             Box(
-                Modifier.padding(start = 20.dp, top = 10.dp).size(44.dp).clip(CircleShape).background(Pc.Capsule)
-                    .clickable(onClick = onClose),
+                Modifier.padding(start = 20.dp, top = 10.dp).size(44.dp).clip(CircleShape)
+                    .background(if (canClose) Pc.Capsule else Pc.GalleryPopover)
+                    .clickable(enabled = canClose, onClick = onClose),
                 contentAlignment = Alignment.Center,
-            ) { Icon(PcIcons.Cross, contentDescription = "Close", tint = Pc.GalleryTitle, modifier = Modifier.size(20.dp)) }
+            ) { Icon(PcIcons.Cross, contentDescription = "Close", tint = if (canClose) Pc.GalleryTitle else Pc.GallerySize, modifier = Modifier.size(20.dp)) }
         } else {
             // in a stack the same place goes back to the gallery, as the title row always has
             val touch = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
@@ -2310,12 +2324,8 @@ private fun ProjectsBar(
                     Icon(PcIcons.ChevronDown, contentDescription = null, tint = Pc.GalleryText, modifier = Modifier.size(14.dp))
                 }
             }
-            Spacer(Modifier.width(8.dp))
-            // nothing is archived yet (the trash is the next build), so it says so rather than lying
-            Box(
-                Modifier.height(36.dp).clip(RoundedCornerShape(10.dp)).border(1.dp, Pc.CapsuleEdge, RoundedCornerShape(10.dp)).padding(horizontal = 10.dp),
-                contentAlignment = Alignment.Center,
-            ) { Text("Archived", color = Pc.GallerySize, fontSize = 12.sp) }
+            // (Archived is out of the bar until there is an archive behind it: a control that does
+            // nothing is worse than one that is not there, and the 30-day trash comes with it)
         }
     }
 }
