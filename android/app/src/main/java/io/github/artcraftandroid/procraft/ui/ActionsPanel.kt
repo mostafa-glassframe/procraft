@@ -168,20 +168,13 @@ fun InsertMenu(vm: CanvasViewModel, modifier: Modifier = Modifier) {
     val pageFile = remember { java.io.File(cameraDir, "camera-page.jpg") }
     val photo = remember { FileProvider.getUriForFile(context, context.packageName + ".files", photoFile) }
     val scanUri = remember { FileProvider.getUriForFile(context, context.packageName + ".files", scanFile) }
-    // a scan comes back from the same camera app, then goes through DocumentScan before it goes in
+    // a scan comes back from the same camera app, then opens on the corner screen before it goes in
     var scanning by remember { mutableStateOf(false) }
-    val scanScope = rememberCoroutineScope()
     val takePhoto = androidx.activity.compose.rememberLauncherForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.TakePicture(),
     ) { taken ->
         if (taken && scanning) {
-            scanScope.launch {
-                val made = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                    io.github.artcraftandroid.procraft.canvas.DocumentScan.scan(scanFile, pageFile)
-                }
-                val out = if (made) pageFile else scanFile
-                vm.insertPicture(FileProvider.getUriForFile(context, context.packageName + ".files", out), privately)
-            }
+            ScanAsk.start(scanFile, pageFile, privately)
         } else if (taken) {
             vm.insertPicture(photo, privately)
         }
@@ -300,14 +293,7 @@ fun ActionsPanel(vm: CanvasViewModel, arrowX: Dp, modifier: Modifier = Modifier)
     var scanning by remember { mutableStateOf(false) }
     val takePhoto = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.TakePicture()) { taken ->
         if (taken && scanning) {
-            val into = privately
-            vm.viewModelScope.launch {
-                val made = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                    io.github.artcraftandroid.procraft.canvas.DocumentScan.scan(scanFile, pageFile)
-                }
-                val out = if (made) pageFile else scanFile
-                vm.insertPicture(FileProvider.getUriForFile(context, context.packageName + ".files", out), into)
-            }
+            ScanAsk.start(scanFile, pageFile, privately)
         } else if (taken) {
             vm.insertPicture(photo, privately)
         }
