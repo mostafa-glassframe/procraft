@@ -979,7 +979,6 @@ private fun StudioHeader(
     backLit: Boolean,
     onBackPlaced: (androidx.compose.ui.geometry.Rect) -> Unit,
     onBack: () -> Unit,
-    onClose: () -> Unit,
     onDotsPlaced: (Float) -> Unit,
     onMore: () -> Unit,
     canClose: Boolean,
