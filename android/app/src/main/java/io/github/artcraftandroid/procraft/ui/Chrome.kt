@@ -258,6 +258,15 @@ private fun ActionButtons(vm: CanvasViewModel, fit: Pc.BarFit, upright: Boolean)
 /** The bar's other buttons, out under it while its arrow says so: the panels and the two tools' modes. */
 @Composable
 private fun MoreButtons(vm: CanvasViewModel, fit: Pc.BarFit, upright: Boolean) {
+    // the brushes, in the open: tapping the tool a second time no longer brings them up
+    ActionButton(
+        PcIcons.Brush,
+        "Brushes",
+        fit.button,
+        selected = vm.panel == Panel.BRUSHES,
+        upright = upright,
+        onHold = { ToolHelp.showing.value = "Brushes" to toolWhat("Brushes") },
+    ) { vm.toggle(Panel.BRUSHES) }
     ActionButton(
         PcIcons.Actions,
         "Actions",
@@ -469,7 +478,8 @@ internal fun toolWhat(label: String): String = when (label) {
     "Adjustments" -> "Changes a layer's colours: brightness, hue, saturation and the rest."
     "Selection" -> "Marks part of the canvas, so only that part is painted, moved or adjusted."
     "Transform" -> "Moves, scales, turns and flips a layer or the selection."
-    "Paint" -> "Paints with the brush you picked. Tap it again to open the brushes."
+    "Paint" -> "Paints with the brush you picked. The Brushes button opens the library."
+    "Brushes" -> "The brush library: the brushes you paint with, in sets."
     "Smudge" -> "Drags the colour already on the layer, as a wet finger would."
     "Erase" -> "Takes the layer's colour away, down to nothing."
     "Layers" -> "What the drawing is made of: add, hide, lock and put them in order."
