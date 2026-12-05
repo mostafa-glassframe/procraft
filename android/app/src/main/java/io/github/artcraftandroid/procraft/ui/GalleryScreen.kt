@@ -2313,7 +2313,7 @@ private fun ProjectsBar(
 
 /** One of the two papers a new project can open on: the sheet's own colour, named under it. */
 @Composable
-private fun PaperChoice(name: String, paper: Color, ink: Color, onPick: () -> Unit) {
+private fun androidx.compose.foundation.layout.RowScope.PaperChoice(name: String, paper: Color, ink: Color, onPick: () -> Unit) {
     Column(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).clickable(onClick = onPick), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.fillMaxWidth().height(96.dp).clip(RoundedCornerShape(12.dp)).background(paper).border(1.dp, Pc.CapsuleEdge, RoundedCornerShape(12.dp)))
         Text(name, color = ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp))
