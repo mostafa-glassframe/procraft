@@ -337,6 +337,12 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
 
     private val interfacePrefs = app.getSharedPreferences("interface", android.content.Context.MODE_PRIVATE)
 
+    /** Whether the top bar stands against the window's side instead of lying along its top, kept. */
+    var topBarOnSide by mutableStateOf(interfacePrefs.getBoolean(TOP_BAR_SIDE, false))
+
+    /** The window's size (dp of the interface) as the bars were last told it. */
+    private var barWindow = floatArrayOf(0f, 0f)
+
     /** Whether a mask is current, the colour then the one masks paint with. */
     private var onMask = false
 
@@ -1314,6 +1320,41 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
         interfacePrefs.edit().putBoolean(RIGHT_HANDED, on).apply()
     }
 
+    /**
+     * The top bar stood against the window's side ([on]) or put back along its top, kept. It goes on
+     * the side the side bar is not on, so the two never take the same edge.
+     */
+    fun changeTopBarSide(on: Boolean) {
+        topBarOnSide = on
+        interfacePrefs.edit().putBoolean(TOP_BAR_SIDE, on).apply()
+        val left = io.github.artcraftandroid.procraft.core.LayoutBar.TOP_LEFT
+        val right = io.github.artcraftandroid.procraft.core.LayoutBar.TOP_RIGHT
+        if (!on) {
+            barLayout.unmoveBar(left)
+            barLayout.unmoveBar(right)
+        } else {
+            val long = maxOf(barWindow[0], barWindow[1])
+            val short = minOf(barWindow[0], barWindow[1])
+            if (long > 0f && short > 0f) {
+                // standing, a half runs down the window, so its length is measured against the height
+                for (landscape in listOf(true, false)) {
+                    val w = if (landscape) long else short
+                    val h = if (landscape) short else long
+                    barLayout.setWindow(w, h, layoutLook.snap.coerceAtLeast(EDIT_SNAP))
+                    val thick = io.github.artcraftandroid.procraft.ui.Pc.BarHeight.value
+                    val clear = io.github.artcraftandroid.procraft.ui.Pc.BarFloat.value
+                    val first = io.github.artcraftandroid.procraft.ui.topBarHalfLength(true, h.dp).value
+                    val x = if (rightHanded) clear else w - thick - clear
+                    barLayout.moveBar(left, io.github.artcraftandroid.procraft.core.BarPlace(x, clear, true))
+                    barLayout.moveBar(right, io.github.artcraftandroid.procraft.core.BarPlace(x, clear + first + clear, true))
+                }
+                barLayout.setWindow(barWindow[0], barWindow[1], layoutLook.snap.coerceAtLeast(EDIT_SNAP))
+            }
+        }
+        keepBars()
+        barChanges++
+    }
+
     /** The actions panel's open tab, kept from one session to the next. */
     private var actionsTabState by mutableStateOf(interfacePrefs.getInt(ACTIONS_TAB, 0))
     var actionsTab: Int
@@ -1956,7 +1997,13 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Where [bar] shows while Edit layout moved it (dp of the interface), while a plugin lets the bars be moved; else none: where it always is. */
     fun barMoved(bar: io.github.artcraftandroid.procraft.core.LayoutBar): io.github.artcraftandroid.procraft.core.BarPlace? =
-        barChanges.let { if (layoutLook.edit && barLayout.isMoved(bar)) barLayout.shown(bar) else null }
+        barChanges.let {
+            // Edit layout moves them, and the setting stands the top bar against a side for good
+            val moves = layoutLook.edit ||
+                (topBarOnSide && (bar == io.github.artcraftandroid.procraft.core.LayoutBar.TOP_LEFT ||
+                    bar == io.github.artcraftandroid.procraft.core.LayoutBar.TOP_RIGHT))
+            if (moves && barLayout.isMoved(bar)) barLayout.shown(bar) else null
+        }
 
     /** Which sides of [bar] lie against the window's edges where it shows now, as it is dragged too: square there, round elsewhere. */
     fun barTouching(bar: io.github.artcraftandroid.procraft.core.LayoutBar): io.github.artcraftandroid.procraft.core.BarSides? =
@@ -2026,6 +2073,7 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
     /** The window ([width] by [height], dp of the interface), and [bar] where it always is: [own], [length] along it and [thickness] across. */
     fun tellBar(width: Float, height: Float, bar: io.github.artcraftandroid.procraft.core.LayoutBar, own: io.github.artcraftandroid.procraft.core.BarPlace, length: Float, thickness: Float) {
         val landscape = width >= height
+        barWindow = floatArrayOf(width, height)
         barLayout.setWindow(width, height, layoutLook.snap.coerceAtLeast(EDIT_SNAP))
         barLayout.setCollapsing(layoutLook.collapse)
         barLayout.setBar(bar, own, length, thickness)
@@ -11104,6 +11152,7 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
         /** The window the eyedropper shows (magnified twice), dp across. */
         const val PICK_WINDOW_DP = 54f
         const val RIGHT_HANDED = "right_handed"
+        const val TOP_BAR_SIDE = "top_bar_side"
         const val COLOR_MODE = "color_mode"
         const val COLOUR_MODEL = "colour_model"
 
