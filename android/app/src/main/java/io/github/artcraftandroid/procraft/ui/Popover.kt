@@ -37,6 +37,7 @@ import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInWindow
@@ -338,6 +339,8 @@ private fun PopoverBody(
                 canvas.restore()
             }
             drawPath(outline, paint)
+            // pale glass is only a shade off the paper under it: a hairline holds the panel's edge
+            if (Pc.canvasPale) drawPath(outline, Color(0x1F000000), style = Stroke(1.dp.toPx()))
         },
     ) {
         val inset = when (side) {
