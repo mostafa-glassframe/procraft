@@ -101,7 +101,12 @@ fun TransformNumeric(vm: CanvasViewModel) {
         val left = (if (open.right) at.first + NUMERIC_NODE_GAP else at.first - NUMERIC_NODE_GAP - whole)
             .coerceIn(8.dp, (maxWidth - whole - 8.dp).coerceAtLeast(8.dp))
         val height = tall ?: 0.dp
-        val top = (at.second - height / 2).coerceIn(8.dp, (maxHeight - height - 8.dp).coerceAtLeast(8.dp))
+        // under the top bar, never behind it: this panel used to clamp to 8dp from the window's top,
+        // which put its title and its close control up behind the bar's glass, where a tap landed on
+        // the bar instead of on the cross
+        val belowBar = Pc.barShown + Pc.BarFloatY + 8.dp
+        val top = (at.second - height / 2)
+            .coerceIn(belowBar, (maxHeight - height - 8.dp).coerceAtLeast(belowBar))
         Popover(
             width,
             (at.second - top).coerceIn(28.dp, (height - 28.dp).coerceAtLeast(28.dp)),
