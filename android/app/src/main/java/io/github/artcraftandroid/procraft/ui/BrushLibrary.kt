@@ -1494,10 +1494,6 @@ private fun LibrariesPanel(vm: CanvasViewModel, arrowX: Dp, modifier: Modifier, 
                     }
                 },
             ) {
-                // a way out that can be seen: a tap outside is not one a painter would find
-                Box(Modifier.padding(top = 12.dp).size(41.dp, 40.dp).clickable { vm.closePanels() }, contentAlignment = Alignment.Center) {
-                    Icon(PcIcons.Cross, contentDescription = "Close", tint = Pc.PanelGlyph, modifier = Modifier.requiredSize(30.dp))
-                }
                 Box(Modifier.padding(top = 12.dp).size(41.dp, 40.dp).clickable { adding = true }, contentAlignment = Alignment.Center) {
                     Icon(PcIcons.PlusMedium, contentDescription = "Add", tint = Pc.PanelGlyph, modifier = Modifier.requiredSize(41.dp))
                     LibraryMenu(adding, androidx.compose.ui.graphics.TransformOrigin(1f, 0f), MenuPlace { a, size -> IntOffset(a.right - size.width, a.bottom) }, onDismiss = { adding = false }, overPanel = true) {
