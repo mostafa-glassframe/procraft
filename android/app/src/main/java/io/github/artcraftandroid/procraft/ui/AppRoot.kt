@@ -638,6 +638,8 @@ private fun ScreensShown(vm: CanvasViewModel, keptClear: Clearance) {
             }
             // the gallery zooming into the artwork as it opens, over everything
             ZoomingGallery(vm, overlay = true)
+            // a scanned page being lined up, over everything
+            ScanAdjust(vm)
             if (vm.adjustment == Adjustment.CLONE) ClonePuck(vm)
             if (vm.adjustment == Adjustment.PERSPECTIVE_BLUR) PerspectivePuck(vm)
             if (vm.recoloring) RecolorReticle(vm)
