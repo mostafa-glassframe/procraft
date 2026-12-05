@@ -136,8 +136,6 @@ private val Tabs = listOf(
 /** On a model, its own tab takes Video's place. */
 private val ModelTabs = Tabs.map { if (it.label == "Video") Tab("3D", PcIcons.Tab3D) else it }
 
-/** The actions panel: six tabs of grouped rows (adding, the canvas, sharing, video, preferences, help). */
-@Composable
 /** Whether the bar's + has its choices out: a photo, a file, or the camera. */
 internal object InsertAsk {
     val open = androidx.compose.runtime.mutableStateOf(false)
@@ -181,7 +179,14 @@ fun InsertMenu(vm: CanvasViewModel, modifier: Modifier = Modifier) {
             .padding(vertical = 6.dp),
     ) {
         for ((name, pick) in listOf<Pair<String, () -> Unit>>(
-            "Photo or video" to { privately = false; pickPhoto.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageAndVideo)) },
+            "Photo or video" to {
+                privately = false
+                pickPhoto.launch(
+                    androidx.activity.result.PickVisualMediaRequest(
+                        androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageAndVideo,
+                    ),
+                )
+            },
             "File" to { privately = false; pickFile.launch(arrayOf("image/*", "video/*")) },
             "Camera" to { privately = false; runCatching { takePhoto.launch(photo) } },
         )) {
@@ -189,12 +194,14 @@ fun InsertMenu(vm: CanvasViewModel, modifier: Modifier = Modifier) {
                 Modifier.fillMaxWidth().clickable { pick() }.padding(horizontal = 18.dp, vertical = 13.dp),
                 contentAlignment = Alignment.CenterStart,
             ) {
-                Text(name, color = SliderPanelInk, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                Text(name, color = Pc.BarText, fontSize = 15.sp, fontWeight = FontWeight.Medium)
             }
         }
     }
 }
 
+/** The actions panel: six tabs of grouped rows (adding, the canvas, sharing, video, preferences, help). */
+@Composable
 fun ActionsPanel(vm: CanvasViewModel, arrowX: Dp, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
