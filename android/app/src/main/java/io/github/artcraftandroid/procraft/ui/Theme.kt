@@ -112,6 +112,8 @@ object Pc {
     /** The shadow the glass casts on the canvas under it. */
     val BarGlassShadow: Color get() = pick(0x66000000, 0x2E000000)
     /** How far the bar's glass floats in from the window's edges, and from its own top and bottom. */
+    // the bar's corners: a real radius rather than a capsule, which is what read as the 2013 toolbar
+    val BarCornerRadius = 16.dp
     val BarFloat = 9.dp
     val BarFloatY = 5.dp
     val BarText: Color get() = pick(0xFFAAAAAA, 0xFF3B3B3B)
@@ -129,13 +131,13 @@ object Pc {
     val BarTileSize = 32.dp
     val BarTileGlyphSize = 20.dp
 
-    val BarHeight = 44.dp
+    val BarHeight = 50.dp
     val BarMargin = 40.dp
-    val BarButtonWidth = 44.dp
+    val BarButtonWidth = 38.dp
     val BarButtonHeight = 38.dp
     val GalleryWidth = 58.dp
     val ActionDiscSize = 32.dp
-    val ColorDot = 31.dp
+    val ColorDot = 28.dp
 
     // the panels hanging from the top bar
     val PopoverFill: Color get() = panelPick(0xFF383838, 0xFFE6E6E6)
