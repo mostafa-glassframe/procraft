@@ -298,7 +298,7 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
     /** The paint colour as hue (0..1), saturation and brightness. */
     var hue by mutableFloatStateOf(DEFAULT_HUE)
         private set
-    var saturation by mutableFloatStateOf(1f)
+    var saturation by mutableFloatStateOf(0f)
         private set
     var brightness by mutableFloatStateOf(1f)
         private set
@@ -2243,7 +2243,9 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
 
     var layers by mutableStateOf<List<LayerInfo>>(emptyList())
         private set
-    var background by mutableStateOf(BackgroundInfo(1f, 1f, 1f, true))
+    // a new drawing opens on black paper: easier on the eye, and the pen opens white to suit it
+    // (white paper is still there in the canvas's own background colour)
+    var background by mutableStateOf(BackgroundInfo(0f, 0f, 0f, true))
         private set
     var canUndo by mutableStateOf(false)
         private set
