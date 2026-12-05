@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -137,6 +138,63 @@ private val ModelTabs = Tabs.map { if (it.label == "Video") Tab("3D", PcIcons.Ta
 
 /** The actions panel: six tabs of grouped rows (adding, the canvas, sharing, video, preferences, help). */
 @Composable
+/** Whether the bar's + has its choices out: a photo, a file, or the camera. */
+internal object InsertAsk {
+    val open = androidx.compose.runtime.mutableStateOf(false)
+}
+
+/**
+ * What the bar's + brings in, in a small card under it: one tap from the canvas rather than a trip
+ * through the Actions panel. A choice closes it; so does tapping + again.
+ */
+@Composable
+fun InsertMenu(vm: CanvasViewModel, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    var privately by remember { mutableStateOf(false) }
+    val pickPhoto = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia(),
+    ) { uri ->
+        uri?.let { vm.insertPicture(it, privately) }
+        InsertAsk.open.value = false
+    }
+    val pickFile = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        uri?.let { vm.insertPicture(it, privately) }
+        InsertAsk.open.value = false
+    }
+    // the camera writes its picture to a file of ours, which goes in like a photo
+    val photo = remember {
+        val dir = java.io.File(context.cacheDir, "exports").apply { mkdirs() }
+        FileProvider.getUriForFile(context, context.packageName + ".files", java.io.File(dir, "camera.jpg"))
+    }
+    val takePhoto = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.TakePicture(),
+    ) { taken ->
+        if (taken) vm.insertPicture(photo, privately)
+        InsertAsk.open.value = false
+    }
+    val shape = RoundedCornerShape(20.dp)
+    Column(
+        modifier.widthIn(max = 260.dp).clip(shape).background(Pc.GlassMenu)
+            .border(1.dp, Pc.GlassMenuEdge, shape)
+            .padding(vertical = 6.dp),
+    ) {
+        for ((name, pick) in listOf<Pair<String, () -> Unit>>(
+            "Photo or video" to { privately = false; pickPhoto.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageAndVideo)) },
+            "File" to { privately = false; pickFile.launch(arrayOf("image/*", "video/*")) },
+            "Camera" to { privately = false; runCatching { takePhoto.launch(photo) } },
+        )) {
+            Box(
+                Modifier.fillMaxWidth().clickable { pick() }.padding(horizontal = 18.dp, vertical = 13.dp),
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                Text(name, color = SliderPanelInk, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+            }
+        }
+    }
+}
+
 fun ActionsPanel(vm: CanvasViewModel, arrowX: Dp, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
