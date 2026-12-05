@@ -1847,7 +1847,7 @@ private fun ThumbnailImage(image: ImageBitmap, name: String, scale: ContentScale
 // as measured: a thumbnail's shadow dropped below it, and the rim round it
 private val ThumbShadowDrop = 5.dp
 private val ThumbShadow get() = if (Pc.light) Color(0x1D000000) else Color(0x45000000)
-private val ThumbRim get() = if (Pc.light) Color(0xFFBEBEBE) else Color(0xFF424242)
+private val ThumbRim get() = if (Pc.light) Color(0xFFB0B0B0) else Color(0xFF6E6E6E)
 
 /** The thumbnails last decoded, by file: shown while one loads again. */
 private val ThumbnailsShown = android.util.LruCache<String, ImageBitmap>(64)
@@ -1884,9 +1884,11 @@ private fun Thumbnail(a: Artwork, version: Int, chosen: Boolean? = null, wash: B
                 }
             }
             .clip(RoundedCornerShape(8.dp))
-            // a picture with its background hidden shows the gallery through it (white while it loads)
-            .background(if (image == null) Color.White else Pc.GalleryBackground)
-            .border(1.dp, ThumbRim, RoundedCornerShape(8.dp)),
+            // the card round the artwork is clear with a grey edge: what the drawing leaves empty
+            // shows the gallery's black through it, and the picture sits in from the frame
+            .border(1.5.dp, ThumbRim, RoundedCornerShape(8.dp))
+            .background(if (image == null) Color.White else Color.Transparent)
+            .padding(6.dp),
     ) {
         image?.let { ThumbnailImage(it, a.name, ContentScale.FillBounds) }
         // blue while an artwork dragged over it would be stacked with it
