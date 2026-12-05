@@ -1,16 +1,21 @@
 package io.github.artcraftandroid.procraft.ui
 
 import android.graphics.BlurMaskFilter
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -20,6 +25,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.material3.Icon
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
@@ -39,6 +46,12 @@ import androidx.compose.ui.layout.positionOnScreen
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+
+/**
+ * Closes the panel a popover shows. Every panel draws its own close control from here, in its top
+ * corner and over its content, so a panel that covers the button which opened it can still be shut.
+ */
+val LocalPanelClose = staticCompositionLocalOf<(() -> Unit)?> { null }
 
 /** Where frosted panels are told about: on the canvas screen only, which has a canvas behind them. */
 val LocalBackdrops = staticCompositionLocalOf<Backdrops?> { null }
@@ -334,7 +347,12 @@ private fun PopoverBody(
             ArrowSide.RIGHT -> Modifier.padding(end = Pc.ArrowHeight)
             ArrowSide.NONE -> Modifier
         }
-        Column(inset.clip(RoundedCornerShape(corner)).takingItsPresses(), content = content)
+        // every panel carries its own close control: the button that opened it may be under it
+        val close = LocalPanelClose.current.takeIf { fill == null && !window }
+        Box(inset.clip(RoundedCornerShape(corner)).takingItsPresses()) {
+            Column(content = content)
+            if (close != null) PanelCloseButton(close, Modifier.align(Alignment.TopEnd).padding(top = 7.dp, end = 7.dp))
+        }
     }
 }
 
@@ -362,4 +380,15 @@ fun popoverPlace(width: Dp, buttonCentreX: Dp, screenWidth: Dp, minLeft: Dp = Pc
     val furthest = screenWidth - minRight - width
     val left = if (furthest >= minLeft) (tip - width / 2).coerceIn(minLeft, furthest) else ((screenWidth - width) / 2).coerceAtLeast(0.dp)
     return PopoverPlace(left, tip - left)
+}
+
+/** A panel's own close control: a small disc with a cross, drawn over the panel's content. */
+@Composable
+internal fun PanelCloseButton(onClose: () -> Unit, modifier: Modifier = Modifier) {
+    Box(
+        modifier.size(Pc.PanelCloseSize).clip(CircleShape).background(Pc.PanelCloseFill).clickable(onClick = onClose),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(PcIcons.Cross, contentDescription = "Close", tint = Pc.PanelGlyph, modifier = Modifier.requiredSize(15.dp))
+    }
 }
