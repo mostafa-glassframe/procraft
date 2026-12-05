@@ -76,10 +76,10 @@ import kotlin.math.roundToInt
 // light: the band see-through (241 over white, 228 over the surround), the panel near white
 // translucent over the canvas (as measured over white and over a colour)
 private val ModeBar get() = if (Pc.light) Color(0xD6EEEEEE) else Color(0xD63B3B3B)
-private val ModeText get() = if (Pc.light) Color(0xFF6A6A6A) else Color(0xFFC5C5C5)
+private val ModeText get() = if (Pc.canvasPale) Pc.PanelInkDim else if (Pc.light) Color(0xFF6A6A6A) else Color(0xFFC5C5C5)
 private val HsbPanelFill get() = if (Pc.light) Color(0xF7F1F1F1) else Color(0xF71E1E1E)
-private val HsbLabel get() = if (Pc.light) Color(0xFF595959) else Color(0xFF808080)
-private val HsbValue get() = if (Pc.light) Color(0xFF363636) else Color(0xFFEDEDED)
+private val HsbLabel get() = if (Pc.canvasPale) Pc.PanelInkDim else if (Pc.light) Color(0xFF595959) else Color(0xFF808080)
+private val HsbValue get() = if (Pc.canvasPale) Pc.PanelInk else if (Pc.light) Color(0xFF363636) else Color(0xFFEDEDED)
 
 /** A row of the adjustments menu's groups. */
 @Composable
@@ -758,7 +758,7 @@ private val GradientName get() = if (Pc.light) Color(0xFF5D5D5D) else Color(0xFF
 data class GradientPreset(val name: String, val stops: List<Pair<Float, Long>>)
 
 private val MenuButton get() = if (Pc.light) Color(0xFFFFFFFF) else Color(0xFF3B3B3B)
-private val MenuButtonText get() = if (Pc.light) Color(0xFF414141) else Color(0xFFD8D8D8)
+private val MenuButtonText get() = if (Pc.canvasPale) Pc.PanelInk else if (Pc.light) Color(0xFF414141) else Color(0xFFD8D8D8)
 
 /**
  * The menu a tap on the canvas opens during an adjustment: apply above, undo to the left, preview
@@ -1281,7 +1281,7 @@ internal fun OptionSlider(label: String, value: Float, shown: String, width: Dp,
     }
 }
 
-private val ModesText get() = if (Pc.light) Color(0xFF3B3B3B) else Color(0xFFD0D0D0)
+private val ModesText get() = if (Pc.canvasPale) Pc.PanelInk else if (Pc.light) Color(0xFF3B3B3B) else Color(0xFFD0D0D0)
 private val ValueChip get() = if (Pc.light) Color(0xFFFFFFFF) else Color(0xFF2A2A2A)
 
 private fun GlitchKind.icon() = when (this) {
