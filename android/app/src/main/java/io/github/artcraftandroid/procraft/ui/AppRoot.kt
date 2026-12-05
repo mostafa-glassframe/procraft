@@ -73,6 +73,8 @@ private fun Screens(vm: CanvasViewModel, keptClear: Clearance) {
 @Composable
 private fun ScreensShown(vm: CanvasViewModel, keptClear: Clearance) {
     if (vm.screen == Screen.GALLERY) {
+        // the gallery has its own ground: the panels there keep the phone's own treatment
+        androidx.compose.runtime.SideEffect { Pc.canvasPale = false }
         ZoomingGallery(vm, overlay = false)
         // a share from the gallery shows its card there, and a file brought in its own
         ExportProgress(vm.exportShown, vm::cancelExport)
@@ -80,6 +82,13 @@ private fun ScreensShown(vm: CanvasViewModel, keptClear: Clearance) {
         PluginOfferAlert(vm)
         WrongBuildAlert(vm)
         return
+    }
+    // the panels follow the paper under them, not the phone's own theme: over light paper they are
+    // pale with dark ink, over a dark canvas dark with light ink (see Pc.canvasPale)
+    val paper = vm.background
+    androidx.compose.runtime.SideEffect {
+        val luminance = 0.2126f * paper.r + 0.7152f * paper.g + 0.0722f * paper.b
+        Pc.canvasPale = paper.visible && luminance > 0.5f
     }
     // back asks before the drawing is left for the gallery
     var leaveAsking by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
