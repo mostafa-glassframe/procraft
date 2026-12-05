@@ -1,6 +1,8 @@
 package io.github.artcraftandroid.procraft.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.input.pointer.AwaitPointerEventScope
@@ -146,21 +148,66 @@ private const val REPEAT_LOOK_MS = 16L
 @Composable
 fun TopBar(vm: CanvasViewModel, modifier: Modifier = Modifier, drop: Dp = 0.dp) {
     // (a press on the bar between its buttons is the bar's: never a dot on the canvas, nor a colour picked)
-    BoxWithConstraints(modifier.fillMaxWidth().height(Pc.BarHeight + drop).background(Pc.Bar).keepsItsTouches().padding(top = drop)) {
-        val fit = Pc.barFit(maxWidth)
+    val more = BarMore.open.value
+    BoxWithConstraints(
+        modifier.fillMaxWidth().height(Pc.BarHeight + drop + if (more) Pc.BarHeight + 6.dp else 0.dp)
+            .keepsItsTouches().padding(top = drop),
+    ) {
+        val fit = Pc.barFit(maxWidth - Pc.BarFloat * 2)
+        // the bar's glass: a rounded pane floating clear of the window's edges, the canvas showing
+        // through it, its edge lit and a shadow under it
+        val shape = RoundedCornerShape(Pc.BarHeight / 2)
+        Box(
+            Modifier.align(Alignment.TopCenter).fillMaxWidth().height(Pc.BarHeight)
+                .padding(horizontal = Pc.BarFloat, vertical = Pc.BarFloatY)
+                .shadow(12.dp, shape, ambientColor = Pc.BarGlassShadow, spotColor = Pc.BarGlassShadow)
+                .clip(shape)
+                .background(Brush.verticalGradient(listOf(Pc.BarGlassTop, Pc.BarGlassBottom)))
+                .border(1.dp, Pc.BarGlassEdge, shape),
+        )
         Row(
-            Modifier.align(Alignment.CenterStart).padding(start = fit.margin),
+            Modifier.align(Alignment.CenterStart).padding(start = Pc.BarFloat + fit.margin),
             horizontalArrangement = Arrangement.spacedBy(fit.actionGap),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             ActionButtons(vm, fit, upright = false)
         }
         Row(
-            Modifier.align(Alignment.CenterEnd).padding(end = fit.margin),
+            Modifier.align(Alignment.CenterEnd).padding(end = Pc.BarFloat + fit.margin),
             horizontalArrangement = Arrangement.spacedBy(fit.toolGap),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             ToolButtons(vm, fit, upright = false)
+        }
+        // the small arrow in the middle: the bar's other buttons come out under it, and go again
+        Box(
+            Modifier.align(Alignment.Center).size(30.dp).clip(CircleShape)
+                .tap { BarMore.open.value = !more },
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                PcIcons.ChevronDown,
+                contentDescription = if (more) "Hide the other tools" else "Show the other tools",
+                tint = Pc.BarGlyph,
+                modifier = Modifier.requiredSize(20.dp).graphicsLayer { rotationZ = if (more) 180f else 0f },
+            )
+        }
+        if (more) {
+            val pane = RoundedCornerShape(Pc.BarHeight / 2)
+            Row(
+                Modifier.align(Alignment.TopCenter).padding(top = Pc.BarHeight - Pc.BarFloatY + 4.dp)
+                    .shadow(12.dp, pane, ambientColor = Pc.BarGlassShadow, spotColor = Pc.BarGlassShadow)
+                    .clip(pane)
+                    .background(Brush.verticalGradient(listOf(Pc.BarGlassTop, Pc.BarGlassBottom)))
+                    .border(1.dp, Pc.BarGlassEdge, pane)
+                    .keepsItsTouches()
+                    .height(Pc.BarHeight)
+                    .padding(horizontal = TopBarHalfEnd),
+                horizontalArrangement = Arrangement.spacedBy(fit.actionGap),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                MoreButtons(vm, fit, upright = false)
+            }
         }
     }
 }
@@ -168,15 +215,39 @@ fun TopBar(vm: CanvasViewModel, modifier: Modifier = Modifier, drop: Dp = 0.dp) 
 /** Gallery and the actions: the top bar's left half, each button turned to stand in a column while [upright]. */
 @Composable
 private fun ActionButtons(vm: CanvasViewModel, fit: Pc.BarFit, upright: Boolean) {
-    val gallery = if (upright) Modifier.size(Pc.BarButtonHeight, Pc.GalleryWidth) else Modifier.size(Pc.GalleryWidth, Pc.BarButtonHeight)
-    Box(gallery.tap { vm.closeArtwork() }, contentAlignment = if (upright) Alignment.Center else Alignment.CenterStart) {
-        // upright, the word reads up the column
-        // level with the buttons' icons: the word's own line box sits a little high in the bar
-        val turned = if (upright) Modifier.requiredSize(Pc.GalleryWidth, Pc.BarButtonHeight).graphicsLayer { rotationZ = -90f } else Modifier.offset(y = 2.dp)
-        Box(turned, contentAlignment = Alignment.CenterStart) {
-            Text("Gallery", color = Pc.BarText, fontSize = 18.sp, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false)
-        }
-    }
+    // the way back to the gallery: a picture rather than the word it used to be, so undo and redo fit
+    ActionButton(
+        PcIcons.MenuPhoto,
+        "Gallery",
+        fit.button,
+        glyph = 40.dp,
+        upright = upright,
+        onHold = { ToolHelp.showing.value = "Gallery" to toolWhat("Gallery") },
+    ) { vm.closeArtwork() }
+    // undo and redo in the bar where they are seen, dimmed while there is nothing to undo or redo
+    ActionButton(
+        PcIcons.Undo,
+        "Undo",
+        fit.button,
+        glyph = 40.dp,
+        upright = upright,
+        enabled = vm.canUndo,
+        onHold = { ToolHelp.showing.value = "Undo" to toolWhat("Undo") },
+    ) { vm.undo() }
+    ActionButton(
+        PcIcons.Redo,
+        "Redo",
+        fit.button,
+        glyph = 40.dp,
+        upright = upright,
+        enabled = vm.canRedo,
+        onHold = { ToolHelp.showing.value = "Redo" to toolWhat("Redo") },
+    ) { vm.redo() }
+}
+
+/** The bar's other buttons, out under it while its arrow says so: the panels and the two tools' modes. */
+@Composable
+private fun MoreButtons(vm: CanvasViewModel, fit: Pc.BarFit, upright: Boolean) {
     ActionButton(
         PcIcons.Actions,
         "Actions",
@@ -248,7 +319,7 @@ val TopBarHalfEnd = 10.dp
 fun topBarHalfLength(left: Boolean, barWidth: Dp): Dp {
     val fit = Pc.barFit(barWidth)
     return if (left) {
-        TopBarHalfEnd * 2 + Pc.GalleryWidth + (fit.button + fit.actionGap) * 4
+        TopBarHalfEnd * 2 + (fit.button + fit.actionGap) * 3
     } else {
         TopBarHalfEnd * 2 + fit.button * 5 + fit.toolGap * 4
     }
@@ -334,15 +405,21 @@ private fun ActionButton(
     glyph: Dp = 36.dp,
     upright: Boolean = false,
     onHold: (() -> Unit)? = null,
+    enabled: Boolean = true,
     onClick: () -> Unit = {},
 ) {
-    val lit = animateHighlight(selected)
+    val lit = animateHighlight(selected && enabled)
     val k = Pc.barGlyphScale(width)
-    val touch = if (onHold != null) Modifier.tapOrHold(onClick, onHold) else Modifier.tap(onClick = onClick)
+    val touch = when {
+        !enabled -> Modifier.tap { }
+        onHold != null -> Modifier.tapOrHold(onClick, onHold)
+        else -> Modifier.tap(onClick = onClick)
+    }
     Box(Modifier.buttonSize(width, upright).then(touch), contentAlignment = Alignment.Center) {
         Box(Modifier.size(Pc.ActionDiscSize * k).clip(CircleShape).background(lerp(Pc.ActionDisc, Pc.BarGlyphSelected, lit)))
-        // the glyphs are drawn in a 44 frame, shown [glyph] across (most 36)
-        Icon(icon, contentDescription = label, tint = lerp(Pc.ActionGlyph, Color.White, lit), modifier = Modifier.requiredSize(glyph * k))
+        // the glyphs are drawn in a 44 frame, shown [glyph] across (most 36); dimmed with nothing to do
+        val ink = if (enabled) lerp(Pc.ActionGlyph, Color.White, lit) else Pc.ActionGlyph.copy(alpha = 0.3f)
+        Icon(icon, contentDescription = label.takeIf { enabled }, tint = ink, modifier = Modifier.requiredSize(glyph * k))
     }
 }
 
@@ -371,6 +448,11 @@ internal object ToolHelp {
     val showing = androidx.compose.runtime.mutableStateOf<Pair<String, String>?>(null)
 }
 
+/** Whether the bar's other buttons are out under it: the arrow in its middle opens and closes them. */
+internal object BarMore {
+    val open = androidx.compose.runtime.mutableStateOf(false)
+}
+
 /** What a tool's button says when it is held: what the tool does, in a line or two. */
 internal fun toolWhat(label: String): String = when (label) {
     "Actions" -> "Everything else: bring in a photo or a file, add text, crop, guides, export and share."
@@ -381,6 +463,9 @@ internal fun toolWhat(label: String): String = when (label) {
     "Smudge" -> "Drags the colour already on the layer, as a wet finger would."
     "Erase" -> "Takes the layer's colour away, down to nothing."
     "Layers" -> "What the drawing is made of: add, hide, lock and put them in order."
+    "Gallery" -> "Back to the gallery, where the drawings are kept. The one open is saved as it is."
+    "Undo" -> "Takes back the last thing you did. Dimmed when there is nothing to take back."
+    "Redo" -> "Puts back what undo took away. Dimmed when there is nothing to put back."
     else -> ""
 }
 
