@@ -131,6 +131,9 @@ object Pc {
     val ArrowShift = 2.dp
     val PanelTitle: Color get() = pick(0xFFC7C7C7, 0xFF393939)
     val PanelGlyph: Color get() = pick(0xFFC8C8C8, 0xFF393939)
+    /** A panel's own close control: the disc behind its cross, and its size. */
+    val PanelCloseFill: Color get() = pick(0x1FFFFFFF, 0x14000000)
+    val PanelCloseSize = 30.dp
     val ChevronDisc: Color get() = pick(0xFF4C4C4C, 0xFFCFCFCF)
     val ChevronGlyph: Color get() = pick(0xFF2E2E2E, 0xFFE6E6E6)
     // a little white over the panel, so they follow its frosting
