@@ -19,6 +19,8 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -174,8 +176,22 @@ private fun ActionButtons(vm: CanvasViewModel, fit: Pc.BarFit, upright: Boolean)
             Text("Gallery", color = Pc.BarText, fontSize = 18.sp, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false)
         }
     }
-    ActionButton(PcIcons.Actions, "Actions", fit.button, selected = vm.panel == Panel.ACTIONS, upright = upright) { vm.toggle(Panel.ACTIONS) }
-    ActionButton(PcIcons.Adjustments, "Adjustments", fit.button, selected = vm.panel == Panel.ADJUSTMENTS || vm.adjustment != null || vm.opacityLayer != null || vm.recoloring, upright = upright) { vm.adjustmentsPressed() }
+    ActionButton(
+        PcIcons.Actions,
+        "Actions",
+        fit.button,
+        selected = vm.panel == Panel.ACTIONS,
+        upright = upright,
+        onHold = { ToolHelp.showing.value = "Actions" to toolWhat("Actions") },
+    ) { vm.toggle(Panel.ACTIONS) }
+    ActionButton(
+        PcIcons.Adjustments,
+        "Adjustments",
+        fit.button,
+        selected = vm.panel == Panel.ADJUSTMENTS || vm.adjustment != null || vm.opacityLayer != null || vm.recoloring,
+        upright = upright,
+        onHold = { ToolHelp.showing.value = "Adjustments" to toolWhat("Adjustments") },
+    ) { vm.adjustmentsPressed() }
     // lit while the selection tool is open, or while something is selected; held, it selects
     // again the selection last made
     ActionButton(
@@ -185,9 +201,17 @@ private fun ActionButtons(vm: CanvasViewModel, fit: Pc.BarFit, upright: Boolean)
         selected = vm.selecting || vm.hasSelection,
         glyph = 33.dp,
         upright = upright,
-        onHold = { vm.reloadSelection() },
+        onHold = { ToolHelp.showing.value = "Selection" to toolWhat("Selection") },
     ) { vm.toggleSelecting() }
-    ActionButton(PcIcons.Transform, "Transform", fit.button, selected = vm.transforming, glyph = 44.dp, upright = upright) { vm.toggleTransform() }
+    ActionButton(
+        PcIcons.Transform,
+        "Transform",
+        fit.button,
+        selected = vm.transforming,
+        glyph = 44.dp,
+        upright = upright,
+        onHold = { ToolHelp.showing.value = "Transform" to toolWhat("Transform") },
+    ) { vm.toggleTransform() }
 }
 
 /** The tools, Layers and the colour: the top bar's right half, standing in a column while [upright]. */
@@ -201,18 +225,18 @@ private fun ToolButtons(vm: CanvasViewModel, fit: Pc.BarFit, upright: Boolean) {
         "Paint",
         fit.button,
         selected = vm.adjustPencil || (!panelOpen && vm.tool == ToolKind.PAINT),
-        onHold = { vm.toolHeld(ToolKind.PAINT) },
+        onHold = { ToolHelp.showing.value = "Paint" to toolWhat("Paint") },
         upright = upright,
     ) {
         vm.toolPressed(ToolKind.PAINT)
     }
-    ToolButton(PcIcons.Smudge, "Smudge", fit.button, selected = !panelOpen && vm.tool == ToolKind.SMUDGE, onHold = { vm.toolHeld(ToolKind.SMUDGE) }, upright = upright) {
+    ToolButton(PcIcons.Smudge, "Smudge", fit.button, selected = !panelOpen && vm.tool == ToolKind.SMUDGE, onHold = { ToolHelp.showing.value = "Smudge" to toolWhat("Smudge") }, upright = upright) {
         vm.toolPressed(ToolKind.SMUDGE)
     }
-    ToolButton(PcIcons.Erase, "Erase", fit.button, selected = !panelOpen && vm.tool == ToolKind.ERASE, onHold = { vm.toolHeld(ToolKind.ERASE) }, upright = upright) {
+    ToolButton(PcIcons.Erase, "Erase", fit.button, selected = !panelOpen && vm.tool == ToolKind.ERASE, onHold = { ToolHelp.showing.value = "Erase" to toolWhat("Erase") }, upright = upright) {
         vm.toolPressed(ToolKind.ERASE)
     }
-    ToolButton(PcIcons.Layers, "Layers", fit.button, selected = vm.panel == Panel.LAYERS, upright = upright) { vm.toggle(Panel.LAYERS) }
+    ToolButton(PcIcons.Layers, "Layers", fit.button, selected = vm.panel == Panel.LAYERS, onHold = { ToolHelp.showing.value = "Layers" to toolWhat("Layers") }, upright = upright) { vm.toggle(Panel.LAYERS) }
     ColorButton(vm, fit.button, upright)
 }
 
@@ -335,6 +359,61 @@ private fun ToolButton(icon: ImageVector, label: String, width: Dp, selected: Bo
     Box(Modifier.buttonSize(width, upright).then(touch), contentAlignment = Alignment.Center) {
         // a 44 frame shown as it is, over the 38 tall button
         Icon(icon, contentDescription = label, tint = lerp(Pc.BarGlyph, Pc.BarGlyphSelected, animateHighlight(selected)), modifier = Modifier.requiredSize(44.dp * Pc.barGlyphScale(width)))
+    }
+}
+
+/**
+ * The tool a button is explaining now, if one is: its name and what it does, shown in a card under
+ * the top bar. A button held sets it; the card clears it, tapped or a few seconds later.
+ */
+internal object ToolHelp {
+    val showing = androidx.compose.runtime.mutableStateOf<Pair<String, String>?>(null)
+}
+
+/** What a tool's button says when it is held: what the tool does, in a line or two. */
+internal fun toolWhat(label: String): String = when (label) {
+    "Actions" -> "Everything else: bring in a photo or a file, add text, crop, guides, export and share."
+    "Adjustments" -> "Changes a layer's colours: brightness, hue, saturation and the rest."
+    "Selection" -> "Marks part of the canvas, so only that part is painted, moved or adjusted."
+    "Transform" -> "Moves, scales, turns and flips a layer or the selection."
+    "Paint" -> "Paints with the brush you picked. Tap it again to open the brushes."
+    "Smudge" -> "Drags the colour already on the layer, as a wet finger would."
+    "Erase" -> "Takes the layer's colour away, down to nothing."
+    "Layers" -> "What the drawing is made of: add, hide, lock and put them in order."
+    else -> ""
+}
+
+/** How long a tool's explanation stays up, milliseconds. */
+private const val TOOL_HELP_MILLIS = 5200L
+
+/**
+ * A tool explained, in a small card under the top bar: its name over what it does. Tapped, or after
+ * [TOOL_HELP_MILLIS], it goes.
+ */
+@Composable
+internal fun ToolHelpCard(name: String, what: String, onDismiss: () -> Unit, modifier: Modifier = Modifier) {
+    androidx.compose.runtime.LaunchedEffect(name) {
+        delay(TOOL_HELP_MILLIS)
+        onDismiss()
+    }
+    Box(
+        modifier.padding(horizontal = 14.dp).widthIn(max = 340.dp)
+            .clip(RoundedCornerShape(18.dp)).background(SliderPanelFill)
+            .border(1.dp, Pc.GlassMenuEdge, RoundedCornerShape(18.dp))
+            // a tap on it keeps it out of the canvas's way
+            .tap(onClick = onDismiss)
+            .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 13.dp),
+    ) {
+        Column {
+            Text(name, color = SliderPanelInk, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Text(
+                what,
+                color = SliderPanelInk.copy(alpha = 0.72f),
+                fontSize = 13.sp,
+                lineHeight = 18.sp,
+                modifier = Modifier.padding(top = 5.dp),
+            )
+        }
     }
 }
 
