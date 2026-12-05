@@ -133,6 +133,8 @@ private const val SLOW_OPENING_MS = 500L
 @Composable
 fun GalleryScreen(vm: CanvasViewModel) {
     var newCanvas by remember { mutableStateOf(false) }
+    // back on the gallery's own page: asked before the app closes
+    var leavingApp by remember { mutableStateOf(false) }
     // where each stack's cell is (window pixels), for its artworks to fly out of as it opens
     val stackCellAt = remember { mutableMapOf<String, androidx.compose.ui.geometry.Rect>() }
     var renaming by remember { mutableStateOf<Artwork?>(null) }
@@ -189,7 +191,14 @@ fun GalleryScreen(vm: CanvasViewModel) {
     val photo = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia()) { uri ->
         uri?.let(vm::newFromPicture)
     }
-    if (vm.openStack != null && !selecting) BackHandler { vm.showStack(null) }
+    // back: out of Select, out of a stack; on the gallery's own page it asks before the app closes
+    BackHandler {
+        when {
+            selecting -> endSelecting()
+            vm.openStack != null -> vm.showStack(null)
+            else -> leavingApp = true
+        }
+    }
     // the band kept clear of the status bar and camera in the gallery's own colour
     ClearBandShows(Pc.GalleryBackground)
     BoxWithConstraints(Modifier.fillMaxSize().background(Pc.GalleryBackground)) {
@@ -802,6 +811,20 @@ fun GalleryScreen(vm: CanvasViewModel) {
         RecoveryProgress(recovery, recovered)
     }
 
+    // back on the gallery: asked before the app closes
+    Alert(
+        if (leavingApp) true else null,
+        title = { "Leave ProCraft?" },
+        message = { "The app closes. Your drawings stay in the gallery." },
+        action = "Leave",
+        cancel = "Stay",
+        destructive = false,
+        onCancel = { leavingApp = false },
+        onAction = {
+            leavingApp = false
+            context.activity()?.finish()
+        },
+    )
     // deleting what Select picked (a stack with its artworks), or one swiped to
     Alert(
         deletingSelected,
