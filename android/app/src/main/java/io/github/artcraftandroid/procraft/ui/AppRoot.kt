@@ -81,6 +81,8 @@ private fun ScreensShown(vm: CanvasViewModel, keptClear: Clearance) {
         WrongBuildAlert(vm)
         return
     }
+    // back asks before the drawing is left for the gallery
+    var leaveAsking by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     // back closes an open panel first, then leaves the artwork for the gallery
     BackHandler {
         when {
@@ -94,7 +96,7 @@ private fun ScreensShown(vm: CanvasViewModel, keptClear: Clearance) {
             vm.adjustment != null -> vm.endAdjustment(true)
             vm.transforming -> vm.endTransform(true)
             vm.panel != Panel.NONE -> vm.closePanels()
-            else -> vm.closeArtwork()
+            else -> leaveAsking = true
         }
     }
     // panels over the canvas are frosted (where it is on the screen: the corner of the window's
@@ -567,6 +569,20 @@ private fun ScreensShown(vm: CanvasViewModel, keptClear: Clearance) {
             ImportTroubleAlert(vm)
             SharedLayerAlert(vm)
             PluginOfferAlert(vm)
+            // back, from inside a drawing: asked before it is left (it is saved on the way out)
+            Alert(
+                if (leaveAsking) true else null,
+                title = { "Leave the drawing?" },
+                message = { "You go back to the gallery. The drawing is saved as it is." },
+                action = "Leave",
+                cancel = "Stay",
+                destructive = false,
+                onCancel = { leaveAsking = false },
+                onAction = {
+                    leaveAsking = false
+                    vm.closeArtwork()
+                },
+            )
             LeaveUnsavedAlert(vm)
             // a fill a plugin is finishing, or a dropped colour's being made: nothing is touched until
             // it is done (the screen goes on drawing)
@@ -592,6 +608,15 @@ private fun ScreensShown(vm: CanvasViewModel, keptClear: Clearance) {
                 enter = androidx.compose.animation.fadeIn(Motion.replayFade()),
                 exit = androidx.compose.animation.fadeOut(Motion.replayFade()),
             ) { TimeLapseReplay(vm) }
+            // a tool's button held: what that tool does, in a card under the top bar
+            ToolHelp.showing.value?.let { help ->
+                ToolHelpCard(
+                    help.first,
+                    help.second,
+                    onDismiss = { ToolHelp.showing.value = null },
+                    modifier = Modifier.align(Alignment.TopCenter).offset(y = Pc.barShown + 14.dp).zIndex(12f),
+                )
+            }
             // the gallery zooming into the artwork as it opens, over everything
             ZoomingGallery(vm, overlay = true)
             if (vm.adjustment == Adjustment.CLONE) ClonePuck(vm)
