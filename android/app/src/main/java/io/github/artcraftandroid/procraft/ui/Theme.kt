@@ -26,7 +26,8 @@ object Pc {
     /** A colour for the interface as it is now: [dark], or [light] when the light interface is on. */
     private fun pick(dark: Long, light: Long) = Color(if (this.light) light else dark)
 
-    val Panel: Color get() = panelPick(0xF7262626, 0xF7E6E6E6)
+    // grey, not near-black: he asked for a grey surface with pure white on it
+    val Panel: Color get() = panelPick(0xF73A3A3C, 0xF7E6E6E6)
     val Row: Color get() = panelPick(0xFF303030, 0xFFD8D8D8)
 
     /** A plugin has the colour panel's Classic show a triangle in place of its square. */
@@ -104,8 +105,8 @@ object Pc {
     // light, see-through enough to read 226 over the light surround and 235 over white
     val Bar: Color get() = pick(0xE61C1C1C, 0xCFE6E6E6)
     /** The bar's glass, from its top (where the light catches it) down to its bottom. */
-    val BarGlassTop: Color get() = pick(0x9934343A, 0xD9F4F4F6)
-    val BarGlassBottom: Color get() = pick(0xB81B1B20, 0xE6E2E2E6)
+    val BarGlassTop: Color get() = pick(0xE63E3E44, 0xD9F4F4F6)
+    val BarGlassBottom: Color get() = pick(0xE638383E, 0xE6E2E2E6)
     /** The hairline round the glass, and the light along its top edge. */
     val BarGlassEdge: Color get() = pick(0x33FFFFFF, 0x66FFFFFF)
     val BarGlassLight: Color get() = pick(0x2EFFFFFF, 0x80FFFFFF)
@@ -134,6 +135,11 @@ object Pc {
     val BarHeight = 50.dp
     val BarMargin = 40.dp
     val BarButtonWidth = 38.dp
+
+    /** The bar's own slot for its divide and its arrow: half of it empty, the divide, 9dp, the
+     *  arrow's 30dp. The buttons are fitted around it, so the arrow owns real room in the row and
+     *  cannot be drawn over a button (the sheet puts the arrow 25dp right of the divide). */
+    val BarArrowSlot = 80.dp
     val BarButtonHeight = 38.dp
     val GalleryWidth = 58.dp
     val ActionDiscSize = 32.dp
@@ -142,7 +148,7 @@ object Pc {
     // the panels hanging from the top bar
     val PopoverFill: Color get() = panelPick(0xFF383838, 0xFFE6E6E6)
     /** A panel's own material over the canvas: what is behind it shows through, blurred. */
-    val PopoverFrost: Color get() = if (canvasPale) Color(0xD9F2F2F4) else pick(0x9A15151A, 0xFFE6E6E6)
+    val PopoverFrost: Color get() = if (canvasPale) Color(0xD9F2F2F4) else pick(0xF23A3A3C, 0xFFE6E6E6)
     /**
      * The gallery's popovers: their glass as it shows over the gallery's dark (nothing blurs what
      * is behind them there, and unblurred it shows through too sharply).
@@ -154,16 +160,16 @@ object Pc {
     val PopoverGap = 12.dp
     val ArrowHeight = 12.dp
     val ArrowShift = 2.dp
-    val PanelTitle: Color get() = panelPick(0xFFC7C7C7, 0xFF393939)
+    val PanelTitle: Color get() = panelPick(0xFFFFFFFF, 0xFF393939)
 
     /**
      * A panel's words on pale glass: near black, at full strength, because pale glass under a light
      * canvas is the one place the interface's own light ink is too faint. On dark glass it is the
      * theme's ink. [PanelInkDim] is the same, dimmed rather than dropped away.
      */
-    val PanelInk: Color get() = if (canvasPale) Color(0xFF1A1A1A) else pick(0xFFEDEDED, 0xFF1A1A1A)
-    val PanelInkDim: Color get() = if (canvasPale) Color(0xB31A1A1A) else pick(0xB3EDEDED, 0xB31A1A1A)
-    val PanelGlyph: Color get() = panelPick(0xFFC8C8C8, 0xFF393939)
+    val PanelInk: Color get() = if (canvasPale) Color(0xFF1A1A1A) else pick(0xFFFFFFFF, 0xFF1A1A1A)
+    val PanelInkDim: Color get() = if (canvasPale) Color(0xB31A1A1A) else pick(0xD9FFFFFF, 0xB31A1A1A)
+    val PanelGlyph: Color get() = panelPick(0xFFFFFFFF, 0xFF393939)
     /** A panel's own close control: the disc behind its cross, and its size. */
     val PanelCloseFill: Color get() = panelPick(0x1FFFFFFF, 0x14000000)
     val PanelCloseSize = 30.dp
