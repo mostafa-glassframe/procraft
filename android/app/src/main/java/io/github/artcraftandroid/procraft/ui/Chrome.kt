@@ -324,6 +324,8 @@ private fun ToolButtons(vm: CanvasViewModel, fit: Pc.BarFit, upright: Boolean) {
         selected = vm.adjustPencil || (!panelOpen && vm.tool == ToolKind.PAINT),
         onHold = { ToolHelp.showing.value = "Paint" to toolWhat("Paint") },
         upright = upright,
+        // the brush shows the colour it paints with, not a fixed blue
+        tint = CanvasSpace.color(vm.colorRgb()),
     ) {
         vm.toolPressed(ToolKind.PAINT)
     }
@@ -457,11 +459,12 @@ private fun Modifier.tapOrHold(onClick: () -> Unit, onHold: () -> Unit): Modifie
 
 /** A tool button: tapped, the tool (or its brushes); held ([onHold]), it takes the current brush. */
 @Composable
-private fun ToolButton(icon: ImageVector, label: String, width: Dp, selected: Boolean, onHold: (() -> Unit)? = null, upright: Boolean = false, onClick: () -> Unit) {
+private fun ToolButton(icon: ImageVector, label: String, width: Dp, selected: Boolean, onHold: (() -> Unit)? = null, upright: Boolean = false, tint: androidx.compose.ui.graphics.Color? = null, onClick: () -> Unit) {
     val touch = if (onHold != null) Modifier.tapOrHold(onClick, onHold) else Modifier.tap(onClick = onClick)
     Box(Modifier.buttonSize(width, upright).then(touch), contentAlignment = Alignment.Center) {
-        // a 44 frame shown as it is, over the 38 tall button
-        Icon(icon, contentDescription = label, tint = lerp(Pc.BarGlyph, Pc.BarGlyphSelected, animateHighlight(selected)), modifier = Modifier.requiredSize(44.dp * Pc.barGlyphScale(width)))
+        // a 44 frame shown as it is, over the 38 tall button (the brush in the colour it paints with)
+        val glyph = lerp(tint ?: Pc.BarGlyph, Pc.BarGlyphSelected, animateHighlight(selected))
+        Icon(icon, contentDescription = label, tint = glyph, modifier = Modifier.requiredSize(44.dp * Pc.barGlyphScale(width)))
     }
 }
 
