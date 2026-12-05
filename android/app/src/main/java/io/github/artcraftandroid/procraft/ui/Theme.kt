@@ -90,18 +90,18 @@ object Pc {
     // light, see-through enough to read 226 over the light surround and 235 over white
     val Bar: Color get() = pick(0xE61C1C1C, 0xCFE6E6E6)
     /** The bar's glass, from its top (where the light catches it) down to its bottom. */
-    val BarGlassTop: Color get() = pick(0xCC34343A, 0xD9F4F4F6)
-    val BarGlassBottom: Color get() = pick(0xE01B1B20, 0xE6E2E2E6)
+    val BarGlassTop: Color get() = pick(0x9934343A, 0xD9F4F4F6)
+    val BarGlassBottom: Color get() = pick(0xB81B1B20, 0xE6E2E2E6)
     /** The hairline round the glass, and the light along its top edge. */
     val BarGlassEdge: Color get() = pick(0x33FFFFFF, 0x66FFFFFF)
-    val BarGlassLight: Color get() = pick(0x4DFFFFFF, 0x80FFFFFF)
+    val BarGlassLight: Color get() = pick(0x2EFFFFFF, 0x80FFFFFF)
     /** The shadow the glass casts on the canvas under it. */
     val BarGlassShadow: Color get() = pick(0x66000000, 0x2E000000)
     /** How far the bar's glass floats in from the window's edges, and from its own top and bottom. */
     val BarFloat = 9.dp
     val BarFloatY = 5.dp
     val BarText: Color get() = pick(0xFFAAAAAA, 0xFF3B3B3B)
-    val BarGlyph: Color get() = pick(0xFFC7C7C7, 0xFF373737)
+    val BarGlyph: Color get() = pick(0xFFEFEFEF, 0xFF2A2A2A)
     val BarGlyphSelected: Color get() = tinted(Color(0xFF0076FD))
     val ActionDisc: Color get() = pick(0xFF141414, 0xFFEDEDED)
     val ActionGlyph: Color get() = pick(0xFF969696, 0xFF646464)
@@ -117,7 +117,7 @@ object Pc {
     // the panels hanging from the top bar
     val PopoverFill: Color get() = pick(0xFF383838, 0xFFE6E6E6)
     /** A panel's own material over the canvas: what is behind it shows through, blurred. */
-    val PopoverFrost: Color get() = pick(0xDE1E1E1E, 0xFFE6E6E6)
+    val PopoverFrost: Color get() = pick(0xCC1E1E1E, 0xFFE6E6E6)
     /**
      * The gallery's popovers: their glass as it shows over the gallery's dark (nothing blurs what
      * is behind them there, and unblurred it shows through too sharply).
