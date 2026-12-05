@@ -167,7 +167,8 @@ fn button(action: GalleryAction) -> GalleryButton {
 /// The gallery's title row in a window `width` wide (`landscape`: wider than tall): the title
 /// starts `title_x` in and is `title_width` wide at its own size (36), `selecting` or not, in a
 /// stack or not. With room, every button shows (selecting, all five only on a window on its side);
-/// with less, some and More; under 440 wide, More alone. The title then shrinks to fit.
+/// with less, some and More; under 440 wide, Photo and More (a phone's way to bring a picture in).
+/// The title then shrinks to fit.
 #[uniffi::export]
 pub fn gallery_header_fit(
     width: f32,
@@ -187,7 +188,8 @@ pub fn gallery_header_fit(
         vec![Stack, Preview, Share, Duplicate, Delete]
     };
     let (shown, more): (Vec<GalleryAction>, Vec<GalleryAction>) = if width < HEADER_NARROW {
-        (vec![More], all)
+        // a phone: Photo (the gallery's own pictures, brought in) shows, the rest under More
+        (vec![Photo, More], vec![Select, Import])
     } else if (selecting && landscape && room >= HEADER_ROOM_ALL_SELECTING) || (!selecting && room >= HEADER_ROOM_ALL) {
         (all, Vec::new())
     } else if selecting {
@@ -195,7 +197,7 @@ pub fn gallery_header_fit(
         let more = if in_stack { vec![Preview, Duplicate] } else { vec![Preview, Stack, Duplicate] };
         (vec![Share, Delete, More], more)
     } else {
-        (vec![Select, More], vec![Import, Photo])
+        (vec![Select, Photo, More], vec![Import])
     };
     let mut buttons: Vec<GalleryButton> = shown.into_iter().map(button).collect();
     if let [alone] = buttons.as_mut_slice()
@@ -287,10 +289,24 @@ fn artworks_told(n: usize) -> String {
     if n == 1 { "1 artwork".to_owned() } else { format!("{n} artworks") }
 }
 
+/// What Delete's question ends with on a tablet, where a deleted artwork is gone.
+pub const DELETE_UNDONE: &str = "This can't be undone.";
+
 /// Of the `entries` shown (the gallery's, or `in_stack` a stack's), those `picked` (by folder) as
 /// Select's actions take them; folders no longer shown are left out.
 #[uniffi::export]
 pub fn gallery_pick(entries: Vec<GalleryEntry>, picked: Vec<String>, in_stack: bool) -> GalleryPick {
+    gallery_pick_ending(entries, picked, in_stack, DELETE_UNDONE)
+}
+
+/// [`gallery_pick`], Delete's question ending with `ending` in place of [`DELETE_UNDONE`] (the
+/// desktop's deletes go to the system's trash).
+pub fn gallery_pick_ending(
+    entries: Vec<GalleryEntry>,
+    picked: Vec<String>,
+    in_stack: bool,
+    ending: &str,
+) -> GalleryPick {
     let chosen: Vec<&GalleryEntry> = entries.iter().filter(|e| picked.iter().any(|p| p == e.dir())).collect();
     let artworks: Vec<GalleryArtwork> = chosen
         .iter()
@@ -307,19 +323,18 @@ pub fn gallery_pick(entries: Vec<GalleryEntry>, picked: Vec<String>, in_stack: b
         })
         .collect();
     let n = chosen.len();
-    let undone = "This can't be undone.";
     let (delete_title, delete_message) = match stacks.as_slice() {
-        [] => (format!("Delete {}?", artworks_told(n)), undone.to_owned()),
+        [] => (format!("Delete {}?", artworks_told(n)), ending.to_owned()),
         [(name, count)] if n == 1 => {
             let go = if *count == 1 { "goes" } else { "go" };
-            (format!("Delete \u{201c}{name}\u{201d}?"), format!("Its {} {go} with it. {undone}", artworks_told(*count)))
+            (format!("Delete \u{201c}{name}\u{201d}?"), format!("Its {} {go} with it. {ending}", artworks_told(*count)))
         }
         _ if stacks.len() == n => {
-            (format!("Delete {n} stacks?"), format!("Their {} go with them. {undone}", artworks_told(artworks.len())))
+            (format!("Delete {n} stacks?"), format!("Their {} go with them. {ending}", artworks_told(artworks.len())))
         }
         _ => (
             format!("Delete {n} items?"),
-            format!("The stacks' artworks go with them, {} in all. {undone}", artworks_told(artworks.len())),
+            format!("The stacks' artworks go with them, {} in all. {ending}", artworks_told(artworks.len())),
         ),
     };
     GalleryPick {
@@ -473,6 +488,10 @@ fn copy_dir(from: &Path, to: &Path, last: Option<&str>) -> std::io::Result<()> {
         let entry = entry?;
         let target = to.join(entry.file_name());
         if entry.file_type()?.is_dir() {
+            // a copy starts with no kept version of its own (see `previous.rs`)
+            if crate::previous::is_version_folder(&entry.file_name().to_string_lossy()) {
+                continue;
+            }
             copy_dir(&entry.path(), &target, None)?;
         } else if last.is_none_or(|last| entry.file_name() != last) {
             fs::copy(entry.path(), target)?;
@@ -840,6 +859,27 @@ impl ArtworkStore {
         let _ = fs::remove_dir_all(dir);
     }
 
+    /// When the version of the artwork in `dir` its folder held before was kept (milliseconds
+    /// since 1970), if one is kept (see `previous.rs`): the first save after it was opened keeps
+    /// it, and the first after a Crop & Resize or a Flatten.
+    pub fn previous_version_at(&self, dir: String) -> Option<u64> {
+        crate::previous::kept(Path::new(&dir)).map(|(at, _)| at)
+    }
+
+    /// Puts the kept version of the artwork in `dir` back (it mustn't be open), keeping the version
+    /// it replaces in its place, so restoring again undoes it. False if none is kept or it couldn't
+    /// be put back (the artwork then as it was, or as whole as the storage let it be).
+    pub fn restore_previous_version(&self, dir: String) -> bool {
+        let _keeping = keeping();
+        match crate::previous::restore(Path::new(&dir)) {
+            Ok(restored) => restored,
+            Err(e) => {
+                log::error!("restoring the artwork's previous version: {e}");
+                false
+            }
+        }
+    }
+
     /// A copy of the artwork in `dir`, under the same name, right after it; a stack's copy holds
     /// a copy of each of its artworks, in its order. Returns its folder (none there if no copy could
     /// be made, the storage full: nothing half made is left).
@@ -1021,7 +1061,8 @@ impl ArtworkStore {
         let mut lost: Vec<PathBuf> = Vec::new();
         let mut look = vec![(self.root.clone(), 0)];
         while let Some((at, depth)) = look.pop() {
-            for dir in folders(&at) {
+            // (an artwork's kept version is no artwork of its own: see `previous.rs`)
+            for dir in folders(&at).into_iter().filter(|d| !crate::previous::is_version_folder(&name_of(d))) {
                 if !shown.contains(&dir) && mend_artwork(&dir) {
                     lost.push(dir);
                 } else if depth < 2 {
@@ -1637,6 +1678,12 @@ mod tests {
         );
         assert_eq!(pick(&["D"], false).delete_title, "Delete 1 artwork?");
         assert_eq!(pick(&["A", "D"], false).delete_title, "Delete 2 artworks?");
+        // the desktop's deletes go to the system's trash: its question ends saying so
+        let trashed = gallery_pick_ending(entries.clone(), vec![dirs["One"].clone()], false, "Gone to the bin.");
+        assert_eq!(trashed.delete_title, "Delete \u{201c}One\u{201d}?");
+        assert_eq!(trashed.delete_message, "Its 2 artworks go with it. Gone to the bin.");
+        let trashed = gallery_pick_ending(entries.clone(), vec![dirs["D"].clone()], false, "Gone to the bin.");
+        assert_eq!(trashed.delete_message, "Gone to the bin.");
         // a folder no longer shown is left out
         let mut gone = vec![dirs["A"].clone(), root.join("not-there").to_string_lossy().into_owned()];
         gone.push(dirs["D"].clone());
