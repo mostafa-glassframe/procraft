@@ -54,6 +54,9 @@ import androidx.compose.ui.unit.dp
  */
 val LocalPanelClose = staticCompositionLocalOf<(() -> Unit)?> { null }
 
+/** Whether the panel being drawn carries a close control in its top corner, so its header's actions keep a real gap clear of it. */
+val LocalPanelHasClose = staticCompositionLocalOf { false }
+
 /** Where frosted panels are told about: on the canvas screen only, which has a canvas behind them. */
 val LocalBackdrops = staticCompositionLocalOf<Backdrops?> { null }
 
@@ -353,7 +356,10 @@ private fun PopoverBody(
         // every panel carries its own close control: the button that opened it may be under it
         val close = LocalPanelClose.current.takeIf { fill == null && !window }
         Box(inset.clip(RoundedCornerShape(corner)).takingItsPresses()) {
-            Column(content = content)
+            // (what the panel draws knows whether that corner is taken, so nothing is put under the cross)
+            androidx.compose.runtime.CompositionLocalProvider(LocalPanelHasClose provides (close != null)) {
+                Column(content = content)
+            }
             if (close != null) PanelCloseButton(close, Modifier.align(Alignment.TopEnd).padding(top = 7.dp, end = 7.dp))
         }
     }
