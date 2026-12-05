@@ -5613,9 +5613,10 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
             select(tool)
             return
         }
-        if (this.tool == tool) {
-            toggle(Panel.BRUSHES)
-        } else {
+        // a tool tapped again is the tool still: a second tap opens nothing. (Two taps in quick
+        // succession are how a button is hit twice, not how the brushes are asked for: the bar's
+        // Brushes button is, and the QuickMenu's.)
+        if (this.tool != tool) {
             select(tool)
             if (panel == Panel.BRUSHES) panel = Panel.NONE
         }
