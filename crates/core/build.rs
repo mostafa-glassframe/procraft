@@ -50,8 +50,17 @@ fn main() {
     }
     println!("cargo:rerun-if-changed={QUICK_LOOKS}");
     println!("cargo:rustc-check-cfg=cfg(stock_quick_looks)");
-    if Path::new(QUICK_LOOKS).is_file() {
+    println!("cargo:rustc-check-cfg=cfg(stock_art)");
+    // A build that leaves the stock artwork out: PROCRAFT_STOCK_ART=0. Its texture scans are 204 MB
+    // and the stock brushes' strokes 59 MB, most of a light APK, so the app's own build (the one
+    // sideloaded) leaves them out and the brushes draw their stand-ins (see `stand_ins.rs`).
+    println!("cargo:rerun-if-env-changed=PROCRAFT_STOCK_ART");
+    let stock_art = std::env::var("PROCRAFT_STOCK_ART").map_or(true, |v| v != "0");
+    if stock_art && Path::new(QUICK_LOOKS).is_file() {
         println!("cargo:rustc-cfg=stock_quick_looks");
+    }
+    if stock_art {
+        println!("cargo:rustc-cfg=stock_art");
     }
     println!("cargo:rerun-if-changed={LOCK}");
     previews.sort();
