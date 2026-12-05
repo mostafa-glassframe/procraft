@@ -117,7 +117,7 @@ object Pc {
     // the panels hanging from the top bar
     val PopoverFill: Color get() = pick(0xFF383838, 0xFFE6E6E6)
     /** A panel's own material over the canvas: what is behind it shows through, blurred. */
-    val PopoverFrost: Color get() = pick(0xCC1E1E1E, 0xFFE6E6E6)
+    val PopoverFrost: Color get() = pick(0x9A15151A, 0xFFE6E6E6)
     /**
      * The gallery's popovers: their glass as it shows over the gallery's dark (nothing blurs what
      * is behind them there, and unblurred it shows through too sharply).
@@ -160,7 +160,7 @@ object Pc {
     /** A menu's words: white, black on the light interface's menus. */
     val MenuInk: Color get() = pick(0xFFFFFFFF, 0xFF000000)
     /** The small frosted menus: over the canvas what is behind shows through, blurred. */
-    val GlassMenu: Color get() = pick(0xCF313135, 0xFAF0F0F0)
+    val GlassMenu: Color get() = pick(0xA32C2C31, 0xFAF0F0F0)
     /** A small menu over a panel: the panel can't show through blurred, so it is nearly solid, grey. */
     val GlassMenuOverPanel: Color get() = pick(0xFA222222, 0xFAF0F0F0)
     val GlassMenuEdge: Color get() = pick(0x24FFFFFF, 0x14000000)
