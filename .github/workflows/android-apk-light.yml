@@ -177,6 +177,8 @@ jobs:
         working-directory: android
         env:
           VERSION: ${{ steps.v.outputs.version }}
+          # the light APK: no stock artwork inside it (204 MB of scans, 59 MB of strokes)
+          PROCRAFT_STOCK_ART: "0"
           PROCRAFT_KEYSTORE_PASSWORD: ${{ secrets.PROCRAFT_KEYSTORE_PASSWORD }}
           PROCRAFT_KEY_ALIAS: ${{ secrets.PROCRAFT_KEY_ALIAS }}
           PROCRAFT_KEY_PASSWORD: ${{ secrets.PROCRAFT_KEY_PASSWORD }}
