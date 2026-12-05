@@ -13,11 +13,21 @@ object Pc {
     /** The light interface (Prefs) is on: panels and bars go light grey with dark text. */
     var light by mutableStateOf(false)
 
+    /**
+     * The canvas under the panels is light. Panels follow the canvas rather than the phone's own
+     * theme: dark glass over white paper can only read grey, so over light paper they are drawn
+     * pale with dark ink, and over a dark canvas dark with light ink, as glass does.
+     */
+    var canvasPale by mutableStateOf(false)
+
+    /** A panel's colour: the pale one where the canvas under it is light (or the light interface is on). */
+    private fun panelPick(dark: Long, light: Long) = Color(if (canvasPale || this.light) light else dark)
+
     /** A colour for the interface as it is now: [dark], or [light] when the light interface is on. */
     private fun pick(dark: Long, light: Long) = Color(if (this.light) light else dark)
 
-    val Panel: Color get() = pick(0xF7262626, 0xF7E6E6E6)
-    val Row: Color get() = pick(0xFF303030, 0xFFD8D8D8)
+    val Panel: Color get() = panelPick(0xF7262626, 0xF7E6E6E6)
+    val Row: Color get() = panelPick(0xFF303030, 0xFFD8D8D8)
 
     /** A plugin has the colour panel's Classic show a triangle in place of its square. */
     var colourTriangle by mutableStateOf(false)
@@ -86,7 +96,7 @@ object Pc {
     val Text: Color get() = pick(0xFFFFFFFF, 0xFF222222)
     val TextDim: Color get() = pick(0x99FFFFFF, 0x99000000)
     val Disabled: Color get() = pick(0x4DFFFFFF, 0x4D000000)
-    val Divider: Color get() = pick(0x26FFFFFF, 0x1F000000)
+    val Divider: Color get() = panelPick(0x26FFFFFF, 0x1F000000)
     val Surround = Color(0xFF1C1C1C)
 
     // the bar across the top of the canvas
@@ -119,9 +129,9 @@ object Pc {
     val ColorDot = 31.dp
 
     // the panels hanging from the top bar
-    val PopoverFill: Color get() = pick(0xFF383838, 0xFFE6E6E6)
+    val PopoverFill: Color get() = panelPick(0xFF383838, 0xFFE6E6E6)
     /** A panel's own material over the canvas: what is behind it shows through, blurred. */
-    val PopoverFrost: Color get() = pick(0x9A15151A, 0xFFE6E6E6)
+    val PopoverFrost: Color get() = if (canvasPale && !light) Color(0xD9F2F2F4) else panelPick(0x9A15151A, 0xFFE6E6E6)
     /**
      * The gallery's popovers: their glass as it shows over the gallery's dark (nothing blurs what
      * is behind them there, and unblurred it shows through too sharply).
@@ -133,45 +143,45 @@ object Pc {
     val PopoverGap = 12.dp
     val ArrowHeight = 12.dp
     val ArrowShift = 2.dp
-    val PanelTitle: Color get() = pick(0xFFC7C7C7, 0xFF393939)
-    val PanelGlyph: Color get() = pick(0xFFC8C8C8, 0xFF393939)
+    val PanelTitle: Color get() = panelPick(0xFFC7C7C7, 0xFF393939)
+    val PanelGlyph: Color get() = panelPick(0xFFC8C8C8, 0xFF393939)
     /** A panel's own close control: the disc behind its cross, and its size. */
-    val PanelCloseFill: Color get() = pick(0x1FFFFFFF, 0x14000000)
+    val PanelCloseFill: Color get() = panelPick(0x1FFFFFFF, 0x14000000)
     val PanelCloseSize = 30.dp
-    val ChevronDisc: Color get() = pick(0xFF4C4C4C, 0xFFCFCFCF)
-    val ChevronGlyph: Color get() = pick(0xFF2E2E2E, 0xFFE6E6E6)
+    val ChevronDisc: Color get() = panelPick(0xFF4C4C4C, 0xFFCFCFCF)
+    val ChevronGlyph: Color get() = panelPick(0xFF2E2E2E, 0xFFE6E6E6)
     // a little white over the panel, so they follow its frosting
-    val LayerRow: Color get() = pick(0x0DFFFFFF, 0xFFD8D8D8)
-    val BackgroundRow: Color get() = pick(0x0DFFFFFF, 0xFFD8D8D8)
-    val CheckFill: Color get() = pick(0xFFC7C7C7, 0xFF575757)
-    val ThumbBackground: Color get() = pick(0xFF4F4F4F, 0xFFC8C8C8)
+    val LayerRow: Color get() = panelPick(0x0DFFFFFF, 0xFFD8D8D8)
+    val BackgroundRow: Color get() = panelPick(0x0DFFFFFF, 0xFFD8D8D8)
+    val CheckFill: Color get() = panelPick(0xFFC7C7C7, 0xFF575757)
+    val ThumbBackground: Color get() = panelPick(0xFF4F4F4F, 0xFFC8C8C8)
     /** A text layer's glyph on its thumbnail. */
-    val TextLayerGlyph: Color get() = pick(0xFFB8B8B8, 0xFF000000)
+    val TextLayerGlyph: Color get() = panelPick(0xFFB8B8B8, 0xFF000000)
     // the brush library is glass like the other panels: the sets on the panel's own frost, the
     // brushes a shade darker, the set cells a little lighter (measured over white and over the
     // dark surround: 58 / 31, 52 / 26, 64 / 42)
-    val SetColumn: Color get() = pick(0x00000000, 0xFFE6E6E6)
-    val SetCell: Color get() = pick(0x2E5B5B5B, 0xFFD7D7D7)
-    val BrushColumn: Color get() = pick(0x26000000, 0xFFE0E0E0)
-    val Grabber: Color get() = pick(0x7AC6C6C6, 0xFFB0B0B0)
-    val SwatchEdge: Color get() = pick(0xFF5A5A5A, 0xFFC0C0C0)
+    val SetColumn: Color get() = panelPick(0x00000000, 0xFFE6E6E6)
+    val SetCell: Color get() = panelPick(0x2E5B5B5B, 0xFFD7D7D7)
+    val BrushColumn: Color get() = panelPick(0x26000000, 0xFFE0E0E0)
+    val Grabber: Color get() = panelPick(0x7AC6C6C6, 0xFFB0B0B0)
+    val SwatchEdge: Color get() = panelPick(0xFF5A5A5A, 0xFFC0C0C0)
     /** The colour model's button left of the colour panel's swatches. */
-    val ModelButton: Color get() = pick(0xFF3A3A3A, 0xFFDCDCDC)
+    val ModelButton: Color get() = panelPick(0xFF3A3A3A, 0xFFDCDCDC)
     val SaturationGrey = Color(0xFF7F7F7F)
-    val ClearText: Color get() = pick(0xFFB5B5B5, 0xFF4A4A4A)
-    val EmptySwatch: Color get() = pick(0xFF2A2A2A, 0xFFD9D9D9)
-    val ValueGroup: Color get() = pick(0xFF434343, 0xFFD5D5D5)
-    val HexRow: Color get() = pick(0xFF414141, 0xFFD8D8D8)
-    val HexField: Color get() = pick(0xFF4B4B4B, 0xFFCFCFCF)
-    val MenuFill: Color get() = pick(0xFF5A5C5B, 0xFFF0F0F0)
+    val ClearText: Color get() = panelPick(0xFFB5B5B5, 0xFF4A4A4A)
+    val EmptySwatch: Color get() = panelPick(0xFF2A2A2A, 0xFFD9D9D9)
+    val ValueGroup: Color get() = panelPick(0xFF434343, 0xFFD5D5D5)
+    val HexRow: Color get() = panelPick(0xFF414141, 0xFFD8D8D8)
+    val HexField: Color get() = panelPick(0xFF4B4B4B, 0xFFCFCFCF)
+    val MenuFill: Color get() = panelPick(0xFF5A5C5B, 0xFFF0F0F0)
     /** A menu's words: white, black on the light interface's menus. */
-    val MenuInk: Color get() = pick(0xFFFFFFFF, 0xFF000000)
+    val MenuInk: Color get() = panelPick(0xFFFFFFFF, 0xFF000000)
     /** The small frosted menus: over the canvas what is behind shows through, blurred. */
-    val GlassMenu: Color get() = pick(0xA32C2C31, 0xFAF0F0F0)
+    val GlassMenu: Color get() = panelPick(0xA32C2C31, 0xFAF0F0F0)
     /** A small menu over a panel: the panel can't show through blurred, so it is nearly solid, grey. */
-    val GlassMenuOverPanel: Color get() = pick(0xFA222222, 0xFAF0F0F0)
-    val GlassMenuEdge: Color get() = pick(0x24FFFFFF, 0x14000000)
-    val RadioRing: Color get() = pick(0xFF606060, 0xFFB0B0B0)
+    val GlassMenuOverPanel: Color get() = panelPick(0xFA222222, 0xFAF0F0F0)
+    val GlassMenuEdge: Color get() = panelPick(0x24FFFFFF, 0x14000000)
+    val RadioRing: Color get() = panelPick(0xFF606060, 0xFFB0B0B0)
     val MenuDanger: Color get() = pick(0xFFE84F51, 0xFFD93A3D)
     val MenuLine: Color get() = pick(0x33FFFFFF, 0x26000000)
     val MenuDisabled: Color get() = pick(0x66FFFFFF, 0x66000000)
