@@ -2730,10 +2730,20 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** A new artwork made as preset [p] says, opened on the canvas. */
-    fun newPresetArtwork(p: CanvasPreset) {
+    /**
+     * A new artwork of a preset's size and quality ([p]), opened on the canvas. [whitePaper] is the
+     * paper asked in the studio after those choices - white or black; none keeps the preset's own
+     * background, which is how the preset was drawn. [name] is the name typed where it was made.
+     */
+    fun newPresetArtwork(p: CanvasPreset, name: String? = null, whitePaper: Boolean? = null) {
         if (opening || session != null) return
         opening = true
-        val rgb = listOf(((p.background shr 16) and 255) / 255f, ((p.background shr 8) and 255) / 255f, (p.background and 255) / 255f)
+        val rgb = if (whitePaper == null) {
+            listOf(((p.background shr 16) and 255) / 255f, ((p.background shr 8) and 255) / 255f, (p.background and 255) / 255f)
+        } else {
+            val v = if (whitePaper) 1f else 0f
+            listOf(v, v, v)
+        }
         viewModelScope.launch {
             val s = withContext(Dispatchers.IO) {
                 CanvasSession.newCustom(p.width.toUInt(), p.height.toUInt(), p.dpi, rgb, !p.backgroundHidden, "Untitled Artwork").also {
@@ -2743,9 +2753,20 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
                 }
             }
             opening = false
-            start(s, store.newFolder(galleryDir), brushesLoaded = true)
+            val dir = store.newFolder(galleryDir)
+            start(s, dir, brushesLoaded = true)
             timeLapse?.settings = p.timeLapse
+            // the paper he picked, and the name typed, taken as newArtwork takes them
+            if (whitePaper != null) {
+                val paper = if (whitePaper) 1f else 0f
+                s.setBackgroundColor(paper, paper, paper, false)
+            }
+            if (!name.isNullOrBlank()) s.setName(name.trim())
+            refresh()
             startedNew()
+            // listed in the studio from the moment it is made, as a screen-sized one is
+            withContext(Dispatchers.IO) { told(runCatching { s.save(dir.path) }.map { true }) }
+            refreshGallery()
         }
     }
 
