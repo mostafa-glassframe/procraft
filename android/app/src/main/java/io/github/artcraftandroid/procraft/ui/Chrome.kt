@@ -201,18 +201,15 @@ fun TopBar(vm: CanvasViewModel, modifier: Modifier = Modifier, drop: Dp = 0.dp) 
             ) {
                 ToolButtons(vm, fit, upright = false)
             }
-            // the divide: what you do to the whole drawing on the left, the tool in hand on the right
+            // the divide stands on the bar's own centre, and the arrow has the slot just right of it:
+            // measured off the sheet, the divider is at 48.9% of the bar and the arrow's centre at 55.5%,
+            // which on a 393dp phone is the divider here and the arrow 25dp to its right
             Box(
-                Modifier.align(Alignment.Center).offset(x = (-22).dp).size(1.dp, 20.dp)
-                    .background(Pc.BarGlassEdge),
-            )
-            Box(
-                Modifier.align(Alignment.Center).offset(x = 22.dp).size(1.dp, 20.dp)
-                    .background(Pc.BarGlassEdge),
+                Modifier.align(Alignment.Center).size(1.dp, 20.dp).background(Pc.BarGlassEdge),
             )
             // the small arrow in the middle: the bar's other buttons come out under it, and go again
             Box(
-                Modifier.align(Alignment.Center).size(30.dp).clip(CircleShape)
+                Modifier.align(Alignment.Center).offset(x = 25.dp).size(30.dp).clip(CircleShape)
                     .tap { BarMore.open.value = !more },
                 contentAlignment = Alignment.Center,
             ) {
