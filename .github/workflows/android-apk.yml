@@ -1,0 +1,184 @@
+# Release pipeline: pushing a version tag (v0.0.1-beta, v0.2.0, v1.0.0-rc.1, …) builds, and makes a
+# draft GitHub release named after the tag (with an empty "What's Changed" section: fill it in on
+# GitHub and publish the draft) of:
+#
+#   procraft-<version>-android-arm64.apk          64-bit ARM tablets, signed with the release key
+#   procraft-<version>-android-legacy-armeabi-v7a.apk   older 32-bit ARM tablets, signed likewise (named to list after arm64)
+#   procraft-<version>-windows-x64.msi            the desktop app's installer (packaging/windows)
+#   procraft-<version>-windows-x64-portable.zip   the desktop app to run from anywhere
+#   procraft-<version>-windows-arm64.msi          the same for Windows on ARM (Snapdragon PCs)
+#   procraft-<version>-windows-arm64-portable.zip
+#   procraft-<version>-linux-x86_64.AppImage      any distro (packaging/linux)
+#   procraft-<version>-linux-x86_64.deb           Debian, Ubuntu and the like
+#   procraft-<version>-linux-x86_64.tar.gz        the plain tree
+#   procraft-<version>-linux-aarch64.AppImage     the same three for 64-bit ARM (Raspberry Pi 4 and 5,
+#   procraft-<version>-linux-aarch64.deb          ARM laptops and boards)
+#   procraft-<version>-linux-aarch64.tar.gz
+#   procraft-<version>-macos-universal.dmg        Apple silicon and Intel Macs (packaging/macos):
+#                                                 signed with a Developer ID and notarized when
+#                                                 the APPLE_* secrets exist, else ad hoc
+#   procraft-<version>-ipados-unsigned.ipa        the iPad app (ios/), unsigned: sideloading tools
+#                                                 (AltStore, SideStore, Sideloadly) sign it with the
+#                                                 user's own Apple ID
+#   SHA256SUMS.txt                                each file's SHA-256
+#
+# The Mac and iPad files are built on the public repository alone (a private one pays for macOS
+# runners' minutes, ten times Linux's), and only once the repository's variables RELEASE_MAC and
+# RELEASE_IPAD are true. While they are new, their failing leaves their files out rather than
+# holding up the release; so do Windows on ARM's and Linux on ARM's (also built on the public
+# repository alone).
+#
+# A manual run (Actions › Release › Run workflow) is a dry run: it builds them at the version in
+# gradle.properties (the iPad's whatever RELEASE_IPAD says) and keeps them as the run's artifacts,
+# and releases nothing. It also signs the iPad app with the team's certificate and profile when
+# the IOS_* secrets exist (procraft-<version>-ipados.ipa), for testers whose devices the profile
+# lists; that one is never released.
+name: Android APK
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  # never cancel a release halfway; a newer push waits its turn
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+  RUST_VERSION: "1.99.0"
+  NDK_VERSION: "29.0.14206865"
+
+jobs:
+  stock-quick-looks:
+    name: Render bundled brush previews
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.RUST_VERSION }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: release-stock-quick-looks
+      - name: Install software Vulkan
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends mesa-vulkan-drivers libvulkan1
+      - name: Pack stock Quick Look PNGs
+        run: cargo run --locked -p procraft-core --example stock_quick_looks -- "$RUNNER_TEMP/quick-look.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: stock-quick-looks
+          path: ${{ runner.temp }}/quick-look.zip
+          if-no-files-found: error
+
+  apk:
+    needs: stock-quick-looks
+    name: APK
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: stock-quick-looks
+          path: assets/brushes
+
+      - id: v
+        name: Resolve version
+        run: |
+          listed="$(sed -n 's/^procraft\.version=//p' android/gradle.properties)"
+          if [ "$GITHUB_REF_TYPE" = tag ]; then v="${GITHUB_REF_NAME#v}"; else v="$listed"; fi
+          if ! printf '%s' "$v" | grep -Eq '^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$'; then
+            echo "::error::'$v' is not a version like 1.2.3 or 1.2.3-beta"
+            exit 1
+          fi
+          # the tag must be the version gradle.properties names
+          if [ "$v" != "$listed" ]; then
+            echo "::error::the tag is v$v but gradle.properties says procraft.version=$listed: set it (and procraft.versionCode) before tagging"
+            exit 1
+          fi
+          echo "version=$v" >>"$GITHUB_OUTPUT"
+          echo "### v$v (\`${GITHUB_SHA::9}\`)" >>"$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.RUST_VERSION }}
+          targets: aarch64-linux-android
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: release-android
+
+      - name: Install cargo-ndk and the Android NDK
+        run: |
+          # the version F-Droid's build of the same tag installs, so its APKs come out the same as ours
+          cargo install cargo-ndk --version 4.1.2 --locked
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$NDK_VERSION" >/dev/null
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/$NDK_VERSION" >>"$GITHUB_ENV"
+
+      - name: Release key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.PROCRAFT_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            printf '%s' "$KEYSTORE_BASE64" | base64 -d >"$RUNNER_TEMP/release.p12"
+            echo "PROCRAFT_KEYSTORE=$RUNNER_TEMP/release.p12" >>"$GITHUB_ENV"
+          elif [ "$GITHUB_REF_TYPE" = tag ]; then
+            echo "::error::No release key: a release is never signed with the debug key"
+            exit 1
+          else
+            echo "::warning::No release key: this dry run is signed with the debug key"
+          fi
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Build
+        working-directory: android
+        env:
+          VERSION: ${{ steps.v.outputs.version }}
+          PROCRAFT_KEYSTORE_PASSWORD: ${{ secrets.PROCRAFT_KEYSTORE_PASSWORD }}
+          PROCRAFT_KEY_ALIAS: ${{ secrets.PROCRAFT_KEY_ALIAS }}
+          PROCRAFT_KEY_PASSWORD: ${{ secrets.PROCRAFT_KEY_PASSWORD }}
+        run: |
+          mkdir -p "$GITHUB_WORKSPACE/dist"
+          for build in arm64-v8a:arm64; do
+            ./gradlew --no-daemon :app:assembleRelease "-Pprocraft.abis=${build%:*}" "-Pprocraft.version=$VERSION"
+            cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/dist/procraft-$VERSION-android-${build#*:}.apk"
+          done
+
+      - name: APK
+        run: |
+          apksigner="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -n 1)apksigner"
+          echo >>"$GITHUB_STEP_SUMMARY"
+          for apk in dist/*.apk; do
+            certs="$("$apksigner" verify --print-certs "$apk")"
+            if [ "$GITHUB_REF_TYPE" = tag ] && grep -q "CN=Android Debug" <<<"$certs"; then
+              echo "::error::$apk is signed with the debug key"
+              exit 1
+            fi
+            {
+              echo "    $(basename "$apk")"
+              grep -E "certificate (DN|SHA-256)" <<<"$certs" | sed 's/^/      /'
+            } >>"$GITHUB_STEP_SUMMARY"
+          done
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-apk
+          path: dist/*
+          if-no-files-found: error
+
+      - name: Remove the release key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/release.p12"
+
