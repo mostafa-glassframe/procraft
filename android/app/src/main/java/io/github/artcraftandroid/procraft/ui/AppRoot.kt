@@ -422,7 +422,7 @@ private fun ScreensShown(vm: CanvasViewModel, keptClear: Clearance) {
                     val barWidth = maxWidth / bar
                     val fit = Pc.barFit(barWidth)
                     val along = if (fromLeft) {
-                        TopBarHalfEnd + Pc.GalleryWidth + fit.actionGap + fit.button / 2 + (fit.button + fit.actionGap) * button
+                        TopBarHalfEnd + fit.button + fit.actionGap + fit.button / 2 + (fit.button + fit.actionGap) * button
                     } else {
                         topBarHalfLength(false, barWidth) - TopBarHalfEnd - fit.button / 2 - (fit.button + fit.toolGap) * button
                     }
