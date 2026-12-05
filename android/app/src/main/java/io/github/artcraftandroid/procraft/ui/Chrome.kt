@@ -443,9 +443,10 @@ private fun ActionButton(
         else -> Modifier.tap(onClick = onClick)
     }
     Box(Modifier.buttonSize(width, upright).then(touch), contentAlignment = Alignment.Center) {
-        Box(Modifier.size(Pc.ActionDiscSize * k).clip(CircleShape).background(lerp(Pc.ActionDisc, Pc.BarGlyphSelected, lit)))
+        // the bar is glyphs on the glass: a disc only where a button is lit
+        if (lit > 0.001f) Box(Modifier.size(Pc.ActionDiscSize * k).clip(CircleShape).background(lerp(Pc.ActionDisc, Pc.BarGlyphSelected, lit)))
         // the glyphs are drawn in a 44 frame, shown [glyph] across (most 36); dimmed with nothing to do
-        val ink = if (enabled) lerp(Pc.ActionGlyph, Color.White, lit) else Pc.ActionGlyph.copy(alpha = 0.3f)
+        val ink = if (enabled) lerp(Pc.BarGlyph, Color.White, lit) else Pc.BarGlyph.copy(alpha = 0.3f)
         Icon(icon, contentDescription = label.takeIf { enabled }, tint = ink, modifier = Modifier.requiredSize(glyph * k))
     }
 }
