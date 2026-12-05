@@ -111,7 +111,11 @@ private fun ScreensShown(vm: CanvasViewModel, keptClear: Clearance) {
     }
     // the menus panels draw in this window, over everything (see MenuLayer)
     val menuLayer = androidx.compose.runtime.remember { MenuLayer() }
-    CompositionLocalProvider(LocalBackdrops provides vm.backdrops, LocalMenuLayer provides menuLayer) {
+    CompositionLocalProvider(
+        LocalBackdrops provides vm.backdrops,
+        LocalMenuLayer provides menuLayer,
+        LocalPanelClose provides { vm.closePanels() },
+    ) {
         // files dragged in from another app: pictures as layers, brushes into the library
         val activity = androidx.compose.ui.platform.LocalContext.current.activity()
         val dropped = androidx.compose.runtime.remember(vm) {
