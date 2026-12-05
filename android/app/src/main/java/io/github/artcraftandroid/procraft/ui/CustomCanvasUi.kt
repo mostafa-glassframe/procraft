@@ -347,6 +347,16 @@ fun CustomCanvasScreen(vm: CanvasViewModel, onMade: () -> Unit) {
                             Text("Background color", color = Ink, fontSize = 15.sp, modifier = Modifier.weight(1f))
                             Box(Modifier.size(24.dp).clip(CircleShape).background(Color(0xFF000000 or background.toLong())).border(1.dp, Color(0xFF555555), CircleShape))
                         }
+                        Line()
+                        // said where the choice is made, not only in the export sheet: a PNG keeps the
+                        // paper's colour, so black paper exports black rather than nothing
+                        Text(
+                            "A PNG keeps this colour: black paper exports black, not transparent. White paper exports white.",
+                            color = Ink.copy(alpha = 0.62f),
+                            fontSize = 12.sp,
+                            lineHeight = 16.sp,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 11.dp),
+                        )
                     }
                     Spacer(Modifier.height(24.dp))
                     Group { SwitchLine("Background hidden", hidden) { hidden = it } }
