@@ -168,8 +168,20 @@ jobs:
             ALeuuTOskciAGLtTHaQrs2wYBBSSYcVMUdWhJKQNpDXKL88C9IIVVAICJxA=
         run: |
           mkdir -p "$HOME/.android"
-          printf '%s' "$SIDELOAD_KEYSTORE" | base64 -d >"$HOME/.android/debug.keystore"
-          ls -l "$HOME/.android/debug.keystore"
+          printf '%s' "$SIDELOAD_KEYSTORE" | base64 -d >"$RUNNER_TEMP/sideload.p12"
+          cp "$RUNNER_TEMP/sideload.p12" "$HOME/.android/debug.keystore"
+          ls -l "$RUNNER_TEMP/sideload.p12"
+          # The release build signs with this key explicitly. Left to Gradle's own debug keystore, a
+          # fresh runner makes a new key every run, and an APK signed with a new key cannot install
+          # over the last one: the phone keeps the old build and the new one never lands.
+          if [ -z "${PROCRAFT_KEYSTORE:-}" ]; then
+            {
+              echo "PROCRAFT_KEYSTORE=$RUNNER_TEMP/sideload.p12"
+              echo "PROCRAFT_KEYSTORE_PASSWORD=android"
+              echo "PROCRAFT_KEY_ALIAS=androiddebugkey"
+              echo "PROCRAFT_KEY_PASSWORD=android"
+            } >>"$GITHUB_ENV"
+          fi
 
       - uses: gradle/actions/setup-gradle@v4
 
@@ -186,7 +198,7 @@ jobs:
           mkdir -p "$GITHUB_WORKSPACE/dist"
           for build in arm64-v8a:arm64; do
             ./gradlew --no-daemon :app:assembleRelease "-Pprocraft.abis=${build%:*}" "-Pprocraft.version=$VERSION"
-            cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/dist/procraft-$VERSION-android-${build#*:}.apk"
+            cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/dist/procraft-$VERSION-android-${build#*:}-build$GITHUB_RUN_NUMBER.apk"
           done
 
       - name: APK
