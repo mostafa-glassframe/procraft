@@ -243,6 +243,16 @@ private fun ActionButtons(vm: CanvasViewModel, fit: Pc.BarFit, upright: Boolean)
         enabled = vm.canRedo,
         onHold = { ToolHelp.showing.value = "Redo" to toolWhat("Redo") },
     ) { vm.redo() }
+    // +: brings something in from the bar itself, not from inside the Actions panel
+    ActionButton(
+        PcIcons.Add,
+        "Insert",
+        fit.button,
+        glyph = 34.dp,
+        upright = upright,
+        selected = InsertAsk.open.value,
+        onHold = { ToolHelp.showing.value = "Insert" to toolWhat("Insert") },
+    ) { InsertAsk.open.value = !InsertAsk.open.value }
 }
 
 /** The bar's other buttons, out under it while its arrow says so: the panels and the two tools' modes. */
@@ -319,7 +329,7 @@ val TopBarHalfEnd = 10.dp
 fun topBarHalfLength(left: Boolean, barWidth: Dp): Dp {
     val fit = Pc.barFit(barWidth)
     return if (left) {
-        TopBarHalfEnd * 2 + (fit.button + fit.actionGap) * 3
+        TopBarHalfEnd * 2 + (fit.button + fit.actionGap) * 4
     } else {
         TopBarHalfEnd * 2 + fit.button * 5 + fit.toolGap * 4
     }
@@ -466,6 +476,7 @@ internal fun toolWhat(label: String): String = when (label) {
     "Gallery" -> "Back to the gallery, where the drawings are kept. The one open is saved as it is."
     "Undo" -> "Takes back the last thing you did. Dimmed when there is nothing to take back."
     "Redo" -> "Puts back what undo took away. Dimmed when there is nothing to put back."
+    "Insert" -> "Brings something in: a photo or a video, a file, or the camera."
     else -> ""
 }
 
