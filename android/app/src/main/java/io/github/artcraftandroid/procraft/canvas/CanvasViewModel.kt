@@ -100,6 +100,12 @@ import java.nio.ByteBuffer
 /** Which panel is open over the canvas. */
 private const val TAG = "ProCraft"
 
+/** What an artwork was made from, kept with the interface's settings: the library's drawing, a picture brought in, or a blank canvas. */
+const val KIND_DESIGN = "design"
+const val KIND_PHOTO = "photo"
+const val KIND_DRAWING = "drawing"
+private const val KIND_PREFIX = "artwork-kind:"
+
 /** [CanvasViewModel.shownSet] while the library shows the Recent set. */
 const val RECENT_SET = -1
 
@@ -2754,6 +2760,7 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
             }
             opening = false
             val dir = store.newFolder(galleryDir)
+            keepKind(dir.path, KIND_DRAWING)
             start(s, dir, brushesLoaded = true)
             timeLapse?.settings = p.timeLapse
             // the paper he picked, and the name typed, taken as newArtwork takes them
@@ -2819,6 +2826,7 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
                 return@launch
             }
             val dir = store.newFolder(galleryDir)
+            keepKind(dir.path, KIND_DRAWING)
             start(s, dir, brushesLoaded = true)
             // a new drawing opens on black paper: the session's own paper, not this view's copy of it,
             // so it is the colour the canvas and the export actually start from. White paper is the
@@ -2931,6 +2939,35 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
         if (timeLapseDisabled) changeTimeLapseRecording(false)
     }
 
+    /** What the artwork in [dirPath] was made from: [KIND_DESIGN], [KIND_PHOTO] or [KIND_DRAWING]. */
+    fun artworkKind(dirPath: String): String = interfacePrefs.getString(KIND_PREFIX + dirPath, null) ?: KIND_DRAWING
+
+    private fun keepKind(dirPath: String, kind: String) {
+        interfacePrefs.edit().putString(KIND_PREFIX + dirPath, kind).apply()
+    }
+
+    /**
+     * A new artwork from a picture the app drew itself (the Templates library): [picture] as its one
+     * layer, the artwork the picture's size, saved at once so it is in the studio straight away.
+     */
+    fun newFromBitmap(picture: android.graphics.Bitmap, title: String) {
+        if (opening || session != null) return
+        opening = true
+        viewModelScope.launch {
+            val image = frameImage(picture)
+            val s = withContext(Dispatchers.IO) {
+                CanvasSession.fromImage(image, title).also { loadBrushes(it) }
+            }
+            opening = false
+            val folder = store.newFolder(galleryDir)
+            keepKind(folder.path, KIND_DESIGN)
+            start(s, folder, brushesLoaded = true)
+            startedNew()
+            withContext(Dispatchers.IO) { told(runCatching { s.save(folder.path) }.map { true }) }
+            refreshGallery()
+        }
+    }
+
     /** A new artwork from a photo or picture file, its size, the picture as its one layer. */
     fun newFromPicture(uri: android.net.Uri) {
         viewModelScope.launch { pictureArtwork(uri) }
@@ -2951,7 +2988,9 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
                 loadBrushes(it)
             }
         }
-        start(s, store.newFolder(galleryDir), brushesLoaded = true)
+        val folder = store.newFolder(galleryDir)
+        keepKind(folder.path, KIND_PHOTO)
+        start(s, folder, brushesLoaded = true)
         startedNew()
     }
 
