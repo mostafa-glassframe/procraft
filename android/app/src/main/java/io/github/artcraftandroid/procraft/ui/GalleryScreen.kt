@@ -720,6 +720,20 @@ fun GalleryScreen(vm: CanvasViewModel) {
                 vm.shareFromGallery(share.artworks, "PDF", quality.jpeg, share.group)?.let { (files, mime) -> offerToShare(vm, context, files, mime) }
             }
         }
+        // the studio always has a way to make a drawing: the pill the sketch draws, clear of the
+        // grid. It stays while artworks are being picked: the header's plus is not drawn in select
+        // mode, which is how he came to a studio with no way to add anything at all.
+        Box(
+            Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 16.dp).height(44.dp)
+                .clip(CircleShape).background(Pc.Accent).clickable { newCanvas = !newCanvas },
+            contentAlignment = Alignment.Center,
+        ) {
+            Row(Modifier.padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(PcIcons.Add, contentDescription = "New canvas", tint = Color.White, modifier = Modifier.requiredSize(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("New canvas", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            }
+        }
         opening?.let { o ->
             PinchOpeningOverlay(o, vm.galleryVersion) { opened ->
                 if (opened) {
