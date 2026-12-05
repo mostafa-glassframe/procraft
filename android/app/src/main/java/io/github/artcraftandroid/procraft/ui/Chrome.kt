@@ -156,7 +156,7 @@ fun TopBar(vm: CanvasViewModel, modifier: Modifier = Modifier, drop: Dp = 0.dp) 
         val fit = Pc.barFit(maxWidth - Pc.BarFloat * 2)
         // the bar's glass: a rounded pane floating clear of the window's edges, the canvas showing
         // through it, its edge lit and a shadow under it
-        val shape = RoundedCornerShape(Pc.BarHeight / 2)
+        val shape = RoundedCornerShape(Pc.BarCornerRadius)
         Box(
             Modifier.align(Alignment.TopCenter).fillMaxWidth().height(Pc.BarHeight)
                 .padding(horizontal = Pc.BarFloat, vertical = Pc.BarFloatY)
@@ -168,7 +168,7 @@ fun TopBar(vm: CanvasViewModel, modifier: Modifier = Modifier, drop: Dp = 0.dp) 
         // the arrow's pane comes out first, so the bar's own row and its arrow stay over it: the
         // arrow is always the way to close it again
         if (more) {
-            val pane = RoundedCornerShape(Pc.BarHeight / 2)
+            val pane = RoundedCornerShape(Pc.BarCornerRadius)
             Row(
                 Modifier.align(Alignment.TopCenter).padding(top = Pc.BarHeight - Pc.BarFloatY + 4.dp)
                     .shadow(12.dp, pane, ambientColor = Pc.BarGlassShadow, spotColor = Pc.BarGlassShadow)
@@ -201,6 +201,15 @@ fun TopBar(vm: CanvasViewModel, modifier: Modifier = Modifier, drop: Dp = 0.dp) 
             ) {
                 ToolButtons(vm, fit, upright = false)
             }
+            // the divide: what you do to the whole drawing on the left, the tool in hand on the right
+            Box(
+                Modifier.align(Alignment.Center).offset(x = (-22).dp).size(1.dp, 20.dp)
+                    .background(Pc.BarGlassEdge),
+            )
+            Box(
+                Modifier.align(Alignment.Center).offset(x = 22.dp).size(1.dp, 20.dp)
+                    .background(Pc.BarGlassEdge),
+            )
             // the small arrow in the middle: the bar's other buttons come out under it, and go again
             Box(
                 Modifier.align(Alignment.Center).size(30.dp).clip(CircleShape)
@@ -397,7 +406,7 @@ internal fun pastEdges(sides: io.github.artcraftandroid.procraft.core.BarSides?,
 fun TopBarHalf(vm: CanvasViewModel, left: Boolean, upright: Boolean, barWidth: Dp, modifier: Modifier, edges: io.github.artcraftandroid.procraft.core.BarSides? = null) {
     val fit = Pc.barFit(barWidth)
     val gap = if (left) fit.actionGap else fit.toolGap
-    val c = barCorners(edges ?: io.github.artcraftandroid.procraft.core.BarSides(left = false, top = false, right = false, bottom = false), Pc.BarHeight / 2)
+    val c = barCorners(edges ?: io.github.artcraftandroid.procraft.core.BarSides(left = false, top = false, right = false, bottom = false), Pc.BarCornerRadius)
     val glass = modifier.clip(RoundedCornerShape(c[0], c[1], c[2], c[3])).background(Pc.Bar).keepsItsTouches()
     if (upright) {
         androidx.compose.foundation.layout.Column(
@@ -562,22 +571,15 @@ private fun Modifier.buttonSize(width: Dp, upright: Boolean): Modifier =
 @Composable
 private fun ColorButton(vm: CanvasViewModel, width: Dp, upright: Boolean = false) {
     val rgb = vm.colorRgb()
-    // ringed only where the colour would fade into the bar: dark ones on the dark bar, light ones
-    // on the light bar
-    val ringed = if (Pc.light) vm.brightness > LIGHT_RING_ABOVE else vm.brightness < DARK_RING_BELOW
     // held a moment, the previous colour (and held again, back)
     // dragged out onto the canvas, it fills there (ColorDrop)
     Box(Modifier.buttonSize(width, upright).dropSource(vm, onHold = { vm.previousColor() }) { vm.toggle(Panel.COLOR) }, contentAlignment = Alignment.Center) {
         val dot = Modifier.size(Pc.ColorDot * Pc.barGlyphScale(width)).clip(CircleShape).background(CanvasSpace.color(rgb))
-        Box(if (ringed) dot.border(1.dp, Pc.ColorRing, CircleShape) else dot)
+        // the well is ringed always, as the sheet has it: the ring is what holds the colour on black
+        // glass and on white, so it never reads as a bare dot stuck on the end of the bar
+        Box(dot.border(1.5.dp, Pc.BarGlyph.copy(alpha = 0.8f), CircleShape))
     }
 }
-
-/** The colour button's brightness (HSB) under which it is ringed on the dark bar. */
-private const val DARK_RING_BELOW = 0.35f
-
-/** The colour button's brightness over which it is ringed on the light bar. */
-private const val LIGHT_RING_ABOVE = 0.85f
 
 /**
  * The side bar's body across, in its own pixels ([width] wide from 0), stretched [stretch] toward the
