@@ -433,7 +433,9 @@ fun ActionsPanel(vm: CanvasViewModel, arrowX: Dp, modifier: Modifier = Modifier)
         )
         else -> listOf(
             listOf(
-                Act("About ProCraft") { dialog = "ProCraft" to "Version ${versionName(context)}" },
+                Act("About ProCraft") {
+                    dialog = "ProCraft" to "Version ${versionName(context)}\n\nBar icons: Google Material Symbols, Apache License 2.0."
+                },
                 Act("Licences") { dialog = "Licences" to licences(context) },
             ),
             listOf(
