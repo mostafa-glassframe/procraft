@@ -257,9 +257,9 @@ fun GalleryScreen(vm: CanvasViewModel) {
             fit.capsuleLeft,
             fit.capsuleWidth,
         ).dp
-        // the middle of More in the title row, for its list to hang from
-        val moreCentre = fit.capsuleLeft.dp + fit.buttons.takeWhile { it.action != GalleryAction.MORE }.sumOf { it.width.toDouble() }.toFloat().dp +
-            (fit.buttons.firstOrNull { it.action == GalleryAction.MORE }?.width ?: 0f).dp / 2
+        // the middle of the dots in the title row, for its list to hang from: measured as the row is laid
+        var dotsCentre by remember { mutableStateOf(-1f) }
+        val moreCentre = if (dotsCentre >= 0f) dotsCentre.dp else maxWidth - 132.dp
         Column(
             Modifier.fillMaxSize().then(if (blur > 0.dp) Modifier.blur(blur) else Modifier).then(
                 galleryDrop(
@@ -305,19 +305,25 @@ fun GalleryScreen(vm: CanvasViewModel) {
                     onDone = ::endSelecting,
                 )
             } else {
-                GalleryHeader(
+                StudioHeader(
                     stack = vm.openStack?.name,
                     fit = fit,
-                    titleHeight = titleHeight,
-                    onMore = { moreOpen = !moreOpen },
                     backLit = backLit,
                     onBackPlaced = { dropPlaces.back = it },
                     onBack = { vm.showStack(null) },
-                    onAbout = { about = true },
-                    onSelect = { selecting = true },
-                    onNew = { newCanvas = !newCanvas },
-                    onImport = { importFile.launch(arrayOf("*/*")) },
-                    onPhoto = { photo.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                    onClose = { (context as? androidx.activity.ComponentActivity)?.onBackPressedDispatcher?.onBackPressed() },
+                    onDotsPlaced = { dotsCentre = it },
+                    onMore = { moreOpen = !moreOpen },
+                    canShare = shownEntries.isNotEmpty(),
+                    // what is on screen, as Select's Share would take all of it
+                    onShare = {
+                        if (shownEntries.isNotEmpty()) {
+                            val all = shownEntries.flatMap { e ->
+                                if (e is io.github.artcraftandroid.procraft.gallery.Stack) e.artworks else listOf(e as Artwork)
+                            }
+                            sharing = GalleryShare(all, null, "ProCraft projects")
+                        }
+                    },
                 )
             }
             // into a stack the gallery goes at once and the stack's artworks fly out of its cell to
@@ -347,7 +353,7 @@ fun GalleryScreen(vm: CanvasViewModel) {
                 val leaving = transition.targetState == androidx.compose.animation.EnterExitState.PostExit
                 if (entries.isEmpty()) {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Text("Tap + to start a new canvas", color = Pc.GalleryText, fontSize = 17.sp)
+                        Text("Name a project above, then tap Create", color = Pc.GalleryText, fontSize = 17.sp)
                     }
                 } else {
                     val cell = cellSize(screenWidth, columns)
@@ -675,51 +681,32 @@ fun GalleryScreen(vm: CanvasViewModel) {
         val morePlace = popoverPlace(250.dp, moreCentre, maxWidth, minRight = 4.dp)
         // Share's formats under Select's Share, or under More when Share is in its list
         val shareCentre = if (fit.buttons.any { it.action == GalleryAction.SHARE }) selectShareCentre(maxWidth) else moreCentre
-        MenuPresence(moreOpen && fit.more.isNotEmpty(), androidx.compose.ui.graphics.TransformOrigin(morePlace.arrowX / 250.dp, 0f)) { look ->
+        MenuPresence(moreOpen, androidx.compose.ui.graphics.TransformOrigin(morePlace.arrowX / 250.dp, 0f)) { look ->
             val place = morePlace
-            val pick = picked()
-            val any = pick.entries.isNotEmpty()
-            val rows = fit.more.map { action ->
-                val label = when (action) {
-                    GalleryAction.SELECT -> "Select"
-                    GalleryAction.IMPORT -> "Import"
-                    GalleryAction.PHOTO -> "Photo"
-                    GalleryAction.STACK -> "Stack"
-                    GalleryAction.PREVIEW -> "Preview"
-                    GalleryAction.SHARE -> "Share"
-                    GalleryAction.DUPLICATE -> "Duplicate"
-                    GalleryAction.DELETE -> "Delete"
-                    GalleryAction.MORE -> "More"
-                }
-                val enabled = when (action) {
-                    GalleryAction.SELECT, GalleryAction.IMPORT, GalleryAction.PHOTO -> true
-                    GalleryAction.STACK -> pick.canStack
-                    else -> any
-                }
-                MoreRow(label, enabled) {
+            // the dots' list: what the title row no longer holds as buttons, and the way to the presets
+            // (the inline name and Create below is the everyday way to a new project)
+            val rows = listOf(
+                MoreRow("Select", true) {
                     moreOpen = false
-                    when (action) {
-                        GalleryAction.SELECT -> selecting = true
-                        GalleryAction.IMPORT -> importFile.launch(arrayOf("*/*"))
-                        GalleryAction.PHOTO -> photo.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly))
-                        GalleryAction.STACK -> {
-                            vm.stackPicked(picked().entries)
-                            endSelecting()
-                        }
-                        GalleryAction.PREVIEW -> {
-                            previewFrom = 0
-                            previewing = picked().artworks
-                        }
-                        GalleryAction.SHARE -> picked().let { p -> sharing = GalleryShare(p.artworks, null, shareName(p)) }
-                        GalleryAction.DUPLICATE -> {
-                            vm.duplicateEntries(picked().entries)
-                            endSelecting()
-                        }
-                        GalleryAction.DELETE -> deletingSelected = picked()
-                        GalleryAction.MORE -> {}
-                    }
-                }
-            }
+                    selecting = true
+                },
+                MoreRow("Import", true) {
+                    moreOpen = false
+                    importFile.launch(arrayOf("*/*"))
+                },
+                MoreRow("Photo", true) {
+                    moreOpen = false
+                    photo.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly))
+                },
+                MoreRow("New canvas", true) {
+                    moreOpen = false
+                    newCanvas = true
+                },
+                MoreRow("About ProCraft", true) {
+                    moreOpen = false
+                    about = true
+                },
+            )
             MoreOptions(Modifier.offset(x = place.left, y = 60.dp + headerDrop).then(look), place.arrowX, rows)
         }
         // Share's formats: beside a swiped artwork's Share, or under Select's
@@ -961,102 +948,66 @@ fun GalleryScreen(vm: CanvasViewModel) {
 }
 
 /**
- * The title row: the app's name (in a stack, the way back and its name), the capsule of Select,
- * Import and Photo and the new-canvas button, laid out by [fit]: in a narrow window some or all of
- * the buttons go under More ([onMore]) and the title shrinks to fit ([titleHeight] its height at
- * its own size), never wrapping.
+ * The studio's title row as his Projects reference draws it: the way out at the left, and at the
+ * right the dots that hold what the row no longer shows and the white Share pill. No wordmark and
+ * no +: the create control lives in the Projects bar below, where no header state can take it away.
  */
 @Composable
-private fun GalleryHeader(
+private fun StudioHeader(
     stack: String?,
     fit: io.github.artcraftandroid.procraft.core.GalleryHeaderFit,
-    titleHeight: Dp,
-    onMore: () -> Unit,
     backLit: Boolean,
     onBackPlaced: (androidx.compose.ui.geometry.Rect) -> Unit,
     onBack: () -> Unit,
-    onAbout: () -> Unit,
-    onSelect: () -> Unit,
-    onNew: () -> Unit,
-    onImport: () -> Unit,
-    onPhoto: () -> Unit,
+    onClose: () -> Unit,
+    onDotsPlaced: (Float) -> Unit,
+    onMore: () -> Unit,
+    canShare: Boolean,
+    onShare: () -> Unit,
 ) {
     Box(Modifier.fillMaxWidth().height(55.dp)) {
-        // into a stack the title changes at once; back out, the stack's name fades out as the
-        // gallery's fades in
-        androidx.compose.animation.AnimatedContent(
-            stack,
-            transitionSpec = {
-                if (targetState == null) {
-                    androidx.compose.animation.ContentTransform(
-                        androidx.compose.animation.fadeIn(Motion.titleIn()),
-                        androidx.compose.animation.fadeOut(Motion.titleOut()),
-                        sizeTransform = null,
-                    )
-                } else {
-                    androidx.compose.animation.ContentTransform(
-                        androidx.compose.animation.EnterTransition.None,
-                        androidx.compose.animation.ExitTransition.None,
-                        sizeTransform = null,
-                    )
+        if (stack == null) {
+            // the way out of the studio: a round press rather than a word
+            Box(
+                Modifier.padding(start = 20.dp, top = 10.dp).size(44.dp).clip(CircleShape).background(Pc.Capsule)
+                    .clickable(onClick = onClose),
+                contentAlignment = Alignment.Center,
+            ) { Icon(PcIcons.Cross, contentDescription = "Close", tint = Pc.GalleryTitle, modifier = Modifier.size(20.dp)) }
+        } else {
+            // in a stack the same place goes back to the gallery, as the title row always has
+            val touch = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+            val density = LocalDensity.current
+            val ink = if (heldOf(touch) || backLit) Pc.Accent else Pc.GalleryTitle
+            Row(
+                Modifier.padding(start = 20.dp, top = 12.dp).height(41.dp).onGloballyPositioned {
+                    // a drag takes the way back as the title row's whole height there, from the edge
+                    val b = it.boundsInRoot()
+                    val pad = with(density) { 12.dp.toPx() to 20.dp.toPx() }
+                    onBackPlaced(androidx.compose.ui.geometry.Rect(b.left - pad.second, b.top - pad.first, b.right, b.top - pad.first + with(density) { 55.dp.toPx() }))
                 }
-            },
-            label = "title",
-        ) { name ->
-            if (name != null) {
-                // in a stack: back to the gallery (blue while touched, or while an artwork dragged
-                // rests on it to go back), and the stack's name
-                val touch = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-                val density = LocalDensity.current
-                val ink = if (heldOf(touch) || backLit) Pc.Accent else Pc.GalleryTitle
-                Row(
-                    Modifier.padding(start = 20.dp, top = 12.dp).height(41.dp).onGloballyPositioned {
-                        // a drag takes the way back as the title row's whole height there, from the edge
-                        val b = it.boundsInRoot()
-                        val pad = with(density) { 12.dp.toPx() to 20.dp.toPx() }
-                        onBackPlaced(androidx.compose.ui.geometry.Rect(b.left - pad.second, b.top - pad.first, b.right, b.top - pad.first + with(density) { 55.dp.toPx() }))
-                    }
-                        .clickable(touch, indication = null, onClick = onBack),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Box(Modifier.width(40.dp), contentAlignment = Alignment.Center) {
-                        Icon(PcIcons.ChevronLeft, contentDescription = "Back", tint = ink, modifier = Modifier.size(28.dp))
-                    }
-                    GalleryTitle(name, ink, fit, Modifier)
+                    .clickable(touch, indication = null, onClick = onBack),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(Modifier.width(40.dp), contentAlignment = Alignment.Center) {
+                    Icon(PcIcons.ChevronLeft, contentDescription = "Back", tint = ink, modifier = Modifier.size(28.dp))
                 }
-            } else {
-                // as wide as there is room beside the capsule, the name on one line in it
-                Box(Modifier.padding(start = 32.dp, top = 11.dp).size(fit.titleRoom.dp, titleHeight), contentAlignment = Alignment.CenterStart) {
-                    GalleryTitle(
-                        "ProCraft",
-                        Pc.GalleryTitle,
-                        fit,
-                        Modifier.clickable(remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null, onClick = onAbout),
-                    )
-                }
+                GalleryTitle(stack, ink, fit, Modifier)
             }
         }
         Row(Modifier.align(Alignment.TopEnd).padding(top = 10.dp, end = 20.dp), verticalAlignment = Alignment.CenterVertically) {
-            Row(
-                Modifier.height(45.dp).clip(CircleShape).background(Pc.Capsule).border(1.dp, Pc.CapsuleEdge, CircleShape),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                for (b in fit.buttons) {
-                    val action: () -> Unit = when (b.action) {
-                        GalleryAction.IMPORT -> onImport
-                        GalleryAction.PHOTO -> onPhoto
-                        GalleryAction.MORE -> onMore
-                        else -> onSelect
-                    }
-                    Box(Modifier.width(b.width.dp).height(45.dp).clickable(onClick = action), contentAlignment = Alignment.Center) {
-                        CapsuleLabel(b, fit, Pc.GalleryText)
-                    }
-                }
-            }
-            Box(Modifier.padding(start = 12.dp).size(44.dp, 45.dp).clickable(onClick = onNew), contentAlignment = Alignment.Center) {
-                Box(Modifier.size(42.dp).clip(CircleShape).background(Pc.Capsule).border(1.dp, Pc.CapsuleEdge, CircleShape))
-                Icon(PcIcons.Add, contentDescription = "New canvas", tint = Pc.GalleryText, modifier = Modifier.requiredSize(40.dp))
-            }
+            val density = LocalDensity.current
+            Box(
+                Modifier.size(40.dp).clip(CircleShape).background(Pc.Capsule).clickable(onClick = onMore)
+                    .onGloballyPositioned { onDotsPlaced(with(density) { it.boundsInRoot().center.x.toDp().value }) },
+                contentAlignment = Alignment.Center,
+            ) { Icon(PcIcons.More, contentDescription = "More options", tint = Pc.GalleryTitle, modifier = Modifier.size(20.dp)) }
+            Spacer(Modifier.width(12.dp))
+            // the pill he drew: white, its word black, dimmed when there is nothing to share
+            Box(
+                Modifier.height(38.dp).clip(CircleShape).background(if (canShare) Color.White else Color(0xFF2A2A2C))
+                    .clickable(enabled = canShare, onClick = onShare).padding(horizontal = 20.dp),
+                contentAlignment = Alignment.Center,
+            ) { Text("Share", color = if (canShare) Color(0xFF101012) else Pc.GallerySize, fontSize = 15.sp, fontWeight = FontWeight.Bold) }
         }
     }
 }
@@ -2298,6 +2249,11 @@ private fun ProjectsBar(
     val field = Pc.GalleryPopover
     Column(modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
+            // his reference's title, on the name field's own row
+            Icon(PcIcons.Folder, contentDescription = null, tint = Pc.GalleryTitle, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(7.dp))
+            Text("Projects", color = Pc.GalleryTitle, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.width(10.dp))
             androidx.compose.foundation.text.BasicTextField(
                 value = name,
                 onValueChange = onName,
@@ -2338,11 +2294,17 @@ private fun ProjectsBar(
             Box(
                 Modifier.height(36.dp).clip(RoundedCornerShape(10.dp)).background(field).clickable { onSort(!byName) }.padding(horizontal = 10.dp),
                 contentAlignment = Alignment.Center,
-            ) { Text(if (byName) "Name A\u2013Z" else "Recent first", color = Pc.GalleryText, fontSize = 12.sp) }
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(if (byName) "Name A\u2013Z" else "Recent first", color = Pc.GalleryText, fontSize = 12.sp)
+                    Spacer(Modifier.width(6.dp))
+                    Icon(PcIcons.ChevronDown, contentDescription = null, tint = Pc.GalleryText, modifier = Modifier.size(14.dp))
+                }
+            }
             Spacer(Modifier.width(8.dp))
             // nothing is archived yet (the trash is the next build), so it says so rather than lying
             Box(
-                Modifier.height(36.dp).clip(RoundedCornerShape(10.dp)).background(field).padding(horizontal = 10.dp),
+                Modifier.height(36.dp).clip(RoundedCornerShape(10.dp)).border(1.dp, Pc.CapsuleEdge, RoundedCornerShape(10.dp)).padding(horizontal = 10.dp),
                 contentAlignment = Alignment.Center,
             ) { Text("Archived", color = Pc.GallerySize, fontSize = 12.sp) }
         }
