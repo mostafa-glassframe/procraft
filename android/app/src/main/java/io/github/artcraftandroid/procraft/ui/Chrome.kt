@@ -207,12 +207,14 @@ fun TopBar(vm: CanvasViewModel, modifier: Modifier = Modifier, drop: Dp = 0.dp) 
                     .tap { BarMore.open.value = !more },
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(
-                    PcIcons.ChevronDown,
-                    contentDescription = if (more) "Hide the other tools" else "Show the other tools",
-                    tint = Pc.BarGlyph,
-                    modifier = Modifier.requiredSize(20.dp).graphicsLayer { rotationZ = if (more) 180f else 0f },
-                )
+                BarTile(lit = if (more) 1f else 0f, k = 0.82f) {
+                    Icon(
+                        MaterialSymbols.ExpandMore,
+                        contentDescription = if (more) "Hide the other tools" else "Show the other tools",
+                        tint = Pc.BarTileGlyph,
+                        modifier = Modifier.requiredSize(17.dp).graphicsLayer { rotationZ = if (more) 180f else 0f },
+                    )
+                }
             }
         }
     }
@@ -223,38 +225,34 @@ fun TopBar(vm: CanvasViewModel, modifier: Modifier = Modifier, drop: Dp = 0.dp) 
 private fun ActionButtons(vm: CanvasViewModel, fit: Pc.BarFit, upright: Boolean) {
     // the way back to the gallery: a picture rather than the word it used to be, so undo and redo fit
     ActionButton(
-        PcIcons.MenuPhoto,
+        MaterialSymbols.Photo,
         "Gallery",
         fit.button,
-        glyph = 40.dp,
         upright = upright,
         onHold = { ToolHelp.showing.value = "Gallery" to toolWhat("Gallery") },
     ) { vm.closeArtwork() }
     // undo and redo in the bar where they are seen, dimmed while there is nothing to undo or redo
     ActionButton(
-        PcIcons.Undo,
+        MaterialSymbols.Undo,
         "Undo",
         fit.button,
-        glyph = 40.dp,
         upright = upright,
         enabled = vm.canUndo,
         onHold = { ToolHelp.showing.value = "Undo" to toolWhat("Undo") },
     ) { vm.undo() }
     ActionButton(
-        PcIcons.Redo,
+        MaterialSymbols.Redo,
         "Redo",
         fit.button,
-        glyph = 40.dp,
         upright = upright,
         enabled = vm.canRedo,
         onHold = { ToolHelp.showing.value = "Redo" to toolWhat("Redo") },
     ) { vm.redo() }
     // +: brings something in from the bar itself, not from inside the Actions panel
     ActionButton(
-        PcIcons.Add,
+        MaterialSymbols.Add,
         "Insert",
         fit.button,
-        glyph = 34.dp,
         upright = upright,
         selected = InsertAsk.open.value,
         onHold = { ToolHelp.showing.value = "Insert" to toolWhat("Insert") },
@@ -266,7 +264,7 @@ private fun ActionButtons(vm: CanvasViewModel, fit: Pc.BarFit, upright: Boolean)
 private fun MoreButtons(vm: CanvasViewModel, fit: Pc.BarFit, upright: Boolean) {
     // the brushes, in the open: tapping the tool a second time no longer brings them up
     ActionButton(
-        PcIcons.Brush,
+        MaterialSymbols.Brush,
         "Brushes",
         fit.button,
         selected = vm.panel == Panel.BRUSHES,
@@ -274,7 +272,7 @@ private fun MoreButtons(vm: CanvasViewModel, fit: Pc.BarFit, upright: Boolean) {
         onHold = { ToolHelp.showing.value = "Brushes" to toolWhat("Brushes") },
     ) { vm.toggle(Panel.BRUSHES) }
     ActionButton(
-        PcIcons.Actions,
+        MaterialSymbols.Apps,
         "Actions",
         fit.button,
         selected = vm.panel == Panel.ACTIONS,
@@ -282,7 +280,7 @@ private fun MoreButtons(vm: CanvasViewModel, fit: Pc.BarFit, upright: Boolean) {
         onHold = { ToolHelp.showing.value = "Actions" to toolWhat("Actions") },
     ) { vm.toggle(Panel.ACTIONS) }
     ActionButton(
-        PcIcons.Adjustments,
+        MaterialSymbols.Tune,
         "Adjustments",
         fit.button,
         selected = vm.panel == Panel.ADJUSTMENTS || vm.adjustment != null || vm.opacityLayer != null || vm.recoloring,
@@ -292,20 +290,18 @@ private fun MoreButtons(vm: CanvasViewModel, fit: Pc.BarFit, upright: Boolean) {
     // lit while the selection tool is open, or while something is selected; held, it selects
     // again the selection last made
     ActionButton(
-        PcIcons.Selection,
+        MaterialSymbols.SelectAll,
         "Selection",
         fit.button,
         selected = vm.selecting || vm.hasSelection,
-        glyph = 33.dp,
         upright = upright,
         onHold = { ToolHelp.showing.value = "Selection" to toolWhat("Selection") },
     ) { vm.toggleSelecting() }
     ActionButton(
-        PcIcons.Transform,
+        MaterialSymbols.OpenWith,
         "Transform",
         fit.button,
         selected = vm.transforming,
-        glyph = 44.dp,
         upright = upright,
         onHold = { ToolHelp.showing.value = "Transform" to toolWhat("Transform") },
     ) { vm.toggleTransform() }
@@ -318,7 +314,7 @@ private fun ToolButtons(vm: CanvasViewModel, fit: Pc.BarFit, upright: Boolean) {
     val panelOpen = vm.panel == Panel.LAYERS || vm.panel == Panel.COLOR || vm.transforming || vm.selecting || vm.adjustment != null
     // painting an adjustment on (or cloning), the brush shows it
     ToolButton(
-        if (vm.adjustPencil) PcIcons.BrushPaintedOn else PcIcons.Brush,
+        if (vm.adjustPencil) PcIcons.BrushPaintedOn else MaterialSymbols.Brush,
         "Paint",
         fit.button,
         selected = vm.adjustPencil || (!panelOpen && vm.tool == ToolKind.PAINT),
@@ -329,13 +325,13 @@ private fun ToolButtons(vm: CanvasViewModel, fit: Pc.BarFit, upright: Boolean) {
     ) {
         vm.toolPressed(ToolKind.PAINT)
     }
-    ToolButton(PcIcons.Smudge, "Smudge", fit.button, selected = !panelOpen && vm.tool == ToolKind.SMUDGE, onHold = { ToolHelp.showing.value = "Smudge" to toolWhat("Smudge") }, upright = upright) {
+    ToolButton(MaterialSymbols.Gesture, "Smudge", fit.button, selected = !panelOpen && vm.tool == ToolKind.SMUDGE, onHold = { ToolHelp.showing.value = "Smudge" to toolWhat("Smudge") }, upright = upright) {
         vm.toolPressed(ToolKind.SMUDGE)
     }
-    ToolButton(PcIcons.Erase, "Erase", fit.button, selected = !panelOpen && vm.tool == ToolKind.ERASE, onHold = { ToolHelp.showing.value = "Erase" to toolWhat("Erase") }, upright = upright) {
+    ToolButton(MaterialSymbols.InkEraser, "Erase", fit.button, selected = !panelOpen && vm.tool == ToolKind.ERASE, onHold = { ToolHelp.showing.value = "Erase" to toolWhat("Erase") }, upright = upright) {
         vm.toolPressed(ToolKind.ERASE)
     }
-    ToolButton(PcIcons.Layers, "Layers", fit.button, selected = vm.panel == Panel.LAYERS, onHold = { ToolHelp.showing.value = "Layers" to toolWhat("Layers") }, upright = upright) { vm.toggle(Panel.LAYERS) }
+    ToolButton(MaterialSymbols.Layers, "Layers", fit.button, selected = vm.panel == Panel.LAYERS, onHold = { ToolHelp.showing.value = "Layers" to toolWhat("Layers") }, upright = upright) { vm.toggle(Panel.LAYERS) }
     ColorButton(vm, fit.button, upright)
 }
 
@@ -422,6 +418,28 @@ fun TopBarHalf(vm: CanvasViewModel, left: Boolean, upright: Boolean, barWidth: D
     }
 }
 
+/**
+ * A bar button's tile: a dark rounded square the glyph sits in, with the accent coming up off its
+ * lower edge, so a white glyph reads wherever the bar's glass is. [lit] is the panel-open highlight,
+ * 0 to 1; [k] scales it with the bar.
+ */
+@Composable
+private fun BarTile(lit: Float, k: Float, content: @Composable () -> Unit) {
+    val shape = RoundedCornerShape(10.dp)
+    Box(
+        Modifier.size(Pc.BarTileSize * k).clip(shape)
+            .background(Pc.BarTile)
+            .background(
+                Brush.verticalGradient(
+                    0.45f to Color.Transparent,
+                    1f to Pc.BarTileGlow.copy(alpha = 0.32f + 0.34f * lit),
+                ),
+            )
+            .border(1.dp, if (lit > 0.001f) Pc.BarTileGlow.copy(alpha = 0.5f + 0.45f * lit) else Pc.BarTileEdge, shape),
+        contentAlignment = Alignment.Center,
+    ) { content() }
+}
+
 /** An action button: its glyph on a dark disc, which turns blue while its panel is open. */
 @Composable
 private fun ActionButton(
@@ -429,7 +447,7 @@ private fun ActionButton(
     label: String,
     width: Dp,
     selected: Boolean = false,
-    glyph: Dp = 36.dp,
+    glyph: Dp = 20.dp,
     upright: Boolean = false,
     onHold: (() -> Unit)? = null,
     enabled: Boolean = true,
@@ -443,11 +461,11 @@ private fun ActionButton(
         else -> Modifier.tap(onClick = onClick)
     }
     Box(Modifier.buttonSize(width, upright).then(touch), contentAlignment = Alignment.Center) {
-        // the bar is glyphs on the glass: a disc only where a button is lit
-        if (lit > 0.001f) Box(Modifier.size(Pc.ActionDiscSize * k).clip(CircleShape).background(lerp(Pc.ActionDisc, Pc.BarGlyphSelected, lit)))
-        // the glyphs are drawn in a 44 frame, shown [glyph] across (most 36); dimmed with nothing to do
-        val ink = if (enabled) lerp(Pc.BarGlyph, Color.White, lit) else Pc.BarGlyph.copy(alpha = 0.3f)
-        Icon(icon, contentDescription = label.takeIf { enabled }, tint = ink, modifier = Modifier.requiredSize(glyph * k))
+        BarTile(lit = lit, k = k) {
+            // the glyph is drawn in a 24 frame, shown [glyph] across; dimmed with nothing to do
+            val ink = if (enabled) lerp(Pc.BarTileGlyph, Color.White, lit) else Pc.BarTileGlyph.copy(alpha = 0.34f)
+            Icon(icon, contentDescription = label.takeIf { enabled }, tint = ink, modifier = Modifier.requiredSize(glyph * k))
+        }
     }
 }
 
@@ -462,10 +480,13 @@ private fun Modifier.tapOrHold(onClick: () -> Unit, onHold: () -> Unit): Modifie
 @Composable
 private fun ToolButton(icon: ImageVector, label: String, width: Dp, selected: Boolean, onHold: (() -> Unit)? = null, upright: Boolean = false, tint: androidx.compose.ui.graphics.Color? = null, onClick: () -> Unit) {
     val touch = if (onHold != null) Modifier.tapOrHold(onClick, onHold) else Modifier.tap(onClick = onClick)
+    val lit = animateHighlight(selected)
     Box(Modifier.buttonSize(width, upright).then(touch), contentAlignment = Alignment.Center) {
-        // a 44 frame shown as it is, over the 38 tall button (the brush in the colour it paints with)
-        val glyph = lerp(tint ?: Pc.BarGlyph, Pc.BarGlyphSelected, animateHighlight(selected))
-        Icon(icon, contentDescription = label, tint = glyph, modifier = Modifier.requiredSize(44.dp * Pc.barGlyphScale(width)))
+        // a 24 frame shown 20 across in its tile (the brush in the colour it paints with)
+        val glyph = lerp(tint ?: Pc.BarTileGlyph, Color.White, lit)
+        BarTile(lit = lit, k = Pc.barGlyphScale(width)) {
+            Icon(icon, contentDescription = label, tint = glyph, modifier = Modifier.requiredSize(Pc.BarTileGlyphSize * Pc.barGlyphScale(width)))
+        }
     }
 }
 
