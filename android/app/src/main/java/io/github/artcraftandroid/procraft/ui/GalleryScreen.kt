@@ -1513,7 +1513,7 @@ private fun StackCell(
     onRename: () -> Unit,
     onOpen: () -> Unit,
 ) {
-    val top = s.artworks.firstOrNull() ?: return
+    val top = s.artworks.firstOrNull()
     val cell = LocalCell.current
     val view = LocalView.current
     // where the cell is in the window, for where the drag picture is held
@@ -1564,13 +1564,19 @@ private fun StackCell(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(Modifier.padding(top = 39.dp).size(cell.width, cell.thumb), contentAlignment = Alignment.BottomCenter) {
-            // the top artwork drawn again on two cards under it, a little turned (none for one)
-            if (s.artworks.size > 1) {
-                for (turn in listOf(5f, -4f)) {
-                    Box(Modifier.graphicsLayer { rotationZ = turn }, contentAlignment = Alignment.BottomCenter) { Thumbnail(top, version) }
+            val cover = top
+            if (cover == null) {
+                // a project with nothing in it yet: its own cover, so the card is never blank
+                DefaultCover(s.dir.name, Modifier.size(cell.width, cell.thumb).clip(RoundedCornerShape(8.dp)))
+            } else {
+                // the top artwork drawn again on two cards under it, a little turned (none for one)
+                if (s.artworks.size > 1) {
+                    for (turn in listOf(5f, -4f)) {
+                        Box(Modifier.graphicsLayer { rotationZ = turn }, contentAlignment = Alignment.BottomCenter) { Thumbnail(cover, version) }
+                    }
                 }
+                Thumbnail(cover, version, chosen, wash = wash)
             }
-            Thumbnail(top, version, chosen, wash = wash)
         }
         Text(s.name, color = if (chosen == true) Color.White else Pc.GalleryText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.padding(top = 12.dp))
         Text("${s.artworks.size} artworks", color = Pc.GallerySize, fontSize = 10.sp)
