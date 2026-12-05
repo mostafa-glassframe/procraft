@@ -1568,18 +1568,60 @@ private fun StackCell(
             if (cover == null) {
                 // a project with nothing in it yet: its own cover, so the card is never blank
                 DefaultCover(s.dir.name, Modifier.size(cell.width, cell.thumb).clip(RoundedCornerShape(8.dp)))
+            } else if (s.artworks.size > 1) {
+                // several drawings in the one stack: four of them in a mosaic, as ibis shows what an
+                // album holds, so the card says what is inside it and not only what is on top
+                Mosaic(s.artworks.take(4), version, chosen, wash, Modifier.size(cell.width, cell.thumb))
             } else {
-                // the top artwork drawn again on two cards under it, a little turned (none for one)
-                if (s.artworks.size > 1) {
-                    for (turn in listOf(5f, -4f)) {
-                        Box(Modifier.graphicsLayer { rotationZ = turn }, contentAlignment = Alignment.BottomCenter) { Thumbnail(cover, version) }
-                    }
-                }
                 Thumbnail(cover, version, chosen, wash = wash)
             }
         }
         Text(s.name, color = if (chosen == true) Color.White else Pc.GalleryText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.padding(top = 12.dp))
         Text("${s.artworks.size} artworks", color = Pc.GallerySize, fontSize = 10.sp)
+    }
+}
+
+/**
+ * A stack's own pictures, four of them in a 2x2, the way ibis shows what an album holds: the card
+ * says what is inside it, not only what is on top. Fewer than four drawings leave the rest of the
+ * mosaic empty rather than repeating one.
+ */
+@Composable
+private fun Mosaic(artworks: List<Artwork>, version: Int, chosen: Boolean?, wash: Boolean, modifier: Modifier) {
+    val shape = RoundedCornerShape(8.dp)
+    Box(
+        modifier.clip(shape)
+            .border(1.5.dp, ThumbRim, shape)
+            .background(Color(0xFF101010)),
+    ) {
+        Column(Modifier.fillMaxSize()) {
+            for (row in 0..1) {
+                Row(Modifier.weight(1f).fillMaxWidth()) {
+                    for (col in 0..1) {
+                        MosaicCell(artworks.getOrNull(row * 2 + col), version, Modifier.weight(1f).fillMaxHeight())
+                        if (col == 0) Box(Modifier.width(2.dp).fillMaxHeight())
+                    }
+                }
+                if (row == 0) Box(Modifier.height(2.dp).fillMaxWidth())
+            }
+        }
+        // blue while an artwork dragged over it would be stacked with it
+        if (wash) Box(Modifier.matchParentSize().background(DropWash))
+        if (chosen == true) Box(Modifier.matchParentSize().border(2.dp, Pc.Accent, shape))
+    }
+}
+
+/** One cell of a mosaic: its drawing's thumbnail, filled to the cell. */
+@Composable
+private fun MosaicCell(a: Artwork?, version: Int, modifier: Modifier) {
+    Box(modifier) {
+        if (a == null) return@Box
+        val image by produceState(ThumbnailsShown.get(a.thumbnail.path), a.dir.path, a.modified, version) {
+            val decoded = withContext(Dispatchers.IO) { BitmapFactory.decodeFile(a.thumbnail.path)?.asImageBitmap() }
+            if (decoded != null) ThumbnailsShown.put(a.thumbnail.path, decoded)
+            value = decoded ?: value
+        }
+        image?.let { ThumbnailImage(it, a.name, ContentScale.Crop, smooth = true) }
     }
 }
 
@@ -1856,7 +1898,7 @@ private val ThumbShadow get() = if (Pc.light) Color(0x1D000000) else Color(0x450
 private val ThumbRim get() = if (Pc.light) Color(0xFFB0B0B0) else Color(0xFF6E6E6E)
 
 /** The thumbnails last decoded, by file: shown while one loads again. */
-private val ThumbnailsShown = android.util.LruCache<String, ImageBitmap>(64)
+private val ThumbnailsShown = android.util.LruCache<String, ImageBitmap>(128)
 
 /**
  * An artwork's thumbnail, as large as fits in its cell's box, with a soft shadow; while selecting,
