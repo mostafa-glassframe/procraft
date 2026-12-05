@@ -11,6 +11,7 @@ use procraft_engine::textures::{SHARPEST, TEXTURE_SIZE, stock_key};
 use crate::brush_files::{decode_picture, gray_square};
 
 // The three pictures under assets/stock have the level or edge corrections.
+#[cfg(stock_art)]
 const IMAGES: &[(&str, &[u8])] = &[
     ("acrylic-dab-2.png", include_bytes!("../../../assets/stock-sources/Acrylic-Dab-2.png")),
     ("acrylic-dab-3.jpg", include_bytes!("../../../assets/stock-sources/Acrylic-Dab-3.jpg")),
@@ -343,6 +344,10 @@ const IMAGES: &[(&str, &[u8])] = &[
     ("wood-2.png", include_bytes!("../../../assets/stock-sources/Wood-2.png")),
     ("x.png", include_bytes!("../../../assets/stock-sources/X.png")),
 ];
+
+/// No stock artwork in this build (see `build.rs`): the brushes drawn from it stand in for it.
+#[cfg(not(stock_art))]
+const IMAGES: &[(&str, &[u8])] = &[];
 
 struct Artwork {
     bytes: &'static [u8],
