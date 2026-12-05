@@ -162,14 +162,30 @@ fun InsertMenu(vm: CanvasViewModel, modifier: Modifier = Modifier) {
         InsertAsk.open.value = false
     }
     // the camera writes its picture to a file of ours, which goes in like a photo
-    val photo = remember {
-        val dir = java.io.File(context.cacheDir, "exports").apply { mkdirs() }
-        FileProvider.getUriForFile(context, context.packageName + ".files", java.io.File(dir, "camera.jpg"))
-    }
+    val cameraDir = remember { java.io.File(context.cacheDir, "exports").apply { mkdirs() } }
+    val photoFile = remember { java.io.File(cameraDir, "camera.jpg") }
+    val scanFile = remember { java.io.File(cameraDir, "camera-scan.jpg") }
+    val pageFile = remember { java.io.File(cameraDir, "camera-page.jpg") }
+    val photo = remember { FileProvider.getUriForFile(context, context.packageName + ".files", photoFile) }
+    val scanUri = remember { FileProvider.getUriForFile(context, context.packageName + ".files", scanFile) }
+    // a scan comes back from the same camera app, then goes through DocumentScan before it goes in
+    var scanning by remember { mutableStateOf(false) }
+    val scanScope = rememberCoroutineScope()
     val takePhoto = androidx.activity.compose.rememberLauncherForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.TakePicture(),
     ) { taken ->
-        if (taken) vm.insertPicture(photo, privately)
+        if (taken && scanning) {
+            scanScope.launch {
+                val made = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    io.github.artcraftandroid.procraft.canvas.DocumentScan.scan(scanFile, pageFile)
+                }
+                val out = if (made) pageFile else scanFile
+                vm.insertPicture(FileProvider.getUriForFile(context, context.packageName + ".files", out), privately)
+            }
+        } else if (taken) {
+            vm.insertPicture(photo, privately)
+        }
+        scanning = false
         InsertAsk.open.value = false
     }
     val shape = RoundedCornerShape(20.dp)
@@ -188,7 +204,12 @@ fun InsertMenu(vm: CanvasViewModel, modifier: Modifier = Modifier) {
                 )
             },
             "File" to { privately = false; pickFile.launch(arrayOf("image/*", "video/*")) },
-            "Camera" to { privately = false; runCatching { takePhoto.launch(photo) } },
+            "Camera" to { privately = false; scanning = false; runCatching { takePhoto.launch(photo) } },
+            "Scan a page" to {
+                privately = false
+                scanning = true
+                runCatching { takePhoto.launch(scanUri) }.onFailure { scanning = false }
+            },
         )) {
             Box(
                 Modifier.fillMaxWidth().clickable { pick() }.padding(horizontal = 18.dp, vertical = 13.dp),
@@ -269,12 +290,28 @@ fun ActionsPanel(vm: CanvasViewModel, arrowX: Dp, modifier: Modifier = Modifier)
         uri?.let { vm.insertPicture(it, privately) }
     }
     // the camera writes its picture to a file of ours, which goes in like a photo
-    val photo = remember {
-        val dir = File(context.cacheDir, "exports").apply { mkdirs() }
-        FileProvider.getUriForFile(context, context.packageName + ".files", File(dir, "camera.jpg"))
-    }
+    val cameraDir = remember { File(context.cacheDir, "exports").apply { mkdirs() } }
+    val photoFile = remember { File(cameraDir, "camera.jpg") }
+    val scanFile = remember { File(cameraDir, "camera-scan.jpg") }
+    val pageFile = remember { File(cameraDir, "camera-page.jpg") }
+    val photo = remember { FileProvider.getUriForFile(context, context.packageName + ".files", photoFile) }
+    val scanUri = remember { FileProvider.getUriForFile(context, context.packageName + ".files", scanFile) }
+    // a scan comes back from the same camera app, then goes through DocumentScan before it goes in
+    var scanning by remember { mutableStateOf(false) }
     val takePhoto = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.TakePicture()) { taken ->
-        if (taken) vm.insertPicture(photo, privately)
+        if (taken && scanning) {
+            val into = privately
+            vm.viewModelScope.launch {
+                val made = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    io.github.artcraftandroid.procraft.canvas.DocumentScan.scan(scanFile, pageFile)
+                }
+                val out = if (made) pageFile else scanFile
+                vm.insertPicture(FileProvider.getUriForFile(context, context.packageName + ".files", out), into)
+            }
+        } else if (taken) {
+            vm.insertPicture(photo, privately)
+        }
+        scanning = false
     }
     fun file(private: Boolean) {
         privately = private
@@ -287,7 +324,16 @@ fun ActionsPanel(vm: CanvasViewModel, arrowX: Dp, modifier: Modifier = Modifier)
     }
     fun camera(private: Boolean) {
         privately = private
+        scanning = false
         runCatching { takePhoto.launch(photo) }.onFailure { dialog = "Take a photo" to "No camera app is available." }
+    }
+    fun scanPage(private: Boolean) {
+        privately = private
+        scanning = true
+        runCatching { takePhoto.launch(scanUri) }.onFailure {
+            scanning = false
+            dialog = "Scan a page" to "No camera app is available."
+        }
     }
     val model = vm.modelOpen
     val tabs = if (model) ModelTabs else Tabs
@@ -301,6 +347,7 @@ fun ActionsPanel(vm: CanvasViewModel, arrowX: Dp, modifier: Modifier = Modifier)
                 Act("Insert a file", private = "Insert a private file", onPrivate = { file(true) }) { file(false) },
                 Act("Insert a photo", private = "Insert a private photo", onPrivate = { photoFrom(true) }) { photoFrom(false) },
                 Act("Take a photo", private = "Take a private photo", onPrivate = { camera(true) }) { camera(false) },
+                Act("Scan a page", private = "Scan to a private layer", onPrivate = { scanPage(true) }) { scanPage(false) },
                 Act("Add text") { vm.addText() },
             ),
             // Paste is grey until something has been cut or copied
