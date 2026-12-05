@@ -42,6 +42,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
@@ -133,6 +135,14 @@ private const val SLOW_OPENING_MS = 500L
 @Composable
 fun GalleryScreen(vm: CanvasViewModel) {
     var newCanvas by remember { mutableStateOf(false) }
+    // the Projects screen's own controls: the name typed for a new project, the search, whether the
+    // order is by name, and the card whose menu is open
+    var newName by remember { mutableStateOf("") }
+    var query by remember { mutableStateOf("") }
+    var byName by remember { mutableStateOf(false) }
+    var cardMenu by remember { mutableStateOf<Artwork?>(null) }
+    // the name typed and waiting on his paper: white or black, then the canvas opens
+    var paperFor by remember { mutableStateOf<String?>(null) }
     // back on the gallery's own page: asked before the app closes
     var leavingApp by remember { mutableStateOf(false) }
     // where each stack's cell is (window pixels), for its artworks to fly out of as it opens
@@ -231,6 +241,12 @@ fun GalleryScreen(vm: CanvasViewModel) {
             vm.openStack != null,
         )
         val titleHeight = with(headerDensity) { titleSize.height.toDp() }
+        // what the search leaves, in the order picked: the gallery's own (newest first) or by name
+        val shownEntries = remember(vm.galleryEntries, query, byName) {
+            val q = query.trim()
+            val found = if (q.isEmpty()) vm.galleryEntries else vm.galleryEntries.filter { it.name.contains(q, ignoreCase = true) }
+            if (byName) found.sortedBy { it.name.lowercase() } else found
+        }
         // a cutout over the title or the buttons (a camera's, on an upright phone): the title row and all
         // under it go down below it, the menus hanging from the row with it
         val cutouts = rememberCutouts(LocalClearance.current)
@@ -261,7 +277,7 @@ fun GalleryScreen(vm: CanvasViewModel) {
                     onStack = vm::dropOnto,
                     onFiles = vm::importFiles,
                 ),
-            ).padding(top = headerDrop),
+            ).padding(top = headerDrop + ProjectsBarHeight),
         ) {
             if (selecting) {
                 val pick = picked()
@@ -308,7 +324,7 @@ fun GalleryScreen(vm: CanvasViewModel) {
             // their places; back out, they fly back into it as the gallery grows back into place
             // under them, fading in
             androidx.compose.animation.AnimatedContent(
-                targetState = vm.openStack to vm.galleryEntries,
+                targetState = vm.openStack to shownEntries,
                 contentKey = { it.first?.dir?.path },
                 transitionSpec = {
                     if (targetState.first != null && initialState.first == null) {
@@ -565,16 +581,38 @@ fun GalleryScreen(vm: CanvasViewModel) {
                                             if (vm.galleryZoom == null) vm.thumbAt[a.dir.name] = it
                                         }
                                     }
+                                    Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Box(Modifier.requiredSize(7.dp).clip(CircleShape).background(Pc.Accent))
+                                        Spacer(Modifier.width(7.dp))
+                                        Text(
+                                            a.name,
+                                            color = Color.White,
+                                            fontSize = 13.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f),
+                                        )
+                                        Box {
+                                            Icon(
+                                                PcIcons.More,
+                                                contentDescription = "This project's menu",
+                                                tint = Pc.GallerySize,
+                                                modifier = Modifier.requiredSize(16.dp).clickable { cardMenu = a },
+                                            )
+                                            DropdownMenu(expanded = cardMenu?.dir?.name == a.dir.name, onDismissRequest = { cardMenu = null }) {
+                                                DropdownMenuItem(text = { Text("Rename", color = Pc.GalleryText) }, onClick = { cardMenu = null; renaming = a })
+                                                DropdownMenuItem(text = { Text("Duplicate", color = Pc.GalleryText) }, onClick = { cardMenu = null; vm.duplicateArtwork(a) })
+                                                DropdownMenuItem(text = { Text("Delete", color = Pc.GalleryText) }, onClick = { cardMenu = null; deleting = a })
+                                            }
+                                        }
+                                    }
                                     Text(
-                                        a.name,
-                                        color = if (selecting && chosen) Color.White else Pc.GalleryText,
-                                        fontSize = 13.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.padding(top = 12.dp),
+                                        updatedAgo(a.modified),
+                                        color = Pc.GallerySize,
+                                        fontSize = 10.sp,
+                                        modifier = Modifier.fillMaxWidth().padding(start = 14.dp, top = 2.dp),
                                     )
-                                    Text("${a.width} × ${a.height}px", color = Pc.GallerySize, fontSize = 10.sp)
                                 }
                                 if (open > 0f) {
                                     SwipeActions(
@@ -720,18 +758,42 @@ fun GalleryScreen(vm: CanvasViewModel) {
                 vm.shareFromGallery(share.artworks, "PDF", quality.jpeg, share.group)?.let { (files, mime) -> offerToShare(vm, context, files, mime) }
             }
         }
-        // the studio always has a way to make a drawing: the pill the sketch draws, clear of the
-        // grid. It stays while artworks are being picked: the header's plus is not drawn in select
-        // mode, which is how he came to a studio with no way to add anything at all.
-        Box(
-            Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 16.dp).height(44.dp)
-                .clip(CircleShape).background(Pc.Accent).clickable { newCanvas = !newCanvas },
-            contentAlignment = Alignment.Center,
-        ) {
-            Row(Modifier.padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(PcIcons.Add, contentDescription = "New canvas", tint = Color.White, modifier = Modifier.requiredSize(18.dp))
-                Spacer(Modifier.width(8.dp))
-                Text("New canvas", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+        // his reference's Projects bar, in the layout and behind nothing: the name and Create, then
+        // the search, the order and the archived filter. No header state and no select mode can take
+        // the create control away, which is how the studio came to have no way to add a drawing.
+        ProjectsBar(
+            name = newName,
+            onName = { newName = it },
+            onCreate = {
+                // the paper is asked before the canvas opens, one choice and nothing else
+                paperFor = newName.trim()
+                newName = ""
+            },
+            query = query,
+            onQuery = { query = it },
+            byName = byName,
+            onSort = { byName = it },
+            modifier = Modifier.align(Alignment.TopCenter).padding(top = headerDrop + 6.dp),
+        )
+        // the one question a new project asks: white paper or black, then it opens
+        paperFor?.let { made ->
+            Box(Modifier.fillMaxSize().background(Color(0x99000000)).clickable { paperFor = null })
+            Column(
+                Modifier.align(Alignment.Center).width(280.dp).clip(RoundedCornerShape(22.dp))
+                    .background(Pc.GalleryPopover).padding(20.dp),
+            ) {
+                Text("Paper", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(14.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    PaperChoice("White", Color(0xFFF4F4F4), Color.White) {
+                        paperFor = null
+                        vm.newArtwork(vm.windowPx.width.coerceAtLeast(1), vm.windowPx.height.coerceAtLeast(1), name = made, whitePaper = true)
+                    }
+                    PaperChoice("Black", Color(0xFF101012), Color.White) {
+                        paperFor = null
+                        vm.newArtwork(vm.windowPx.width.coerceAtLeast(1), vm.windowPx.height.coerceAtLeast(1), name = made, whitePaper = false)
+                    }
+                }
             }
         }
         opening?.let { o ->
@@ -2201,3 +2263,97 @@ private val AboutButtonFill = Color(0xFF1A1A1A)
 private val AboutButtonInk = Color(0xFFC4C4C4)
 private const val RECOVERY_SEARCH_MS = 700
 private const val RECOVERY_DONE_MS = 900L
+
+/** The Projects bar's height: its two rows and the gaps round them. */
+private val ProjectsBarHeight = 104.dp
+
+/** How long ago an artwork was last saved, as his reference shows it: "Updated 2m ago". */
+private fun updatedAgo(modified: Long): String {
+    val secs = ((System.currentTimeMillis() - modified) / 1000).coerceAtLeast(0)
+    val how = when {
+        secs < 60 -> "just now"
+        secs < 3_600 -> "${secs / 60}m ago"
+        secs < 86_400 -> "${secs / 3_600}h ago"
+        secs < 604_800 -> "${secs / 86_400}d ago"
+        else -> "${secs / 604_800}w ago"
+    }
+    return "Updated $how"
+}
+
+/**
+ * The Projects bar: a name and Create, then the search, the order and the archived filter. It is
+ * part of the layout rather than of the header, so nothing can take the create control away.
+ */
+@Composable
+private fun ProjectsBar(
+    name: String,
+    onName: (String) -> Unit,
+    onCreate: () -> Unit,
+    query: String,
+    onQuery: (String) -> Unit,
+    byName: Boolean,
+    onSort: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val field = Pc.GalleryPopover
+    Column(modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            androidx.compose.foundation.text.BasicTextField(
+                value = name,
+                onValueChange = onName,
+                singleLine = true,
+                textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 13.sp),
+                cursorBrush = androidx.compose.ui.graphics.SolidColor(Pc.Accent),
+                modifier = Modifier.weight(1f).height(40.dp).clip(RoundedCornerShape(12.dp)).background(field).padding(horizontal = 12.dp),
+                decorationBox = { inner ->
+                    Box(contentAlignment = Alignment.CenterStart) {
+                        if (name.isEmpty()) Text("New project name\u2026", color = Pc.GallerySize, fontSize = 13.sp)
+                        inner()
+                    }
+                },
+            )
+            Spacer(Modifier.width(8.dp))
+            Box(
+                Modifier.height(40.dp).clip(RoundedCornerShape(12.dp)).background(Pc.Accent).clickable(onClick = onCreate).padding(horizontal = 16.dp),
+                contentAlignment = Alignment.Center,
+            ) { Text("Create", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold) }
+        }
+        Spacer(Modifier.height(8.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            androidx.compose.foundation.text.BasicTextField(
+                value = query,
+                onValueChange = onQuery,
+                singleLine = true,
+                textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 12.sp),
+                cursorBrush = androidx.compose.ui.graphics.SolidColor(Pc.Accent),
+                modifier = Modifier.weight(1f).height(36.dp).clip(RoundedCornerShape(10.dp)).background(field).padding(horizontal = 12.dp),
+                decorationBox = { inner ->
+                    Box(contentAlignment = Alignment.CenterStart) {
+                        if (query.isEmpty()) Text("Search projects\u2026", color = Pc.GallerySize, fontSize = 12.sp)
+                        inner()
+                    }
+                },
+            )
+            Spacer(Modifier.width(8.dp))
+            Box(
+                Modifier.height(36.dp).clip(RoundedCornerShape(10.dp)).background(field).clickable { onSort(!byName) }.padding(horizontal = 10.dp),
+                contentAlignment = Alignment.Center,
+            ) { Text(if (byName) "Name A\u2013Z" else "Recent first", color = Pc.GalleryText, fontSize = 12.sp) }
+            Spacer(Modifier.width(8.dp))
+            // nothing is archived yet (the trash is the next build), so it says so rather than lying
+            Box(
+                Modifier.height(36.dp).clip(RoundedCornerShape(10.dp)).background(field).padding(horizontal = 10.dp),
+                contentAlignment = Alignment.Center,
+            ) { Text("Archived", color = Pc.GallerySize, fontSize = 12.sp) }
+        }
+    }
+}
+
+/** One of the two papers a new project can open on: the sheet's own colour, named under it. */
+@Composable
+private fun PaperChoice(name: String, paper: Color, ink: Color, onPick: () -> Unit) {
+    Column(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).clickable(onClick = onPick), horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(Modifier.fillMaxWidth().height(96.dp).clip(RoundedCornerShape(12.dp)).background(paper).border(1.dp, Pc.CapsuleEdge, RoundedCornerShape(12.dp)))
+        Text(name, color = ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp))
+    }
+}
