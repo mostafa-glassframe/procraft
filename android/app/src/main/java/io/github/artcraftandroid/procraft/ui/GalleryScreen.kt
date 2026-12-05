@@ -142,7 +142,10 @@ fun GalleryScreen(vm: CanvasViewModel) {
     var byName by remember { mutableStateOf(false) }
     var cardMenu by remember { mutableStateOf<Artwork?>(null) }
     // the name typed and waiting on his paper: white or black, then the canvas opens
-    var paperFor by remember { mutableStateOf<String?>(null) }
+    // what the size and quality choices settled on, kept until the paper is picked
+    var pendingName by remember { mutableStateOf("") }
+    // the paper question: the thing that makes the artwork, run with the paper he picked
+    var paperFor by remember { mutableStateOf<((Boolean) -> Unit)?>(null) }
     // back on the gallery's own page: asked before the app closes
     var leavingApp by remember { mutableStateOf(false) }
     // where each stack's cell is (window pixels), for its artworks to fly out of as it opens
@@ -657,14 +660,14 @@ fun GalleryScreen(vm: CanvasViewModel) {
                 onCustom = { vm.openCustomCanvas() },
                 onEdit = { vm.openCustomCanvas(it) },
                 onDelete = vm::deletePreset,
-                onPick = {
+                onPick = { preset ->
                     newCanvas = false
-                    vm.newPresetArtwork(it)
+                    paperFor = { white -> vm.newPresetArtwork(preset, pendingName, white) }
                 },
                 kinds = vm.plugins.kinds(),
                 onKind = { kind, w, h ->
                     newCanvas = false
-                    vm.newArtwork(w, h, kind.key)
+                    paperFor = { white -> vm.newArtwork(w, h, kind.key, pendingName, white) }
                 },
                 clipboard = vm.clipboardPicture,
                 onClipboard = {
@@ -673,7 +676,7 @@ fun GalleryScreen(vm: CanvasViewModel) {
                 },
             ) { w, h ->
                 newCanvas = false
-                vm.newArtwork(w, h)
+                paperFor = { white -> vm.newArtwork(w, h, name = pendingName, whitePaper = white) }
             }
         }
         if (moreOpen) Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { moreOpen = false } })
@@ -700,6 +703,7 @@ fun GalleryScreen(vm: CanvasViewModel) {
                 },
                 MoreRow("New canvas", true) {
                     moreOpen = false
+                    pendingName = ""
                     newCanvas = true
                 },
                 MoreRow("About ProCraft", true) {
@@ -752,9 +756,10 @@ fun GalleryScreen(vm: CanvasViewModel) {
             name = newName,
             onName = { newName = it },
             onCreate = {
-                // the paper is asked before the canvas opens, one choice and nothing else
-                paperFor = newName.trim()
-                newName = ""
+                // the size and the quality choices come first, as they always did; the paper is asked
+                // after them, and the canvas opens when he has said which
+                pendingName = newName.trim()
+                newCanvas = true
             },
             query = query,
             onQuery = { query = it },
@@ -763,7 +768,7 @@ fun GalleryScreen(vm: CanvasViewModel) {
             modifier = Modifier.align(Alignment.TopCenter).padding(top = headerDrop + 6.dp),
         )
         // the one question a new project asks: white paper or black, then it opens
-        paperFor?.let { made ->
+        paperFor?.let { make ->
             Box(Modifier.fillMaxSize().background(Color(0x99000000)).clickable { paperFor = null })
             Column(
                 Modifier.align(Alignment.Center).width(280.dp).clip(RoundedCornerShape(22.dp))
@@ -774,11 +779,15 @@ fun GalleryScreen(vm: CanvasViewModel) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     PaperChoice("White", Color(0xFFF4F4F4), Color.White) {
                         paperFor = null
-                        vm.newArtwork(vm.windowPx.width.coerceAtLeast(1), vm.windowPx.height.coerceAtLeast(1), name = made, whitePaper = true)
+                        make(true)
+                        pendingName = ""
+                        newName = ""
                     }
                     PaperChoice("Black", Color(0xFF101012), Color.White) {
                         paperFor = null
-                        vm.newArtwork(vm.windowPx.width.coerceAtLeast(1), vm.windowPx.height.coerceAtLeast(1), name = made, whitePaper = false)
+                        make(false)
+                        pendingName = ""
+                        newName = ""
                     }
                 }
             }
