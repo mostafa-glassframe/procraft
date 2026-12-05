@@ -100,10 +100,18 @@ jobs:
       - name: Release key
         env:
           KEYSTORE_BASE64: ${{ secrets.PROCRAFT_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.PROCRAFT_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.PROCRAFT_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.PROCRAFT_KEY_PASSWORD }}
         run: |
           if [ -n "$KEYSTORE_BASE64" ]; then
             printf '%s' "$KEYSTORE_BASE64" | base64 -d >"$RUNNER_TEMP/release.p12"
-            echo "PROCRAFT_KEYSTORE=$RUNNER_TEMP/release.p12" >>"$GITHUB_ENV"
+            {
+              echo "PROCRAFT_KEYSTORE=$RUNNER_TEMP/release.p12"
+              echo "PROCRAFT_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD"
+              echo "PROCRAFT_KEY_ALIAS=$KEY_ALIAS"
+              echo "PROCRAFT_KEY_PASSWORD=$KEY_PASSWORD"
+            } >>"$GITHUB_ENV"
           elif [ "$GITHUB_REF_TYPE" = tag ]; then
             echo "::error::No release key: a release is never signed with the debug key"
             exit 1
@@ -191,9 +199,6 @@ jobs:
           VERSION: ${{ steps.v.outputs.version }}
           # the light APK: no stock artwork inside it (204 MB of scans, 59 MB of strokes)
           PROCRAFT_STOCK_ART: "0"
-          PROCRAFT_KEYSTORE_PASSWORD: ${{ secrets.PROCRAFT_KEYSTORE_PASSWORD }}
-          PROCRAFT_KEY_ALIAS: ${{ secrets.PROCRAFT_KEY_ALIAS }}
-          PROCRAFT_KEY_PASSWORD: ${{ secrets.PROCRAFT_KEY_PASSWORD }}
         run: |
           mkdir -p "$GITHUB_WORKSPACE/dist"
           for build in arm64-v8a:arm64; do
