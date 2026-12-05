@@ -201,7 +201,7 @@ object Pc {
     }
 
     // the gallery; light, near white with dark grey inks and a frosted white capsule
-    val GalleryBackground: Color get() = pick(0xFF212121, 0xFFF0F0F0)
+    val GalleryBackground: Color get() = pick(0xFF000000, 0xFFF0F0F0)
     val GalleryTitle: Color get() = pick(0xFFF0F0F0, 0xFF3C3C3C)
     val GalleryText: Color get() = pick(0xFFAAAAAA, 0xFF595959)
     val GallerySize: Color get() = pick(0xFF666666, 0xFF6A6A6A)
