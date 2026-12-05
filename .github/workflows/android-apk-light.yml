@@ -58,8 +58,6 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-        with:
-          ref: 528f881ea22e18e07045fdd9b8882076a7d50845
 
       - id: v
         name: Resolve version
@@ -112,6 +110,66 @@ jobs:
           else
             echo "::warning::No release key: this dry run is signed with the debug key"
           fi
+
+      # A sideloading key kept here with the repository, so every build of ours is signed alike and
+      # installs over the last one: Android refuses an update signed with another key, and a runner
+      # makes a fresh debug key on every run. It is a throwaway key for our own test builds, not the
+      # release key, and it is public: anyone holding it could sign an APK this phone would take as
+      # an update of the app.
+      - name: Sideloading key
+        env:
+          SIDELOAD_KEYSTORE: |
+            MIIKZgIBAzCCChAGCSqGSIb3DQEHAaCCCgEEggn9MIIJ+TCCBcAGCSqGSIb3DQEHAaCCBbEEggWt
+            MIIFqTCCBaUGCyqGSIb3DQEMCgECoIIFQDCCBTwwZgYJKoZIhvcNAQUNMFkwOAYJKoZIhvcNAQUM
+            MCsEFNlXqNMcpgnjRKxxBj0hOakYA3vXAgInEAIBIDAMBggqhkiG9w0CCQUAMB0GCWCGSAFlAwQB
+            KgQQ4yXH0zSAe97mUxWr5DvAVwSCBNBuviPzgVF/RBvhiP3vQJ7ddIN96iHgmC0UfGJtJqb2xpbn
+            aLFro4bTKYstv03ETT8S6GYomuAYnGCwtipDGxV08FRtjywxx3GcdlTTG6VlP/nJdwbEmY/xIhYT
+            ljEwQOVztUrkJHt1p1aW/PL76NF0pKXGLsMRRCfToKo55r1OpDcSOFZvt8d7EElLHsGD++stRdnI
+            Ub0hXz6Az8j88incBxkyD5a4cgnLEHCRFf6f4VWV4ZoUn/98nmTBgh5UivsREObbyUa16oYg+Ksk
+            TnTOw6cvZbSZ7QiwE4bhU5xBC7rwZGII08ZGffsHrO+ENOK5/J9cmgkDm1GqS/iTN+RJBv5gTkTn
+            USn7vGR3r9WekOlQrww/0Ng7v/ymu3w5iGMfjA5WBJjNBMDJBVaKKPdEckr7WgQrplyL7AqG+zqV
+            DIsZ3ZI+JFVqwEz+AARHJ7N3850xMnSca8YjqDaf9z6Kw7hXso2r+DFs9m7jHN49GaN6wdq8b78p
+            L/Drpb/hcdsYlnY3q6NdgQZJLAqsAkQWLOr8saUN0FSTxyAo7+TInSOpg+SH2/Uouw78rwznBVUb
+            3RJBgLyNUGn2FbC3uEfvIW4I86ldPSrmEnHfggBm5pxpnPbMyQXZ0BelSvOKDG1eEBY3qtrSYwbA
+            DQ5qeJYHnzWhulC13hopkW447saGoQtHIghRy18mfCXhQbktRtjG2Sdc0qoICSZWw3j8eMfCzIk6
+            MZ5GUWtVItkDQlBo2hCZeAT5df5jrX2Q0klccij0O0Z99V1ZfSCUvZ6OOK00vYl6m4vkidad2VrC
+            4p9rmP7jpgPiDfZpTn4+H1xKQ3h/Zvxj/ybb55SZAU9SiByQJgeJDPFEaHInO91wIaTAjUBpDRn1
+            C1G8eA3Izkz6P3ujmQKcHsovMpjPrJUMBCrF2pdyreq5/dL6vIk0m79w/4Eo5HwJ8KzgaU4YrHKh
+            MUeJyq5ngskf84OTQpCWcousb66AAurGZ0JXNy3h/PMnUqYmnL9lZcw7bmWwNupspo5NLB3hHqPH
+            VgbNldHfUErNl/AN523UoEtlqojm2NaD3e3YXvUKKYpAgpv/sU5pIPsFguKboMvy/Rzrk5ghfG2O
+            5kRzCX3eVh68BABnPCYgBBTbtxHeoJSt/iOxLxv6gYmXe4uyBKU8gCuyQV5JGg/w14FiLNpPC4M5
+            mKjJgs3eQ7ssu9gaGyxOuQjSNnnkwf4ZuYCS+zkhbcUSimWoqAXCDEQATOBMSGRIoOrd+iwlM53G
+            uIN+BHs7t2QziHGBt5Ejj/AOxIzcg8PkfLf9jppy5VQkmcQD+rN3y8vxnPpLS9aYvefi1R+6oan1
+            VN/uGt+S3TYthMkpeKF7IuhyMFNwjXMjFGxByudeU50pjIfC3oy5+VlCypzak4Y21uFGUYxcjsEZ
+            Jb1HZbyDt3qLtKQdNy7qPZx64BwK3+4xwK+p8Z4egLzqFYU+OSNX8quvhrTGZOV+iifMUo0sGiU/
+            5eYVlEJO7oWR5LwySW2WBkfjWdEFTgvPuaBpHtDvKc4dcYWvg5wxxdQkSmBWaZ4XlKQEvapHuwsd
+            ePKO5o60JHdV3d4w2iZpUzjCDIAtt0fFNkVBjOCSqZnz9CawKXltFuhWSTz99Yl6gNV27wkN4KiN
+            pjFSMC0GCSqGSIb3DQEJFDEgHh4AYQBuAGQAcgBvAGkAZABkAGUAYgB1AGcAawBlAHkwIQYJKoZI
+            hvcNAQkVMRQEElRpbWUgMTc5NjQ4MDQ3Nzg4MDCCBDEGCSqGSIb3DQEHBqCCBCIwggQeAgEAMIIE
+            FwYJKoZIhvcNAQcBMGYGCSqGSIb3DQEFDTBZMDgGCSqGSIb3DQEFDDArBBTVGJDhxFYZ/vcIDw5O
+            bmEUsbtBDQICJxACASAwDAYIKoZIhvcNAgkFADAdBglghkgBZQMEASoEEHOLSJ7Lt4BFvcHrRINR
+            uYqAggOgNefk8C5oepneAc4DfytX00FodcLHRXHZhKdU9wf6Coi5/TdzsUzVvQetvNkoH/brxBpk
+            bNy14LbQeexiaZvVI7FqT9MzeiIxby2B/DnXN4qimWN2JiLU2hMRPH66Wzn7RlvpzMl2P7p9QaI5
+            pec07K4jSiQnz1ER9TNQuGr51u/WQnwPH+XvGWZOyCqZxPFxuljYVe5Nsfk2l9nPi1pALWSHQ+rN
+            XKmxNCONuWkE4P9KGTe23tbZPERzhd4bhR2nt+UtCMjYppitG0+x54zrppTwvm2iuDIeCx5cAZne
+            Ys4JKY+AFEJ0QtgI56wtdEvnQytB5vBVdwEs0pSzjkcmIEZh43E5FOBrsm3LBlYvUIVktA9495H0
+            +/33Ymp9Flyms2N2wanhiPIiIBA1epzBywngVHL8lVPK4NkgDZkl+J8gMaSj0oXPpIhLIwuJweuW
+            wgLoLnc+5sDIvgD5epSVOQy42juACHVJjQdDNiqjpwI3xKUziU8rwnImqza7clvWbiYJ6o6UX5i/
+            F/zzEhlAbGDUsEWW2nfKGPWYfy1PArBhCq1fMS3/Nl1jwOXufd/lQbtLiWeOTxuVk1a6bBUabSCV
+            NdYegnXXdRBCVxTVsYiomZIMPSfw587STbn+Plt44iCj+xheiOlLwH8mC5qDHvvgPLMWZvlr/jst
+            xIlJLhhllcxdLcsWWd2ZA5KXwbgT9f2GBUhM3FUTRxFiqqN2uIPv9+NkFjwxv7h5jeSuA/Wdtgbd
+            QKvw5ev+y0rPPkvD5eoKnyoPaoz70VMy/6Kw/bMGaZFIYelyGv/YSBs7kdb7peWYKkHgHHuDTMBR
+            sFQdVUN6Yw5iMy4SGsaQqWosbq4PVvpQcGTunE3N1QZ1MY+htBj+krSbv5gsvkbAYLhxEYyDzcv4
+            HqvkgscVe1O1m1aYjdAMOFKrpjLyxRDvO4EWGxDggGsksTA1m3kBvJ1LDH2n+On3NLNN/jfoo4Iw
+            nmOkguofxlwZZZpwjo2q0yUnEcrd2IDAZNBQedVS6F99eAih3e2j60xo5X0VE5s84YG71Hp+Cpwo
+            +reENuqplAi67teYPWBsoqXDW9OAGTXpi/yO0Q+JC2e6Xcsej+5MM00ZZ8LAUxG+QdV+yJgD5SnZ
+            ergJ9/ecGLq3gA1i7Yqphor7WhXKbV9oDUScTZ/Fc8rQLqe4WmBtlIFnFL49E4tfkQi2QTH5XRFl
+            eqZUkzkLa5j+S+wJFJFf1Qk5vFiA+TBNMDEwDQYJYIZIAWUDBAIBBQAEIBQujDOXRIMDhzOk/ist
+            ALeuuTOskciAGLtTHaQrs2wYBBSSYcVMUdWhJKQNpDXKL88C9IIVVAICJxA=
+        run: |
+          mkdir -p "$HOME/.android"
+          printf '%s' "$SIDELOAD_KEYSTORE" | base64 -d >"$HOME/.android/debug.keystore"
+          ls -l "$HOME/.android/debug.keystore"
 
       - uses: gradle/actions/setup-gradle@v4
 
