@@ -138,6 +138,7 @@ mod plugins;
 mod pour;
 mod presets;
 mod pressure;
+mod previous;
 mod project;
 mod projection;
 mod quick_menu;
