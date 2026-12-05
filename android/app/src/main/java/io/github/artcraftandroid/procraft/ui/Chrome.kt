@@ -31,6 +31,8 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -153,7 +155,9 @@ fun TopBar(vm: CanvasViewModel, modifier: Modifier = Modifier, drop: Dp = 0.dp) 
         modifier.fillMaxWidth().height(Pc.BarHeight + drop + if (more) Pc.BarHeight + 6.dp else 0.dp)
             .keepsItsTouches().padding(top = drop),
     ) {
-        val fit = Pc.barFit(maxWidth - Pc.BarFloat * 2)
+        // the arrow's slot is taken out of the width before the buttons are fitted, so the
+        // buttons make room for it instead of being drawn under it
+        val fit = Pc.barFit(maxWidth - Pc.BarFloat * 2 - Pc.BarArrowSlot)
         // the bar's glass: a rounded pane floating clear of the window's edges, the canvas showing
         // through it, its edge lit and a shadow under it
         val shape = RoundedCornerShape(Pc.BarCornerRadius)
@@ -185,42 +189,47 @@ fun TopBar(vm: CanvasViewModel, modifier: Modifier = Modifier, drop: Dp = 0.dp) 
             }
         }
         // the bar's row sits in the glass, not in the taller box the arrow's pane makes: it keeps its
-        // place when the pane opens, and so does the arrow
-        Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(Pc.BarHeight)) {
+        // place when the pane opens, and so does the arrow. The arrow and the divide are children of
+        // this row rather than drawn over it, so nothing here can cover a button: an offset moves what
+        // is drawn and takes no room, which is how the arrow came to sit on top of the brush.
+        Row(
+            Modifier.align(Alignment.TopCenter).fillMaxWidth().height(Pc.BarHeight)
+                .padding(horizontal = Pc.BarFloat + fit.margin),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             Row(
-                Modifier.align(Alignment.CenterStart).padding(start = Pc.BarFloat + fit.margin),
                 horizontalArrangement = Arrangement.spacedBy(fit.actionGap),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 ActionButtons(vm, fit, upright = false)
             }
+            // the slot: half of it is empty, which puts the divide on the bar's own centre, then 9dp,
+            // then the arrow, so its centre is 24dp right of the divide (the sheet measures 25.5dp)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Spacer(Modifier.width(Pc.BarArrowSlot / 2))
+                Box(Modifier.size(1.dp, 20.dp).background(Pc.BarGlassEdge))
+                Spacer(Modifier.width(9.dp))
+                // the small arrow in the middle: the bar's other buttons come out under it, and go again
+                Box(
+                    Modifier.size(30.dp).clip(CircleShape).tap { BarMore.open.value = !more },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    BarTile(lit = if (more) 1f else 0f, k = 0.82f) {
+                        Icon(
+                            MaterialSymbols.ExpandMore,
+                            contentDescription = if (more) "Hide the other tools" else "Show the other tools",
+                            tint = Pc.BarTileGlyph,
+                            modifier = Modifier.requiredSize(17.dp).graphicsLayer { rotationZ = if (more) 180f else 0f },
+                        )
+                    }
+                }
+            }
             Row(
-                Modifier.align(Alignment.CenterEnd).padding(end = Pc.BarFloat + fit.margin),
                 horizontalArrangement = Arrangement.spacedBy(fit.toolGap),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 ToolButtons(vm, fit, upright = false)
-            }
-            // the divide stands on the bar's own centre, and the arrow has the slot just right of it:
-            // measured off the sheet, the divider is at 48.9% of the bar and the arrow's centre at 55.5%,
-            // which on a 393dp phone is the divider here and the arrow 25dp to its right
-            Box(
-                Modifier.align(Alignment.Center).size(1.dp, 20.dp).background(Pc.BarGlassEdge),
-            )
-            // the small arrow in the middle: the bar's other buttons come out under it, and go again
-            Box(
-                Modifier.align(Alignment.Center).offset(x = 25.dp).size(30.dp).clip(CircleShape)
-                    .tap { BarMore.open.value = !more },
-                contentAlignment = Alignment.Center,
-            ) {
-                BarTile(lit = if (more) 1f else 0f, k = 0.82f) {
-                    Icon(
-                        MaterialSymbols.ExpandMore,
-                        contentDescription = if (more) "Hide the other tools" else "Show the other tools",
-                        tint = Pc.BarTileGlyph,
-                        modifier = Modifier.requiredSize(17.dp).graphicsLayer { rotationZ = if (more) 180f else 0f },
-                    )
-                }
             }
         }
     }
@@ -761,7 +770,7 @@ private val SliderPanelGap = 8.dp
 private val SliderPanelRise = 10.dp
 // dark glass over the canvas (what is behind it blurred), or light
 private val SliderPanelFill get() = if (Pc.light) Color(0xFFE7E7E7) else Color(0xC93E3E3E)
-private val SliderPanelInk get() = if (Pc.light) Color(0xFF393939) else Color(0xFFF0F0F0)
+private val SliderPanelInk get() = if (Pc.light) Color(0xFF393939) else Color(0xFFFFFFFF)
 // the dot is drawn in the interface's ink, not the brush's colour
 private val SliderPanelDot get() = if (Pc.light) Color.Black else Color.White
 
