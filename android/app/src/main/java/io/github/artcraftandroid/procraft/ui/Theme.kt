@@ -77,8 +77,12 @@ object Pc {
     fun accentOf(plugins: io.github.artcraftandroid.procraft.core.Plugins): Color? =
         plugins.accentColour()?.let { Color(0xFF000000L or it.toLong()) }
 
-    val RowSelected: Color get() = tinted(Color(0xFF0076FD))
-    val Accent: Color get() = tinted(Color(0xFF0076FD))
+    val RowSelected: Color get() = Accent
+    /**
+     * The interface's one accent: dark red, everywhere an accent is needed. It carries white text
+     * (6.5:1) and stands off black (3.2:1) and off a white canvas.
+     */
+    val Accent: Color get() = tinted(Color(0xFFB02A2A))
     val Text: Color get() = pick(0xFFFFFFFF, 0xFF222222)
     val TextDim: Color get() = pick(0x99FFFFFF, 0x99000000)
     val Disabled: Color get() = pick(0x4DFFFFFF, 0x4D000000)
@@ -102,7 +106,7 @@ object Pc {
     val BarFloatY = 5.dp
     val BarText: Color get() = pick(0xFFAAAAAA, 0xFF3B3B3B)
     val BarGlyph: Color get() = pick(0xFFEFEFEF, 0xFF2A2A2A)
-    val BarGlyphSelected: Color get() = tinted(Color(0xFF0076FD))
+    val BarGlyphSelected: Color get() = Accent
     val ActionDisc: Color get() = pick(0xFF141414, 0xFFEDEDED)
     val ActionGlyph: Color get() = pick(0xFF969696, 0xFF646464)
     val ColorRing: Color get() = pick(0xFF969696, 0xFF696969)
