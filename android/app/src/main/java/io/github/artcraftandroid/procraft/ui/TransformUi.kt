@@ -138,7 +138,7 @@ private val MenuCorner = 26.dp
 private val MenuFill get() = if (Pc.light) Color(0xEBF0F0F0) else Color(0xEB2A2A2A)
 internal val MenuGroup get() = if (Pc.light) Color(0xFFFFFFFF) else Color(0xFF313131)
 internal val MenuLine get() = if (Pc.light) Color(0xFFE2E2E2) else Color(0xFF373737)
-internal val MenuText: Color get() = if (Pc.canvasPale) Pc.PanelInk else if (Pc.light) Color(0xFF393939) else Color(0xFFC5C5C5)
+internal val MenuText: Color get() = if (Pc.canvasPale) Pc.PanelInk else if (Pc.light) Color(0xFF393939) else Color(0xFFFFFFFF)
 internal val MenuGroupCorner = 13.dp
 
 /** The transform box over the canvas: dashed edges, its nodes, the rotate node and the box-turning node. */
