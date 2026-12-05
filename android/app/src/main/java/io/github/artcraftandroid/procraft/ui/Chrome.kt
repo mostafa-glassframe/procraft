@@ -165,33 +165,8 @@ fun TopBar(vm: CanvasViewModel, modifier: Modifier = Modifier, drop: Dp = 0.dp) 
                 .background(Brush.verticalGradient(listOf(Pc.BarGlassTop, Pc.BarGlassBottom)))
                 .border(1.dp, Pc.BarGlassEdge, shape),
         )
-        Row(
-            Modifier.align(Alignment.CenterStart).padding(start = Pc.BarFloat + fit.margin),
-            horizontalArrangement = Arrangement.spacedBy(fit.actionGap),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            ActionButtons(vm, fit, upright = false)
-        }
-        Row(
-            Modifier.align(Alignment.CenterEnd).padding(end = Pc.BarFloat + fit.margin),
-            horizontalArrangement = Arrangement.spacedBy(fit.toolGap),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            ToolButtons(vm, fit, upright = false)
-        }
-        // the small arrow in the middle: the bar's other buttons come out under it, and go again
-        Box(
-            Modifier.align(Alignment.Center).size(30.dp).clip(CircleShape)
-                .tap { BarMore.open.value = !more },
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                PcIcons.ChevronDown,
-                contentDescription = if (more) "Hide the other tools" else "Show the other tools",
-                tint = Pc.BarGlyph,
-                modifier = Modifier.requiredSize(20.dp).graphicsLayer { rotationZ = if (more) 180f else 0f },
-            )
-        }
+        // the arrow's pane comes out first, so the bar's own row and its arrow stay over it: the
+        // arrow is always the way to close it again
         if (more) {
             val pane = RoundedCornerShape(Pc.BarHeight / 2)
             Row(
@@ -207,6 +182,37 @@ fun TopBar(vm: CanvasViewModel, modifier: Modifier = Modifier, drop: Dp = 0.dp) 
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 MoreButtons(vm, fit, upright = false)
+            }
+        }
+        // the bar's row sits in the glass, not in the taller box the arrow's pane makes: it keeps its
+        // place when the pane opens, and so does the arrow
+        Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(Pc.BarHeight)) {
+            Row(
+                Modifier.align(Alignment.CenterStart).padding(start = Pc.BarFloat + fit.margin),
+                horizontalArrangement = Arrangement.spacedBy(fit.actionGap),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                ActionButtons(vm, fit, upright = false)
+            }
+            Row(
+                Modifier.align(Alignment.CenterEnd).padding(end = Pc.BarFloat + fit.margin),
+                horizontalArrangement = Arrangement.spacedBy(fit.toolGap),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                ToolButtons(vm, fit, upright = false)
+            }
+            // the small arrow in the middle: the bar's other buttons come out under it, and go again
+            Box(
+                Modifier.align(Alignment.Center).size(30.dp).clip(CircleShape)
+                    .tap { BarMore.open.value = !more },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    PcIcons.ChevronDown,
+                    contentDescription = if (more) "Hide the other tools" else "Show the other tools",
+                    tint = Pc.BarGlyph,
+                    modifier = Modifier.requiredSize(20.dp).graphicsLayer { rotationZ = if (more) 180f else 0f },
+                )
             }
         }
     }
