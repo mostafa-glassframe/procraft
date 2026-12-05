@@ -187,9 +187,15 @@ pub fn gallery_header_fit(
     } else {
         vec![Stack, Preview, Share, Duplicate, Delete]
     };
-    let (shown, more): (Vec<GalleryAction>, Vec<GalleryAction>) = if width < HEADER_NARROW {
+    let (shown, more): (Vec<GalleryAction>, Vec<GalleryAction>) = if width < HEADER_NARROW && !selecting {
         // a phone: Photo (the gallery's own pictures, brought in) shows, the rest under More
         (vec![Photo, More], vec![Select, Import])
+    } else if width < HEADER_NARROW {
+        // a phone, selecting: what acts on the pick shows, the rest under More. This branch did not
+        // exist: a phone kept the gallery's own buttons and its Select row while selecting, so the
+        // menu offered Select inside select mode and the header never showed the pick's actions.
+        let more = if in_stack { vec![Preview, Duplicate] } else { vec![Preview, Stack, Duplicate] };
+        (vec![Share, Delete, More], more)
     } else if (selecting && landscape && room >= HEADER_ROOM_ALL_SELECTING) || (!selecting && room >= HEADER_ROOM_ALL) {
         (all, Vec::new())
     } else if selecting {
