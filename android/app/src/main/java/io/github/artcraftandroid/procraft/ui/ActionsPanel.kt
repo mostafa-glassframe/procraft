@@ -440,7 +440,10 @@ fun ActionsPanel(vm: CanvasViewModel, arrowX: Dp, modifier: Modifier = Modifier)
                 ) { vm.changeRapidUndoDelay(CanvasViewModel.RAPID_UNDO_MIN_S + it * (CanvasViewModel.RAPID_UNDO_MAX_S - CanvasViewModel.RAPID_UNDO_MIN_S)) },
                 Slide("Selection mask visibility", "%.1f%%".format(vm.selectionVisibility * 100f), vm.selectionVisibility, onChange = vm::changeSelectionVisibility),
             ),
-            listOf(Toggle("Size & Opacity sidebar", vm.showSideBar) { vm.showSideBar = it }),
+            listOf(
+                Toggle("Size & Opacity sidebar", vm.showSideBar) { vm.showSideBar = it },
+                Toggle("Top bar on the side", vm.topBarOnSide) { vm.changeTopBarSide(it) },
+            ),
         )
         else -> listOf(
             listOf(
