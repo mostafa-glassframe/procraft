@@ -823,7 +823,9 @@ internal fun PanelHeader(
                 }
             }
         }
-        Box(Modifier.align(Alignment.TopEnd).padding(end = end)) { action() }
+        // the panel's close control sits in this corner: an action stands 8 clear of it rather than under it
+        val actionEnd = if (LocalPanelHasClose.current) maxOf(end, Pc.PanelCloseSize + 15.dp) else end
+        Box(Modifier.align(Alignment.TopEnd).padding(end = actionEnd)) { action() }
     }
 }
 
