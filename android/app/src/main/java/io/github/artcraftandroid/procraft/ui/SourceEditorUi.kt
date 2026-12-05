@@ -74,7 +74,7 @@ private val LibraryEdge get() = if (Pc.light) Color(0xFFC8C8C8) else Color(0xFF5
 private val LibrarySearchFill get() = if (Pc.light) Color(0xFFE6E6EA) else Color(0xFF1B1B1B)
 private val LibrarySearchEdge get() = if (Pc.light) Color(0xFFD8D8DC) else Color(0xFF363636)
 private val LibraryHint get() = if (Pc.light) Color(0xFF8A8A8E) else Color(0xFF787878)
-private val MenuBlue get() = Pc.tinted(Color(0xFF0A84FF))
+private val MenuBlue get() = Pc.Accent
 
 /**
  * The brush studio's editor for the source [CanvasViewModel.sourceEditing] says (the shape, the
