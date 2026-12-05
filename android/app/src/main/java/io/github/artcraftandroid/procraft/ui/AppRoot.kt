@@ -258,6 +258,17 @@ private fun ScreensShown(vm: CanvasViewModel, keptClear: Clearance) {
                                 )
                             }
                         }
+                        // the bar's +: beside the bar where it stands
+                        if (InsertAsk.open.value) {
+                            val standing = vm.barShown(io.github.artcraftandroid.procraft.core.LayoutBar.TOP_LEFT)?.takeIf { it.vertical }
+                            InsertMenu(
+                                vm,
+                                Modifier.offset(
+                                    x = (standing?.let { it.x + Pc.BarHeight.value + 8f } ?: 0f).dp,
+                                    y = (standing?.y ?: (Pc.barShown.value + 8f)).dp,
+                                ).zIndex(9f).then(fade),
+                            )
+                        }
                     }
                 }
                 val side = Pc.partScale(io.github.artcraftandroid.procraft.core.InterfacePart.SIDE_BAR)
