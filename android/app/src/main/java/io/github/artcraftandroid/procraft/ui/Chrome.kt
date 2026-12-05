@@ -207,7 +207,17 @@ fun TopBar(vm: CanvasViewModel, modifier: Modifier = Modifier, drop: Dp = 0.dp) 
             // the slot: half of it is empty, which puts the divide on the bar's own centre, then 9dp,
             // then the arrow, so its centre is 24dp right of the divide (the sheet measures 25.5dp)
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Spacer(Modifier.width(Pc.BarArrowSlot / 2))
+                // the empty stretch he pointed at: one control fits there at the size the buttons
+                // are now, and text is the tool the app is most obviously missing. It takes 28 of
+                // the slot's empty 40dp, so the divide still stands on the bar's own centre.
+                ActionButton(
+                    PcIcons.TextOutline,
+                    "Text",
+                    fit.button,
+                    upright = false,
+                    onHold = { ToolHelp.showing.value = "Text" to toolWhat("Text") },
+                ) { vm.addText() }
+                Spacer(Modifier.width(12.dp))
                 Box(Modifier.size(1.dp, 20.dp).background(Pc.BarGlassEdge))
                 Spacer(Modifier.width(9.dp))
                 // the small arrow in the middle: the bar's other buttons come out under it, and go again
