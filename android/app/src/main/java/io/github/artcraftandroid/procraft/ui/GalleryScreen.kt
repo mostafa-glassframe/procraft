@@ -1,5 +1,12 @@
 package io.github.artcraftandroid.procraft.ui
 
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.asAndroidBitmap
+
 import androidx.compose.animation.togetherWith
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
@@ -135,6 +142,10 @@ private const val SLOW_OPENING_MS = 500L
 @Composable
 fun GalleryScreen(vm: CanvasViewModel) {
     var newCanvas by remember { mutableStateOf(false) }
+    // which of the bar's pages shows: the studio opens on the home his reference draws
+    var tab by remember { mutableStateOf(StudioTab.HOME) }
+    // the chip over the home's cards
+    var chip by remember { mutableStateOf(CHIP_ALL) }
     // the Projects screen's own controls: the name typed for a new project, the search, whether the
     // order is by name, and the card whose menu is open
     var newName by remember { mutableStateOf("") }
@@ -207,6 +218,7 @@ fun GalleryScreen(vm: CanvasViewModel) {
     // back: out of Select, out of a stack; on the gallery's own page it asks before the app closes
     BackHandler {
         when {
+            tab != StudioTab.HOME -> tab = StudioTab.HOME
             selecting -> endSelecting()
             vm.openStack != null -> vm.showStack(null)
             else -> leavingApp = true
@@ -280,8 +292,36 @@ fun GalleryScreen(vm: CanvasViewModel) {
                     onStack = vm::dropOnto,
                     onFiles = vm::importFiles,
                 ),
-            ).padding(top = headerDrop + ProjectsBarHeight),
+            ).padding(top = if (tab == StudioTab.PROJECTS) headerDrop + ProjectsBarHeight else headerDrop),
         ) {
+            if (tab != StudioTab.PROJECTS) {
+                StudioPage(
+                    tab = tab,
+                    vm = vm,
+                    entries = shownEntries,
+                    version = vm.galleryVersion,
+                    query = query,
+                    onQuery = { query = it },
+                    byName = byName,
+                    onSort = { byName = it },
+                    chip = chip,
+                    onChip = { chip = it },
+                    topRoom = headerDrop + 8.dp,
+                    onCreate = {
+                        pendingName = ""
+                        newCanvas = true
+                    },
+                    onOpen = { vm.openArtwork(it) },
+                    onOpenStack = { vm.showStack(it) },
+                    onRename = { renaming = it },
+                    onDuplicate = { vm.duplicateArtwork(it) },
+                    onDelete = { deleting = it },
+                    onShare = { sharing = GalleryShare(listOf(it), null, it.name) },
+                    onSeeAll = { tab = StudioTab.PROJECTS },
+                    onAbout = { about = true },
+                )
+            }
+            if (tab == StudioTab.PROJECTS) {
             if (selecting) {
                 val pick = picked()
                 SelectHeader(
@@ -386,7 +426,7 @@ fun GalleryScreen(vm: CanvasViewModel) {
                         },
                         state = grid,
                         columns = GridCells.Fixed(columns),
-                        contentPadding = PaddingValues(bottom = 24.dp),
+                        contentPadding = PaddingValues(bottom = 24.dp + StudioBarRoom),
                         flingBehavior = rememberScrollFling(),
                         overscrollEffect = rememberScrollEdges(),
                     ) {
@@ -656,17 +696,19 @@ fun GalleryScreen(vm: CanvasViewModel) {
                     }
                 }
             }
+            }
         }
 
         if (newCanvas) Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { newCanvas = false } })
         // its Clipboard row follows the system's clipboard while it is open
         LaunchedEffect(newCanvas) { vm.newCanvasListShown(newCanvas) }
         // hangs from the + button, 2 dp from the screen's edge, and grows out of its arrow
-        val newLeft = maxWidth - 2.dp - NewCanvasWidth
-        val newArrow = maxWidth - 49.dp - newLeft
+        val fromHome = tab != StudioTab.PROJECTS
+        val newLeft = if (fromHome) (maxWidth - NewCanvasWidth) / 2f else maxWidth - 2.dp - NewCanvasWidth
+        val newArrow = if (fromHome) NewCanvasWidth / 2f else maxWidth - 49.dp - newLeft
         MenuPresence(newCanvas, androidx.compose.ui.graphics.TransformOrigin(newArrow / NewCanvasWidth, 0f)) { look ->
             NewCanvasPanel(
-                Modifier.offset(x = newLeft, y = 56.5.dp + headerDrop).then(look), arrowX = newArrow, presets = vm.canvasPresets,
+                Modifier.offset(x = newLeft, y = if (fromHome) 118.dp else 56.5.dp + headerDrop).then(look), arrowX = newArrow, presets = vm.canvasPresets,
                 // Custom Canvas opens over the list, which is still there when it closes
                 onCustom = { vm.openCustomCanvas() },
                 onEdit = { vm.openCustomCanvas(it) },
@@ -763,7 +805,7 @@ fun GalleryScreen(vm: CanvasViewModel) {
         // his reference's Projects bar, in the layout and behind nothing: the name and Create, then
         // the search, the order and the archived filter. No header state and no select mode can take
         // the create control away, which is how the studio came to have no way to add a drawing.
-        ProjectsBar(
+        if (tab == StudioTab.PROJECTS) ProjectsBar(
             name = newName,
             onName = { newName = it },
             onCreate = {
@@ -862,10 +904,12 @@ fun GalleryScreen(vm: CanvasViewModel) {
             Text(
                 text,
                 color = Pc.Text,
-                modifier = Modifier.align(Alignment.BottomCenter).graphicsLayer { alpha = shown }.padding(32.dp).clip(RoundedCornerShape(10.dp))
+                modifier = Modifier.align(Alignment.BottomCenter).graphicsLayer { alpha = shown }.padding(start = 32.dp, end = 32.dp, bottom = StudioBarRoom + 8.dp).clip(RoundedCornerShape(10.dp))
                     .background(Pc.Panel).padding(horizontal = 18.dp, vertical = 12.dp),
             )
         }
+        // the bar under every page, with its own room kept clear under them: nothing scrolls behind it
+        StudioBar(tab, { tab = it }, Modifier.align(Alignment.BottomCenter))
         androidx.compose.animation.AnimatedVisibility(
             about,
             enter = androidx.compose.animation.fadeIn(tween(300)),
@@ -2337,3 +2381,767 @@ private fun androidx.compose.foundation.layout.RowScope.PaperChoice(name: String
         Text(name, color = ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp))
     }
 }
+
+// ---------------------------------------------------------------------------------------------
+// The studio's home, page for page from his reference.
+// ---------------------------------------------------------------------------------------------
+
+/** The reference's ground: near black, the cards a shade above it, one red for what is picked. */
+private val HomeBackground = Color(0xFF0B0B0C)
+private val HomeCard = Color(0xFF141416)
+private val HomeField = Color(0xFF17171A)
+private val HomeAccent = Color(0xFFE8102F)
+private val HomeInk = Color(0xFFF6F6F8)
+private val HomeDim = Color(0xFF8A8A93)
+private val HomeEdge = Color(0xFF26262B)
+private val HomeBarFill = Color(0xF2161619)
+
+/** The bar under the pages: how tall it is, how far it stands off the bottom, and what a page keeps clear for it. */
+private val StudioBarHeight = 74.dp
+private val StudioBarGap = 14.dp
+private val StudioBarRoom = StudioBarHeight + StudioBarGap + 14.dp
+
+/** The four pages the bar switches between. */
+private enum class StudioTab { HOME, PROJECTS, TEMPLATES, PROFILE }
+
+/** What the chips over the cards keep: everything, the library's drawings, pictures brought in, or drawn here. */
+private const val CHIP_ALL = "all"
+private const val CHIP_DESIGN = "design"
+private const val CHIP_PHOTO = "photo"
+private const val CHIP_DRAWING = "drawing"
+
+/** What a stack is, as its first artwork is. */
+private fun kindOf(vm: CanvasViewModel, e: GalleryEntry): String = when (e) {
+    is Artwork -> vm.artworkKind(e.dir.path)
+    is io.github.artcraftandroid.procraft.gallery.Stack -> e.artworks.firstOrNull()?.let { vm.artworkKind(it.dir.path) } ?: CHIP_DRAWING
+}
+
+/** The pages other than Projects, which is the studio as it was. */
+@Composable
+private fun StudioPage(
+    tab: StudioTab,
+    vm: CanvasViewModel,
+    entries: List<GalleryEntry>,
+    version: Int,
+    query: String,
+    onQuery: (String) -> Unit,
+    byName: Boolean,
+    onSort: (Boolean) -> Unit,
+    chip: String,
+    onChip: (String) -> Unit,
+    topRoom: Dp,
+    onCreate: () -> Unit,
+    onOpen: (Artwork) -> Unit,
+    onOpenStack: (io.github.artcraftandroid.procraft.gallery.Stack) -> Unit,
+    onRename: (Artwork) -> Unit,
+    onDuplicate: (Artwork) -> Unit,
+    onDelete: (Artwork) -> Unit,
+    onShare: (Artwork) -> Unit,
+    onSeeAll: () -> Unit,
+    onAbout: () -> Unit,
+) {
+    when (tab) {
+        StudioTab.HOME -> HomePage(
+            vm, entries, version, query, onQuery, byName, onSort, chip, onChip, topRoom, onCreate, onOpen, onOpenStack,
+            onRename, onDuplicate, onDelete, onShare, onSeeAll,
+        )
+        StudioTab.TEMPLATES -> TemplatesPage(vm, topRoom)
+        StudioTab.PROFILE -> ProfilePage(vm, topRoom, onAbout)
+        StudioTab.PROJECTS -> Unit
+    }
+}
+
+/** The home: his reference's top row, search, chips, a card that starts a project and the projects. */
+@Composable
+private fun HomePage(
+    vm: CanvasViewModel,
+    entries: List<GalleryEntry>,
+    version: Int,
+    query: String,
+    onQuery: (String) -> Unit,
+    byName: Boolean,
+    onSort: (Boolean) -> Unit,
+    chip: String,
+    onChip: (String) -> Unit,
+    topRoom: Dp,
+    onCreate: () -> Unit,
+    onOpen: (Artwork) -> Unit,
+    onOpenStack: (io.github.artcraftandroid.procraft.gallery.Stack) -> Unit,
+    onRename: (Artwork) -> Unit,
+    onDuplicate: (Artwork) -> Unit,
+    onDelete: (Artwork) -> Unit,
+    onShare: (Artwork) -> Unit,
+    onSeeAll: () -> Unit,
+) {
+    // what the search and the chip leave, in the order picked
+    val shown = remember(entries, query, byName, chip) {
+        val q = query.trim()
+        val found = entries.filter { e -> (q.isEmpty() || e.name.contains(q, ignoreCase = true)) && (chip == CHIP_ALL || kindOf(vm, e) == chip) }
+        if (byName) found.sortedBy { it.name.lowercase() } else found
+    }
+    val newest = shown.firstOrNull()
+    val rest = if (shown.size > 1) shown.drop(1) else emptyList()
+    Column(Modifier.fillMaxSize().background(HomeBackground).padding(top = topRoom)) {
+        // the row that stays: the mark, the name, and the two round buttons at the far end
+        Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 10.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            HomeLogo()
+            Spacer(Modifier.width(10.dp))
+            Text("ProCraft", color = HomeInk, fontSize = 25.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            Spacer(Modifier.weight(1f))
+            Box(Modifier.size(40.dp).clip(CircleShape).clickable(onClick = onSeeAll), contentAlignment = Alignment.Center) {
+                Box {
+                    HomeGlyph("bell", HomeInk, 24.dp)
+                    // the red dot on the bell's shoulder, as his reference has it
+                    Box(Modifier.align(Alignment.TopEnd).offset(x = 1.dp, y = (-1).dp).size(8.dp).clip(CircleShape).background(HomeAccent))
+                }
+            }
+            Spacer(Modifier.width(6.dp))
+            Box(Modifier.size(40.dp).clip(CircleShape).clickable(onClick = onAbout), contentAlignment = Alignment.Center) {
+                HomeGlyph("gear", HomeInk, 24.dp)
+            }
+        }
+        LazyVerticalGrid(
+            columns = GridCells.Fixed(2),
+            modifier = Modifier.fillMaxWidth().weight(1f),
+            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 12.dp, bottom = StudioBarRoom),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                HomeSearchRow(query, onQuery, byName, onSort)
+            }
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                HomeChips(chip, onChip)
+            }
+            item {
+                CreateProjectCard(onCreate)
+            }
+            if (newest != null) {
+                item(key = "first-" + newest.dir.name) {
+                    HomeEntryCard(vm, newest, version, onOpen, onOpenStack, onRename, onDuplicate, onDelete, onShare)
+                }
+            }
+            if (rest.isNotEmpty()) {
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    HomeSection("Recent Projects", onSeeAll)
+                }
+                items(rest, key = { it.dir.name }) { e ->
+                    HomeEntryCard(vm, e, version, onOpen, onOpenStack, onRename, onDuplicate, onDelete, onShare)
+                }
+            }
+        }
+    }
+}
+
+/** The search field and the order beside it, as his reference draws them: two pills on one row. */
+@Composable
+private fun HomeSearchRow(query: String, onQuery: (String) -> Unit, byName: Boolean, onSort: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            Modifier.weight(1f).height(50.dp).clip(CircleShape).background(HomeField).padding(start = 18.dp, end = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            HomeGlyph("search", HomeDim, 21.dp)
+            Spacer(Modifier.width(10.dp))
+            androidx.compose.foundation.text.BasicTextField(
+                value = query,
+                onValueChange = onQuery,
+                singleLine = true,
+                textStyle = androidx.compose.ui.text.TextStyle(color = HomeInk, fontSize = 15.sp),
+                cursorBrush = androidx.compose.ui.graphics.SolidColor(HomeAccent),
+                modifier = Modifier.weight(1f),
+                decorationBox = { inner ->
+                    Box(contentAlignment = Alignment.CenterStart) {
+                        if (query.isEmpty()) Text("Search projects\u2026", color = HomeDim, fontSize = 15.sp, maxLines = 1)
+                        inner()
+                    }
+                },
+            )
+        }
+        Spacer(Modifier.width(10.dp))
+        Row(
+            Modifier.height(50.dp).clip(CircleShape).background(HomeField).clickable { onSort(!byName) }.padding(start = 16.dp, end = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(if (byName) "Name A\u2013Z" else "Recent first", color = HomeInk, fontSize = 14.sp, maxLines = 1)
+            Spacer(Modifier.width(7.dp))
+            Icon(PcIcons.ChevronDown, contentDescription = null, tint = HomeInk, modifier = Modifier.size(17.dp))
+        }
+    }
+}
+
+/** The chips: everything, and the three kinds of project the app makes. */
+@Composable
+private fun HomeChips(chip: String, onChip: (String) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().padding(top = 4.dp).horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        HomeChip("All", PcIcons.MenuGrid, chip == CHIP_ALL) { onChip(CHIP_ALL) }
+        HomeChip("Design", PcIcons.ShapeSquare, chip == CHIP_DESIGN) { onChip(CHIP_DESIGN) }
+        HomeChip("Photo", PcIcons.Photo, chip == CHIP_PHOTO) { onChip(CHIP_PHOTO) }
+        HomeChip("Drawing", PcIcons.Brush, chip == CHIP_DRAWING) { onChip(CHIP_DRAWING) }
+    }
+}
+
+@Composable
+private fun HomeChip(label: String, glyph: androidx.compose.ui.graphics.vector.ImageVector, on: Boolean, onClick: () -> Unit) {
+    Row(
+        Modifier.height(40.dp).clip(CircleShape).background(if (on) HomeAccent else HomeField).clickable(onClick = onClick)
+            .padding(start = 13.dp, end = 15.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(glyph, contentDescription = null, tint = if (on) Color.White else HomeDim, modifier = Modifier.size(17.dp))
+        Spacer(Modifier.width(7.dp))
+        Text(label, color = if (on) Color.White else HomeInk, fontSize = 14.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1)
+    }
+}
+
+/** The card that starts a project: a dashed frame, a red plus, and the two lines his reference has. */
+@Composable
+private fun CreateProjectCard(onClick: () -> Unit) {
+    Box(
+        Modifier.fillMaxWidth().aspectRatio(1.16f).clip(RoundedCornerShape(16.dp)).background(HomeCard).clickable(onClick = onClick)
+            .drawBehind {
+                val dash = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(7.dp.toPx(), 6.dp.toPx()), 0f)
+                drawRoundRect(
+                    color = Color(0xFF3A3A40),
+                    cornerRadius = CornerRadius(16.dp.toPx()),
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.4.dp.toPx(), pathEffect = dash),
+                )
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            HomeGlyph("plus", HomeAccent, 38.dp)
+            Spacer(Modifier.height(12.dp))
+            Text("Create New Project", color = HomeInk, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            Spacer(Modifier.height(4.dp))
+            Text("Start from scratch", color = HomeDim, fontSize = 13.sp, maxLines = 1)
+        }
+    }
+}
+
+/** A project as a card: its picture, its name, its dots and when it was last touched. */
+@Composable
+private fun HomeEntryCard(
+    vm: CanvasViewModel,
+    e: GalleryEntry,
+    version: Int,
+    onOpen: (Artwork) -> Unit,
+    onOpenStack: (io.github.artcraftandroid.procraft.gallery.Stack) -> Unit,
+    onRename: (Artwork) -> Unit,
+    onDuplicate: (Artwork) -> Unit,
+    onDelete: (Artwork) -> Unit,
+    onShare: (Artwork) -> Unit,
+) {
+    val name = e.name
+    val stamp = updatedAgo(e.modified)
+    // the dots' list, hung on the card itself so it opens where he pressed
+    var menu by remember { mutableStateOf(false) }
+    Column(Modifier.fillMaxWidth()) {
+        Box(
+            Modifier.fillMaxWidth().aspectRatio(1.16f).clip(RoundedCornerShape(16.dp)).background(HomeCard)
+                .clickable {
+                    when (e) {
+                        is Artwork -> onOpen(e)
+                        is io.github.artcraftandroid.procraft.gallery.Stack -> onOpenStack(e)
+                    }
+                },
+        ) {
+            when (e) {
+                is Artwork -> CardPicture(e, version, Modifier.matchParentSize())
+                is io.github.artcraftandroid.procraft.gallery.Stack -> Mosaic(e.artworks, version, null, false, Modifier.matchParentSize())
+            }
+            if (e is io.github.artcraftandroid.procraft.gallery.Stack) {
+                // a stack says how many it holds, in the corner its dots would be
+                Box(Modifier.align(Alignment.TopEnd).padding(10.dp).clip(CircleShape).background(Color(0xCC101012)).padding(horizontal = 9.dp, vertical = 3.dp)) {
+                    Text("${e.artworks.size}", color = HomeInk, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
+        }
+        Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(name, color = HomeInk, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            Box(contentAlignment = Alignment.Center) {
+                Box(
+                    Modifier.size(28.dp).clip(CircleShape).clickable(enabled = e is Artwork) { menu = true },
+                    contentAlignment = Alignment.Center,
+                ) { Icon(PcIcons.More, contentDescription = "Project options", tint = HomeDim, modifier = Modifier.size(19.dp)) }
+                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    val a = e as? Artwork
+                    if (a != null) {
+                        DropdownMenuItem(text = { Text("Rename", color = HomeInk) }, onClick = { menu = false; onRename(a) })
+                        DropdownMenuItem(text = { Text("Share", color = HomeInk) }, onClick = { menu = false; onShare(a) })
+                        DropdownMenuItem(text = { Text("Duplicate", color = HomeInk) }, onClick = { menu = false; onDuplicate(a) })
+                        DropdownMenuItem(text = { Text("Delete", color = HomeInk) }, onClick = { menu = false; onDelete(a) })
+                    }
+                }
+            }
+        }
+        Row(Modifier.fillMaxWidth().padding(top = 1.dp), verticalAlignment = Alignment.CenterVertically) {
+            HomeGlyph("clock", HomeDim, 14.dp)
+            Spacer(Modifier.width(6.dp))
+            Text(stamp, color = HomeDim, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+/** An artwork's picture, edge to edge in its card. */
+@Composable
+private fun CardPicture(a: Artwork, version: Int, modifier: Modifier) {
+    val image by produceState(ThumbnailsShown.get(a.thumbnail.path), a.dir.path, a.modified, version) {
+        val decoded = withContext(Dispatchers.IO) { BitmapFactory.decodeFile(a.thumbnail.path)?.asImageBitmap() }
+        if (decoded != null) ThumbnailsShown.put(a.thumbnail.path, decoded)
+        value = decoded ?: value
+    }
+    val picture = image
+    if (picture == null) {
+        Box(modifier.background(HomeCard))
+    } else {
+        androidx.compose.foundation.Image(picture, contentDescription = a.name, contentScale = ContentScale.Crop, modifier = modifier)
+    }
+}
+
+/** A section's name over the cards, with the red bar his reference puts before it and See all at its end. */
+@Composable
+private fun HomeSection(title: String, onSeeAll: () -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.width(4.dp).height(22.dp).clip(RoundedCornerShape(2.dp)).background(HomeAccent))
+        Spacer(Modifier.width(10.dp))
+        Text(title, color = HomeInk, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+        Spacer(Modifier.weight(1f))
+        Row(Modifier.clip(CircleShape).clickable(onClick = onSeeAll).padding(start = 8.dp, end = 2.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("See all", color = HomeDim, fontSize = 13.sp, maxLines = 1)
+            Icon(PcIcons.ChevronRight, contentDescription = null, tint = HomeDim, modifier = Modifier.size(16.dp))
+        }
+    }
+}
+
+/** His mark: two red slashes, leaning the way his logo leans. */
+@Composable
+private fun HomeLogo() {
+    androidx.compose.foundation.Canvas(Modifier.size(26.dp, 26.dp)) {
+        val w = this.size.width / 26f
+        val h = this.size.height / 26f
+        for (i in 0 until 2) {
+            val left = (3f + i * 9f) * w
+            val slash = Path().apply {
+                moveTo(left, 3f * h)
+                lineTo(left + 6f * w, 3f * h)
+                lineTo(left + 2.5f * w, 23f * h)
+                lineTo(left - 3.5f * w, 23f * h)
+                close()
+            }
+            drawPath(slash, HomeAccent)
+        }
+    }
+}
+
+/** The small marks the reference uses that the app's own set has no glyph for: drawn here, in its weight. */
+@Composable
+private fun HomeGlyph(kind: String, tint: Color, box: Dp) {
+    androidx.compose.foundation.Canvas(Modifier.size(box)) {
+        val side = this.size.minDimension
+        val u = side / 24f
+        val stroke = androidx.compose.ui.graphics.drawscope.Stroke(
+            width = 1.9f * u,
+            cap = StrokeCap.Round,
+            join = androidx.compose.ui.graphics.StrokeJoin.Round,
+        )
+        when (kind) {
+            "search" -> {
+                drawCircle(tint, radius = 6.4f * u, center = Offset(10.4f * u, 10.4f * u), style = stroke)
+                drawLine(tint, Offset(15.3f * u, 15.3f * u), Offset(20.4f * u, 20.4f * u), strokeWidth = 1.9f * u, cap = StrokeCap.Round)
+            }
+            "bell" -> {
+                val bell = Path().apply {
+                    moveTo(6.2f * u, 17.2f * u)
+                    lineTo(17.8f * u, 17.2f * u)
+                    lineTo(16.4f * u, 14.9f * u)
+                    lineTo(16.4f * u, 10.6f * u)
+                    cubicTo(16.4f * u, 7.7f * u, 14.5f * u, 5.6f * u, 12f * u, 5.6f * u)
+                    cubicTo(9.5f * u, 5.6f * u, 7.6f * u, 7.7f * u, 7.6f * u, 10.6f * u)
+                    lineTo(7.6f * u, 14.9f * u)
+                    close()
+                }
+                drawPath(bell, tint, style = stroke)
+                drawLine(tint, Offset(10.3f * u, 19.7f * u), Offset(13.7f * u, 19.7f * u), strokeWidth = 1.9f * u, cap = StrokeCap.Round)
+            }
+            "gear" -> {
+                drawCircle(tint, radius = 4.1f * u, center = Offset(12f * u, 12f * u), style = stroke)
+                for (i in 0 until 8) {
+                    val a = i * 0.7853982f
+                    val cx = kotlin.math.cos(a)
+                    val cy = kotlin.math.sin(a)
+                    drawLine(
+                        tint,
+                        Offset((12f + cx * 7.3f) * u, (12f + cy * 7.3f) * u),
+                        Offset((12f + cx * 10.1f) * u, (12f + cy * 10.1f) * u),
+                        strokeWidth = 1.9f * u,
+                        cap = StrokeCap.Round,
+                    )
+                }
+            }
+            "plus" -> {
+                drawLine(tint, Offset(12f * u, 3.5f * u), Offset(12f * u, 20.5f * u), strokeWidth = 2.6f * u, cap = StrokeCap.Round)
+                drawLine(tint, Offset(3.5f * u, 12f * u), Offset(20.5f * u, 12f * u), strokeWidth = 2.6f * u, cap = StrokeCap.Round)
+            }
+            "clock" -> {
+                drawCircle(tint, radius = 8.4f * u, center = Offset(12f * u, 12f * u), style = stroke)
+                drawLine(tint, Offset(12f * u, 7.4f * u), Offset(12f * u, 12.2f * u), strokeWidth = 1.7f * u, cap = StrokeCap.Round)
+                drawLine(tint, Offset(12f * u, 12.2f * u), Offset(15.4f * u, 14.2f * u), strokeWidth = 1.7f * u, cap = StrokeCap.Round)
+            }
+            "home" -> {
+                val roof = Path().apply {
+                    moveTo(4.2f * u, 10.6f * u)
+                    lineTo(12f * u, 4.2f * u)
+                    lineTo(19.8f * u, 10.6f * u)
+                    moveTo(6.6f * u, 12.4f * u)
+                    lineTo(6.6f * u, 19.6f * u)
+                    lineTo(17.4f * u, 19.6f * u)
+                    lineTo(17.4f * u, 12.4f * u)
+                }
+                drawPath(roof, tint, style = stroke)
+            }
+        }
+    }
+}
+
+/** The bar under the pages: four tabs, the one showing in red with a line under it, as his reference has it. */
+@Composable
+private fun StudioBar(tab: StudioTab, onTab: (StudioTab) -> Unit, modifier: Modifier = Modifier) {
+    Row(
+        modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = StudioBarGap).height(StudioBarHeight)
+            .clip(RoundedCornerShape(StudioBarHeight / 2f)).background(HomeBarFill)
+            .border(1.dp, HomeEdge, RoundedCornerShape(StudioBarHeight / 2f)),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        StudioTabItem("Home", "home", tab == StudioTab.HOME, Modifier.weight(1f)) { onTab(StudioTab.HOME) }
+        StudioTabItem("Projects", "projects", tab == StudioTab.PROJECTS, Modifier.weight(1f)) { onTab(StudioTab.PROJECTS) }
+        StudioTabItem("Templates", "templates", tab == StudioTab.TEMPLATES, Modifier.weight(1f)) { onTab(StudioTab.TEMPLATES) }
+        StudioTabItem("Profile", "profile", tab == StudioTab.PROFILE, Modifier.weight(1f)) { onTab(StudioTab.PROFILE) }
+    }
+}
+
+@Composable
+private fun androidx.compose.foundation.layout.RowScope.StudioTabItem(label: String, mark: String, on: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val ink = if (on) HomeAccent else HomeDim
+    Column(modifier.height(StudioBarHeight).clickable(onClick = onClick), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+        when (mark) {
+            "home" -> HomeGlyph("home", ink, 24.dp)
+            "projects" -> Icon(PcIcons.Folder, contentDescription = null, tint = ink, modifier = Modifier.size(23.dp))
+            "templates" -> Icon(PcIcons.MenuGrid, contentDescription = null, tint = ink, modifier = Modifier.size(22.dp))
+            else -> Icon(PcIcons.Person, contentDescription = null, tint = ink, modifier = Modifier.size(23.dp))
+        }
+        Spacer(Modifier.height(4.dp))
+        Text(label, color = ink, fontSize = 11.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1)
+        Spacer(Modifier.height(4.dp))
+        // the line under the tab showing, only under it
+        Box(Modifier.width(24.dp).height(2.5.dp).clip(RoundedCornerShape(2.dp)).background(if (on) HomeAccent else Color.Transparent))
+    }
+}
+
+/** The library's drawings: each is drawn here, at any size, and opens as a project of its own. */
+private class StudioTemplate(val name: String, val note: String, val paint: androidx.compose.ui.graphics.drawscope.DrawScope.() -> Unit)
+
+/** [this] drawn into a picture [side] pixels square, for a project to open on. */
+private fun StudioTemplate.render(side: Int): android.graphics.Bitmap {
+    val picture = androidx.compose.ui.graphics.ImageBitmap(side, side)
+    val canvas = androidx.compose.ui.graphics.Canvas(picture)
+    androidx.compose.ui.graphics.drawscope.CanvasDrawScope().draw(
+        androidx.compose.ui.unit.Density(1f),
+        androidx.compose.ui.unit.LayoutDirection.Ltr,
+        canvas,
+        androidx.compose.ui.geometry.Size(side.toFloat(), side.toFloat()),
+    ) { paint(this) }
+    return picture.asAndroidBitmap()
+}
+
+/** The Templates page: the library, every drawing of it real and opening as a project. */
+@Composable
+private fun TemplatesPage(vm: CanvasViewModel, topRoom: Dp) {
+    val scope = rememberCoroutineScope()
+    // the drawing being turned into a project, so its card says it is working
+    var making by remember { mutableStateOf<String?>(null) }
+    Column(Modifier.fillMaxSize().background(HomeBackground).padding(top = topRoom)) {
+        Text("Templates", color = HomeInk, fontSize = 26.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 10.dp))
+        Text(
+            "Drawn in the app's own hand. Tap one and it opens as a new project you can paint on.",
+            color = HomeDim, fontSize = 13.sp, lineHeight = 18.sp,
+            modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 6.dp),
+        )
+        LazyVerticalGrid(
+            columns = GridCells.Fixed(2),
+            modifier = Modifier.fillMaxWidth().weight(1f),
+            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 16.dp, bottom = StudioBarRoom),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            items(StudioTemplates, key = { it.name }) { t ->
+                Column(Modifier.fillMaxWidth()) {
+                    Box(
+                        Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(16.dp)).background(HomeCard)
+                            .clickable(enabled = making == null) {
+                                if (making != null) return@clickable
+                                making = t.name
+                                scope.launch {
+                                    val picture = withContext(Dispatchers.Default) { t.render(1440) }
+                                    vm.newFromBitmap(picture, t.name)
+                                    making = null
+                                }
+                            },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) { t.paint(this) }
+                        if (making == t.name) {
+                            Box(Modifier.fillMaxSize().background(Color(0xB3000000)), contentAlignment = Alignment.Center) {
+                                Text("Opening\u2026", color = HomeInk, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                            }
+                        }
+                    }
+                    Text(t.name, color = HomeInk, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.padding(top = 9.dp))
+                    Text(t.note, color = HomeDim, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 1.dp))
+                }
+            }
+        }
+    }
+}
+
+/** The Profile page: the settings that are real, not a place held open. */
+@Composable
+private fun ProfilePage(vm: CanvasViewModel, topRoom: Dp, onAbout: () -> Unit) {
+    Column(
+        Modifier.fillMaxSize().background(HomeBackground).padding(top = topRoom).padding(horizontal = 20.dp)
+            .verticalScroll(rememberScrollState()),
+    ) {
+        Text("Profile", color = HomeInk, fontSize = 26.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 10.dp))
+        Spacer(Modifier.height(18.dp))
+        ProfileRow("Light interface", if (vm.lightInterface) "Pale panels, dark text" else "Dark panels, pale text", vm.lightInterface) {
+            vm.changeLightInterface(!vm.lightInterface)
+        }
+        Spacer(Modifier.height(12.dp))
+        ProfileRow("About ProCraft", "Version, recovery and the log", null, onAbout)
+        Spacer(Modifier.height(12.dp))
+        Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(HomeCard).padding(16.dp)) {
+            Column {
+                Text("Projects", color = HomeInk, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(4.dp))
+                Text("${vm.galleryEntries.size} in the studio", color = HomeDim, fontSize = 13.sp)
+            }
+        }
+        Spacer(Modifier.height(StudioBarRoom))
+    }
+}
+
+/** One of the profile's rows: its name, what it does, and a switch where it is something that is on or off. */
+@Composable
+private fun ProfileRow(title: String, note: String, on: Boolean?, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(HomeCard).clickable(onClick = onClick).padding(16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, color = HomeInk, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.height(3.dp))
+            Text(note, color = HomeDim, fontSize = 12.sp)
+        }
+        if (on != null) {
+            val slide by androidx.compose.animation.core.animateDpAsState(if (on) 20.dp else 0.dp, tween(160), label = "switch")
+            Box(
+                Modifier.width(46.dp).height(26.dp).clip(CircleShape).background(if (on) HomeAccent else Color(0xFF2A2A30)).padding(3.dp),
+            ) {
+                Box(Modifier.offset(x = slide).size(20.dp).clip(CircleShape).background(Color.White))
+            }
+        } else {
+            Icon(PcIcons.ChevronRight, contentDescription = null, tint = HomeDim, modifier = Modifier.size(18.dp))
+        }
+    }
+}
+
+/** The library: ten drawings, each one ours, each drawn with paths and gradients rather than a picture. */
+private val StudioTemplates: List<StudioTemplate> = listOf(
+    StudioTemplate("Red Wave", "Ribbons of red on black") {
+        val w = size.width
+        val h = size.height
+        drawRect(Brush.linearGradient(listOf(Color(0xFF0A0A0C), Color(0xFF161014)), Offset(0f, 0f), Offset(w, h)))
+        for (i in 0 until 4) {
+            val t = i / 4f
+            val ribbon = Path().apply {
+                moveTo(-0.05f * w, (0.60f + t * 0.10f) * h)
+                cubicTo(0.28f * w, (0.06f + t * 0.12f) * h, 0.62f * w, (0.98f - t * 0.06f) * h, 1.05f * w, (0.28f + t * 0.14f) * h)
+                lineTo(1.05f * w, (0.40f + t * 0.14f) * h)
+                cubicTo(0.62f * w, (1.10f - t * 0.06f) * h, 0.28f * w, (0.18f + t * 0.12f) * h, -0.05f * w, (0.72f + t * 0.10f) * h)
+                close()
+            }
+            drawPath(
+                ribbon,
+                Brush.linearGradient(
+                    listOf(Color(0x00E8102F), Color(0xFF9E0A1E), Color(0xFFE8102F), Color(0x00E8102F)),
+                    Offset(0f, 0.75f * h),
+                    Offset(w, 0.25f * h),
+                ),
+            )
+        }
+    },
+    StudioTemplate("Bokeh", "Soft lights in the dark") {
+        val w = size.width
+        val h = size.height
+        drawRect(Brush.radialGradient(listOf(Color(0xFF1A1013), Color(0xFF08080A)), Offset(w * 0.5f, h * 0.5f), w * 0.8f))
+        val rnd = java.util.Random(17L)
+        for (i in 0 until 64) {
+            val cx = rnd.nextFloat() * w
+            val cy = rnd.nextFloat() * h
+            val r = (0.015f + rnd.nextFloat() * 0.075f) * w
+            val red = i % 4 == 0
+            drawCircle(if (red) Color(0x38E8102F) else Color(0x14FFFFFF), r, Offset(cx, cy))
+        }
+    },
+    StudioTemplate("Blueprint", "A grid and a red circle") {
+        val w = size.width
+        val h = size.height
+        drawRect(Color(0xFF0B1220))
+        val step = w / 16f
+        for (i in 0..16) {
+            val faint = if (i % 4 == 0) Color(0x553B6FB8) else Color(0x263B6FB8)
+            drawLine(faint, Offset(i * step, 0f), Offset(i * step, h), strokeWidth = if (i % 4 == 0) w * 0.003f else w * 0.0015f)
+            drawLine(faint, Offset(0f, i * step), Offset(w, i * step), strokeWidth = if (i % 4 == 0) w * 0.003f else w * 0.0015f)
+        }
+        drawCircle(HomeAccent, w * 0.26f, Offset(w * 0.5f, h * 0.5f), style = androidx.compose.ui.graphics.drawscope.Stroke(width = w * 0.012f))
+        drawLine(HomeAccent, Offset(w * 0.14f, h * 0.5f), Offset(w * 0.86f, h * 0.5f), strokeWidth = w * 0.006f)
+        drawLine(HomeAccent, Offset(w * 0.5f, h * 0.14f), Offset(w * 0.5f, h * 0.86f), strokeWidth = w * 0.006f)
+    },
+    StudioTemplate("Sunrise", "Ridges under a red sun") {
+        val w = size.width
+        val h = size.height
+        drawRect(Brush.verticalGradient(listOf(Color(0xFF1B0A10), Color(0xFFE8102F), Color(0xFFF7A08B)), 0f, h * 0.72f))
+        drawCircle(Color(0xFFFFE0D6), w * 0.13f, Offset(w * 0.5f, h * 0.6f))
+        val ridge = Path().apply {
+            moveTo(0f, h * 0.72f)
+            lineTo(w * 0.22f, h * 0.5f)
+            lineTo(w * 0.42f, h * 0.68f)
+            lineTo(w * 0.62f, h * 0.46f)
+            lineTo(w * 0.82f, h * 0.7f)
+            lineTo(w, h * 0.58f)
+            lineTo(w, h)
+            lineTo(0f, h)
+            close()
+        }
+        drawPath(ridge, Color(0xFF120C10))
+        val near = Path().apply {
+            moveTo(0f, h * 0.86f)
+            lineTo(w * 0.3f, h * 0.74f)
+            lineTo(w * 0.58f, h * 0.9f)
+            lineTo(w * 0.78f, h * 0.78f)
+            lineTo(w, h * 0.88f)
+            lineTo(w, h)
+            lineTo(0f, h)
+            close()
+        }
+        drawPath(near, Color(0xFF07060A))
+    },
+    StudioTemplate("Starfield", "Stars and one comet") {
+        val w = size.width
+        val h = size.height
+        drawRect(Brush.radialGradient(listOf(Color(0xFF141A2A), Color(0xFF05060A)), Offset(w * 0.7f, h * 0.3f), w))
+        val rnd = java.util.Random(3L)
+        for (i in 0 until 150) {
+            val cx = rnd.nextFloat() * w
+            val cy = rnd.nextFloat() * h
+            val r = (0.002f + rnd.nextFloat() * 0.005f) * w
+            drawCircle(Color(0xCCFFFFFF), r, Offset(cx, cy))
+        }
+        val tail = Path().apply {
+            moveTo(w * 0.18f, h * 0.82f)
+            cubicTo(w * 0.34f, h * 0.66f, w * 0.5f, h * 0.44f, w * 0.72f, h * 0.22f)
+        }
+        drawPath(tail, Brush.linearGradient(listOf(Color(0x00E8102F), Color(0xFFE8102F)), Offset(w * 0.18f, h * 0.82f), Offset(w * 0.72f, h * 0.22f)), style = androidx.compose.ui.graphics.drawscope.Stroke(width = w * 0.012f, cap = StrokeCap.Round))
+        drawCircle(Color(0xFFFFD9DE), w * 0.022f, Offset(w * 0.72f, h * 0.22f))
+    },
+    StudioTemplate("Mandala", "Rings of petals") {
+        val w = size.width
+        val h = size.height
+        drawRect(Color(0xFF0B0B0C))
+        val mid = Offset(w * 0.5f, h * 0.5f)
+        for (ring in 0 until 4) {
+            val radius = w * (0.12f + ring * 0.09f)
+            val petals = 8 + ring * 4
+            for (i in 0 until petals) {
+                val a = i * 2.0 * Math.PI / petals
+                val cx = mid.x + (kotlin.math.cos(a).toFloat() * radius)
+                val cy = mid.y + (kotlin.math.sin(a).toFloat() * radius)
+                drawCircle(if (ring % 2 == 0) Color(0xFFE8102F) else Color(0xFF6B6B75), w * 0.022f, Offset(cx, cy), style = androidx.compose.ui.graphics.drawscope.Stroke(width = w * 0.006f))
+            }
+        }
+        drawCircle(HomeAccent, w * 0.05f, mid)
+        drawCircle(Color(0xFF6B6B75), w * 0.32f, mid, style = androidx.compose.ui.graphics.drawscope.Stroke(width = w * 0.004f))
+    },
+    StudioTemplate("Stripes", "Red on black, leaning") {
+        val w = size.width
+        val h = size.height
+        drawRect(Color(0xFF0A0A0B))
+        var x = -h
+        var i = 0
+        while (x < w + h) {
+            if (i % 3 != 1) {
+                drawLine(if (i % 3 == 0) Color(0xFFE8102F) else Color(0xFF2A2A30), Offset(x, h), Offset(x + h, 0f), strokeWidth = w * 0.035f)
+            }
+            x += w * 0.085f
+            i++
+        }
+    },
+    StudioTemplate("Orbit", "A planet and its rings") {
+        val w = size.width
+        val h = size.height
+        drawRect(Brush.verticalGradient(listOf(Color(0xFF0C0C12), Color(0xFF1A0A10))))
+        val mid = Offset(w * 0.5f, h * 0.52f)
+        drawCircle(Brush.radialGradient(listOf(Color(0xFFE8102F), Color(0xFF5A0612)), mid, w * 0.3f), w * 0.24f, mid)
+        drawOval(
+            Color(0xFFB9B9C4), Offset(mid.x - w * 0.38f, mid.y - h * 0.12f), androidx.compose.ui.geometry.Size(w * 0.76f, h * 0.24f),
+            style = androidx.compose.ui.graphics.drawscope.Stroke(width = w * 0.012f),
+        )
+        drawOval(
+            Color(0x55FFFFFF), Offset(mid.x - w * 0.46f, mid.y - h * 0.17f), androidx.compose.ui.geometry.Size(w * 0.92f, h * 0.34f),
+            style = androidx.compose.ui.graphics.drawscope.Stroke(width = w * 0.006f),
+        )
+        drawCircle(Color(0xFFFFFFFF), w * 0.008f, Offset(w * 0.82f, h * 0.18f))
+        drawCircle(Color(0xCCFFFFFF), w * 0.005f, Offset(w * 0.16f, h * 0.3f))
+    },
+    StudioTemplate("Leaf", "A sprig, in line") {
+        val w = size.width
+        val h = size.height
+        drawRect(Color(0xFF0B0B0C))
+        val stem = Path().apply {
+            moveTo(w * 0.5f, h * 0.92f)
+            cubicTo(w * 0.46f, h * 0.6f, w * 0.52f, h * 0.34f, w * 0.5f, h * 0.08f)
+        }
+        drawPath(stem, Color(0xFFE8102F), style = androidx.compose.ui.graphics.drawscope.Stroke(width = w * 0.008f, cap = StrokeCap.Round))
+        for (i in 0 until 5) {
+            val t = 0.2f + i * 0.15f
+            val y = h * (0.9f - t * 0.8f)
+            val side = if (i % 2 == 0) -1f else 1f
+            val leaf = Path().apply {
+                moveTo(w * 0.5f, y)
+                cubicTo(w * (0.5f + side * 0.12f), y - h * 0.06f, w * (0.5f + side * 0.22f), y - h * 0.02f, w * (0.5f + side * 0.24f), y - h * 0.09f)
+                cubicTo(w * (0.5f + side * 0.18f), y - h * 0.16f, w * (0.5f + side * 0.07f), y - h * 0.12f, w * 0.5f, y)
+                close()
+            }
+            drawPath(leaf, Color(0xFF9A9AA6), style = androidx.compose.ui.graphics.drawscope.Stroke(width = w * 0.006f))
+        }
+    },
+    StudioTemplate("Chrome", "Arcs of polished grey") {
+        val w = size.width
+        val h = size.height
+        drawRect(Brush.linearGradient(listOf(Color(0xFF17171B), Color(0xFF2E2E36), Color(0xFF101014)), Offset(0f, 0f), Offset(w, h)))
+        for (i in 0 until 7) {
+            val inset = w * (0.06f + i * 0.055f)
+            drawArc(
+                Brush.linearGradient(listOf(Color(0xFFE7E7EE), Color(0xFF5A5A66)), Offset(inset, inset), Offset(w - inset, h - inset)),
+                180f, 150f, false,
+                Offset(inset, inset), androidx.compose.ui.geometry.Size(w - inset * 2f, h - inset * 2f),
+                style = androidx.compose.ui.graphics.drawscope.Stroke(width = w * 0.014f, cap = StrokeCap.Round),
+            )
+        }
+        drawCircle(HomeAccent, w * 0.035f, Offset(w * 0.76f, h * 0.76f))
+    },
+)
