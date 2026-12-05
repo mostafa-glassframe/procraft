@@ -330,6 +330,24 @@ private fun MoreButtons(vm: CanvasViewModel, fit: Pc.BarFit, upright: Boolean) {
         upright = upright,
         onHold = { ToolHelp.showing.value = "Transform" to toolWhat("Transform") },
     ) { vm.toggleTransform() }
+    // the tools he asked for, in the pane the arrow opens, at the size of the rest: Fill floods what a
+    // tap lands in with the colour panel's colour, and the eyedropper takes a colour off the canvas
+    ActionButton(
+        PcIcons.ColorFill,
+        "Fill",
+        fit.button,
+        selected = vm.dropBand == CanvasViewModel.DropBand.FILLING,
+        upright = upright,
+        onHold = { ToolHelp.showing.value = "Fill" to toolWhat("Fill") },
+    ) { vm.fillPressed() }
+    ActionButton(
+        PcIcons.GestureEyedropper,
+        "Eyedropper",
+        fit.button,
+        selected = vm.pickNext,
+        upright = upright,
+        onHold = { ToolHelp.showing.value = "Eyedropper" to toolWhat("Eyedropper") },
+    ) { vm.pickNext = !vm.pickNext }
 }
 
 /** The tools, Layers and the colour: the top bar's right half, standing in a column while [upright]. */
@@ -543,6 +561,9 @@ internal fun toolWhat(label: String): String = when (label) {
     "Undo" -> "Takes back the last thing you did. Dimmed when there is nothing to take back."
     "Redo" -> "Puts back what undo took away. Dimmed when there is nothing to put back."
     "Insert" -> "Brings something in: a photo or a video, a file, or the camera."
+    "Text" -> "Puts type on the canvas: it lands in the middle and you type into it. It stays a layer you can move."
+    "Fill" -> "Fills what you tap with the colour panel's colour. Tap as many places as you like, then the tick ends it."
+    "Eyedropper" -> "Takes the colour under your finger off the canvas and makes it the colour you paint with."
     else -> ""
 }
 
