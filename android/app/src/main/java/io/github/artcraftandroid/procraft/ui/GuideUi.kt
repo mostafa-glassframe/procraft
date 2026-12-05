@@ -60,7 +60,7 @@ private val GuideDone get() = Pc.tinted(Color(0xFF0190FF))
 private val GuideNote get() = if (Pc.light) Color(0xFFB5B5B5) else Color(0xFF4A4A4A)
 /** The toolbar's words: light, or dark grey with the light interface. */
 private val GuideLabel get() = if (Pc.light) Color(0xFF414141) else Color(0xFFD0D0D0)
-private val GuideNodeCentre get() = Pc.tinted(Color(0xFF0A84FF))
+private val GuideNodeCentre get() = Pc.Accent
 private val GuideNodeTurn = Color(0xFF30D158)
 
 /**
