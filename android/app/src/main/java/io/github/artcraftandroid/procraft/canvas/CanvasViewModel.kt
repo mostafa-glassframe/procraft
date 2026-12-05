@@ -2798,6 +2798,11 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
                 return@launch
             }
             start(s, store.newFolder(galleryDir), brushesLoaded = true)
+            // a new drawing opens on black paper: the session's own paper, not this view's copy of it,
+            // so it is the colour the canvas and the export actually start from. White paper is the
+            // background colour in the canvas panel, and the export sheet says a PNG keeps it.
+            s.setBackgroundColor(0f, 0f, 0f, false)
+            refresh()
             startedNew()
         }
     }
