@@ -2797,13 +2797,20 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
                 message = "The plugin couldn't make this artwork."
                 return@launch
             }
-            start(s, store.newFolder(galleryDir), brushesLoaded = true)
+            val dir = store.newFolder(galleryDir)
+            start(s, dir, brushesLoaded = true)
             // a new drawing opens on black paper: the session's own paper, not this view's copy of it,
             // so it is the colour the canvas and the export actually start from. White paper is the
             // background colour in the canvas panel, and the export sheet says a PNG keeps it.
             s.setBackgroundColor(0f, 0f, 0f, false)
             refresh()
             startedNew()
+            // the drawing lands in the studio the moment it is made, not only when it is left: the
+            // gallery lists a folder only once a saved artwork is readable in it, so a new canvas was
+            // in no list at all until it was left or the app went to the background. Saved here, it is
+            // listed from the first moment, and a save that fails is said rather than lost.
+            withContext(Dispatchers.IO) { told(runCatching { s.save(dir.path) }.map { true }) }
+            refreshGallery()
         }
     }
 
