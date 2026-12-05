@@ -550,6 +550,34 @@ impl BarLayout {
         }
     }
 
+    /// `bar` put at `place`, as Edit layout leaves it, kept for this way of turning: inside the
+    /// window. False for a place that is not a pair of finite numbers.
+    pub fn move_bar(&self, bar: LayoutBar, place: BarPlace) -> bool {
+        if ![place.x, place.y].iter().all(|v| v.is_finite()) {
+            return false;
+        }
+        let mut b = self.lock();
+        let inside = b.inside(bar, place);
+        let way = b.way();
+        match b.moved.get_mut(way).and_then(|m| m.get_mut(bar.at())) {
+            Some(slot) => {
+                *slot = Some(inside);
+                true
+            }
+            None => false,
+        }
+    }
+
+    /// `bar` back where the app always has it, in both ways of turning.
+    pub fn unmove_bar(&self, bar: LayoutBar) {
+        let mut b = self.lock();
+        for way in 0..2 {
+            if let Some(slot) = b.moved.get_mut(way).and_then(|m| m.get_mut(bar.at())) {
+                *slot = None;
+            }
+        }
+    }
+
     /// Edit layout's handles shown on the bars (they move), or not.
     pub fn set_editing(&self, editing: bool) {
         let mut b = self.lock();
