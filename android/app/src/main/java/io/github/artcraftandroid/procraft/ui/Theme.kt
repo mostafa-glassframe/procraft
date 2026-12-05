@@ -120,6 +120,15 @@ object Pc {
     val ActionDisc: Color get() = pick(0xFF141414, 0xFFEDEDED)
     val ActionGlyph: Color get() = pick(0xFF969696, 0xFF646464)
     val ColorRing: Color get() = pick(0xFF969696, 0xFF696969)
+    // a bar button is a tile: a dark square the glyph sits in, lit red along its lower edge, so the
+    // glyph is white on black wherever the bar's glass is (Google's Material Symbols inside it)
+    val BarTile = Color(0xFF17171A)
+    val BarTileEdge: Color get() = pick(0x40FFFFFF, 0x40000000)
+    val BarTileGlow: Color get() = Accent
+    val BarTileGlyph = Color(0xFFF4F4F6)
+    val BarTileSize = 32.dp
+    val BarTileGlyphSize = 20.dp
+
     val BarHeight = 44.dp
     val BarMargin = 40.dp
     val BarButtonWidth = 44.dp
