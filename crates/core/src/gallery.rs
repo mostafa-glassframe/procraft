@@ -167,7 +167,8 @@ fn button(action: GalleryAction) -> GalleryButton {
 /// The gallery's title row in a window `width` wide (`landscape`: wider than tall): the title
 /// starts `title_x` in and is `title_width` wide at its own size (36), `selecting` or not, in a
 /// stack or not. With room, every button shows (selecting, all five only on a window on its side);
-/// with less, some and More; under 440 wide, More alone. The title then shrinks to fit.
+/// with less, some and More; under 440 wide, Photo and More (a phone's way to bring a picture in).
+/// The title then shrinks to fit.
 #[uniffi::export]
 pub fn gallery_header_fit(
     width: f32,
@@ -187,7 +188,8 @@ pub fn gallery_header_fit(
         vec![Stack, Preview, Share, Duplicate, Delete]
     };
     let (shown, more): (Vec<GalleryAction>, Vec<GalleryAction>) = if width < HEADER_NARROW {
-        (vec![More], all)
+        // a phone: Photo (the gallery's own pictures, brought in) shows, the rest under More
+        (vec![Photo, More], vec![Select, Import])
     } else if (selecting && landscape && room >= HEADER_ROOM_ALL_SELECTING) || (!selecting && room >= HEADER_ROOM_ALL) {
         (all, Vec::new())
     } else if selecting {
@@ -195,7 +197,7 @@ pub fn gallery_header_fit(
         let more = if in_stack { vec![Preview, Duplicate] } else { vec![Preview, Stack, Duplicate] };
         (vec![Share, Delete, More], more)
     } else {
-        (vec![Select, More], vec![Import, Photo])
+        (vec![Select, Photo, More], vec![Import])
     };
     let mut buttons: Vec<GalleryButton> = shown.into_iter().map(button).collect();
     if let [alone] = buttons.as_mut_slice()
