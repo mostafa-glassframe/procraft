@@ -9736,6 +9736,20 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
         dropBand = DropBand.FILLING
     }
 
+    /**
+     * Fill, from its button in the bar: each touch on the canvas fills what it lands in, with the
+     * colour in the colour panel, until the button is pressed again (or another tool takes over).
+     */
+    fun fillPressed() {
+        if (dropBand == DropBand.FILLING) {
+            endFilling()
+        } else {
+            // the panel's colour, not the one a ColorDrop last let go of
+            dropSwatch = null
+            continueFilling()
+        }
+    }
+
     /** ColorDrop's filling ends, and Recolor with it. */
     fun endFilling() {
         endDropBand()
