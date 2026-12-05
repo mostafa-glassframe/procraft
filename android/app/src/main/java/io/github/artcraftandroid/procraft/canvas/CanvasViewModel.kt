@@ -2775,7 +2775,7 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
             .coerceAtMost(Int.MAX_VALUE.toUInt()).toInt()
 
     /** A new artwork of `width` × `height` pixels (the screen's size), in Display P3, opened on the canvas; of a plugin's [kind] (`<id>.<key>`), its plugin keeping it. */
-    fun newArtwork(width: Int, height: Int, kind: String? = null) {
+    fun newArtwork(width: Int, height: Int, kind: String? = null, name: String? = null, whitePaper: Boolean? = null) {
         if (opening || session != null) return
         opening = true
         viewModelScope.launch {
@@ -2802,7 +2802,12 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
             // a new drawing opens on black paper: the session's own paper, not this view's copy of it,
             // so it is the colour the canvas and the export actually start from. White paper is the
             // background colour in the canvas panel, and the export sheet says a PNG keeps it.
-            s.setBackgroundColor(0f, 0f, 0f, false)
+            // the paper he chose where the artwork was made; black when nothing was asked (older
+            // callers), so a new drawing is never left on whatever colour the last one used
+            val paper = if (whitePaper == true) 1f else 0f
+            s.setBackgroundColor(paper, paper, paper, false)
+            // the name typed where it was made, so it is saved with it rather than renamed after
+            if (!name.isNullOrBlank()) s.setName(name.trim())
             refresh()
             startedNew()
             // the drawing lands in the studio the moment it is made, not only when it is left: the
