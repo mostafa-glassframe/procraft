@@ -5477,6 +5477,24 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /**
+     * A template from the library, into the artwork open now: its own layer, the artwork's size as
+     * it is, and nothing closed - he stays where he was working.
+     */
+    fun insertTemplate(picture: android.graphics.Bitmap, private: Boolean = false) {
+        val s = session ?: return
+        closePanels()
+        viewModelScope.launch {
+            val image = withContext(Dispatchers.Default) { frameImage(picture) }
+            if (withContext(Dispatchers.Default) { s.insertImage(image, private) } == null) {
+                message = noRoom()
+                return@launch
+            }
+            refresh()
+            toggleTransform()
+        }
+    }
+
+    /**
      * Files dragged onto the canvas from another app: a picture or a video comes in as
      * [insertPicture] puts it, a picture alone ready to transform (several each on a new layer of
      * their own, one after another, a video's as its frames); other files' brushes join the
