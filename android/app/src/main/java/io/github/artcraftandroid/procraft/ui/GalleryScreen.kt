@@ -28,6 +28,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
@@ -138,7 +142,7 @@ private val NewCanvasWidth = 347.dp
 private const val SLOW_OPENING_MS = 500L
 
 /** The gallery: every artwork as a thumbnail; + makes a new canvas. */
-@OptIn(ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun GalleryScreen(vm: CanvasViewModel) {
     var newCanvas by remember { mutableStateOf(false) }
@@ -262,16 +266,13 @@ fun GalleryScreen(vm: CanvasViewModel) {
             val found = if (q.isEmpty()) vm.galleryEntries else vm.galleryEntries.filter { it.name.contains(q, ignoreCase = true) }
             if (byName) found.sortedBy { it.name.lowercase() } else found
         }
-        // a cutout over the title or the buttons (a camera's, on an upright phone): the title row and all
-        // under it go down below it, the menus hanging from the row with it
-        val cutouts = rememberCutouts(LocalClearance.current)
-        val headerDrop = galleryHeaderDrop(
-            cutouts,
-            if (vm.openStack != null && !selecting) 60f else 32f,
-            minOf(with(headerDensity) { titleSize.width.toDp().value } * fit.titleScale, fit.titleRoom),
-            fit.capsuleLeft,
-            fit.capsuleWidth,
-        ).dp
+        // the band the system keeps at the top, its status bar and the camera in it: the studio's
+        // rows start right under that band and take no room of their own above them (his reference
+        // has the mark just below the band, and a quarter of a screen of black above it was ours)
+        val bandTop = with(LocalDensity.current) {
+            WindowInsets.statusBarsIgnoringVisibility.union(WindowInsets.displayCutout).getTop(this).toDp()
+        }
+        val headerDrop = bandTop
         // the middle of the dots in the title row, for its list to hang from: measured as the row is laid
         var dotsCentre by remember { mutableStateOf(-1f) }
         val moreCentre = if (dotsCentre >= 0f) dotsCentre.dp else maxWidth - 132.dp
@@ -306,7 +307,6 @@ fun GalleryScreen(vm: CanvasViewModel) {
                     onSort = { byName = it },
                     chip = chip,
                     onChip = { chip = it },
-                    topRoom = headerDrop + 8.dp,
                     onCreate = {
                         pendingName = ""
                         newCanvas = true
@@ -2432,7 +2432,6 @@ private fun StudioPage(
     onSort: (Boolean) -> Unit,
     chip: String,
     onChip: (String) -> Unit,
-    topRoom: Dp,
     onCreate: () -> Unit,
     onOpen: (Artwork) -> Unit,
     onOpenStack: (io.github.artcraftandroid.procraft.gallery.Stack) -> Unit,
@@ -2445,11 +2444,11 @@ private fun StudioPage(
 ) {
     when (tab) {
         TAB_HOME -> HomePage(
-            vm, entries, version, query, onQuery, byName, onSort, chip, onChip, topRoom, onCreate, onOpen, onOpenStack,
+            vm, entries, version, query, onQuery, byName, onSort, chip, onChip, onCreate, onOpen, onOpenStack,
             onRename, onDuplicate, onDelete, onShare, onSeeAll, onAbout,
         )
-        TAB_TEMPLATES -> TemplatesPage(vm, topRoom)
-        TAB_PROFILE -> ProfilePage(vm, topRoom, onAbout)
+        TAB_TEMPLATES -> TemplatesPage(vm)
+        TAB_PROFILE -> ProfilePage(vm, onAbout)
         else -> Unit
     }
 }
@@ -2466,7 +2465,6 @@ private fun HomePage(
     onSort: (Boolean) -> Unit,
     chip: String,
     onChip: (String) -> Unit,
-    topRoom: Dp,
     onCreate: () -> Unit,
     onOpen: (Artwork) -> Unit,
     onOpenStack: (io.github.artcraftandroid.procraft.gallery.Stack) -> Unit,
@@ -2485,7 +2483,7 @@ private fun HomePage(
     }
     val newest = shown.firstOrNull()
     val rest = if (shown.size > 1) shown.drop(1) else emptyList()
-    Column(Modifier.fillMaxSize().background(HomeBackground).padding(top = topRoom)) {
+    Column(Modifier.fillMaxSize().background(HomeBackground)) {
         // the row that stays: the mark, the name, and the two round buttons at the far end
         Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 10.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             HomeLogo()
@@ -2583,9 +2581,9 @@ private fun HomeChips(chip: String, onChip: (String) -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         HomeChip("All", PcIcons.MenuGrid, chip == CHIP_ALL) { onChip(CHIP_ALL) }
-        HomeChip("Design", PcIcons.ShapeSquare, chip == CHIP_DESIGN) { onChip(CHIP_DESIGN) }
+        HomeChip("Design", MaterialSymbols.Palette, chip == CHIP_DESIGN) { onChip(CHIP_DESIGN) }
         HomeChip("Photo", MaterialSymbols.Photo, chip == CHIP_PHOTO) { onChip(CHIP_PHOTO) }
-        HomeChip("Drawing", PcIcons.Brush, chip == CHIP_DRAWING) { onChip(CHIP_DRAWING) }
+        HomeChip("Drawing", MaterialSymbols.Pencil, chip == CHIP_DRAWING) { onChip(CHIP_DRAWING) }
     }
 }
 
@@ -2864,11 +2862,11 @@ private fun StudioTemplate.render(side: Int): android.graphics.Bitmap {
 
 /** The Templates page: the library, every drawing of it real and opening as a project. */
 @Composable
-private fun TemplatesPage(vm: CanvasViewModel, topRoom: Dp) {
+private fun TemplatesPage(vm: CanvasViewModel) {
     val scope = rememberCoroutineScope()
     // the drawing being turned into a project, so its card says it is working
     var making by remember { mutableStateOf<String?>(null) }
-    Column(Modifier.fillMaxSize().background(HomeBackground).padding(top = topRoom)) {
+    Column(Modifier.fillMaxSize().background(HomeBackground)) {
         Text("Templates", color = HomeInk, fontSize = 26.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 10.dp))
         Text(
             "Drawn in the app's own hand. Tap one and it opens as a new project you can paint on.",
@@ -2914,9 +2912,9 @@ private fun TemplatesPage(vm: CanvasViewModel, topRoom: Dp) {
 
 /** The Profile page: the settings that are real, not a place held open. */
 @Composable
-private fun ProfilePage(vm: CanvasViewModel, topRoom: Dp, onAbout: () -> Unit) {
+private fun ProfilePage(vm: CanvasViewModel, onAbout: () -> Unit) {
     Column(
-        Modifier.fillMaxSize().background(HomeBackground).padding(top = topRoom).padding(horizontal = 20.dp)
+        Modifier.fillMaxSize().background(HomeBackground).padding(horizontal = 20.dp)
             .verticalScroll(rememberScrollState()),
     ) {
         Text("Profile", color = HomeInk, fontSize = 26.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 10.dp))
