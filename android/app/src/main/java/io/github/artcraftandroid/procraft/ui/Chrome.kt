@@ -287,6 +287,16 @@ private fun ActionButtons(vm: CanvasViewModel, fit: Pc.BarFit, upright: Boolean)
 /** The bar's other buttons, out under it while its arrow says so: the panels and the two tools' modes. */
 @Composable
 private fun MoreButtons(vm: CanvasViewModel, fit: Pc.BarFit, upright: Boolean) {
+    // the bars away and the canvas alone; a tap on the canvas brings them back (the bar's row has no
+    // room for another button at the size it fits: see barFit's needs)
+    ActionButton(
+        PcIcons.FullScreen,
+        "Full view",
+        fit.button,
+        selected = vm.barsHidden,
+        upright = upright,
+        onHold = { ToolHelp.showing.value = "Full view" to toolWhat("Full view") },
+    ) { vm.toggleBars() }
     // the brushes, in the open: tapping the tool a second time no longer brings them up
     ActionButton(
         MaterialSymbols.Brush,
@@ -377,6 +387,11 @@ private fun ToolButtons(vm: CanvasViewModel, fit: Pc.BarFit, upright: Boolean) {
     ToolButton(MaterialSymbols.Layers, "Layers", fit.button, selected = vm.panel == Panel.LAYERS, onHold = { ToolHelp.showing.value = "Layers" to toolWhat("Layers") }, upright = upright) { vm.toggle(Panel.LAYERS) }
     ColorButton(vm, fit.button, upright)
 }
+
+/** The tab on the side bar's edge: how far out of the bar it stands, how tall it is, and how round its outer corners. */
+private val SideTabOut = 24.dp
+private val SideTabTall = 48.dp
+private val SideTabCorner = 10.dp
 
 /** The room at either end of half of the top bar moved by Edit layout, past its first and last buttons. */
 val TopBarHalfEnd = 10.dp
@@ -561,6 +576,7 @@ internal fun toolWhat(label: String): String = when (label) {
     "Undo" -> "Takes back the last thing you did. Dimmed when there is nothing to take back."
     "Redo" -> "Puts back what undo took away. Dimmed when there is nothing to put back."
     "Insert" -> "Brings something in: a photo or a video, a file, or the camera."
+    "Full view" -> "Takes the bars away, so the canvas is all there is. A tap on the canvas brings them back."
     "Text" -> "Puts type on the canvas: it lands in the middle and you type into it. It stays a layer you can move."
     "Fill" -> "Fills what you tap with the colour panel's colour. Tap as many places as you like, then the tick ends it."
     "Eyedropper" -> "Takes the colour under your finger off the canvas and makes it the colour you paint with."
@@ -769,6 +785,29 @@ fun SideBar(
         // held, each goes on undoing or redoing until let go
         SideButton(PcIcons.Undo, "Undo", vm.canUndo, Modifier.offset(x(5.dp, 40.dp), 430.5.dp - shorter * 2), repeats = true) { vm.undo() }
         SideButton(PcIcons.Redo, "Redo", vm.canRedo, Modifier.offset(x(5.dp, 40.dp), 472.5.dp - shorter * 2), repeats = true) { vm.redo() }
+        // the tab on its edge, at its middle: a tap slides the bar into its side, and the tab goes with it
+        if (!vm.editingLayout) {
+            val tab = if (right) RoundedCornerShape(topStart = SideTabCorner, bottomStart = SideTabCorner)
+                else RoundedCornerShape(topEnd = SideTabCorner, bottomEnd = SideTabCorner)
+            Box(
+                Modifier.align(if (right) Alignment.CenterStart else Alignment.CenterEnd)
+                    .offset(x = if (right) -SideTabOut else SideTabOut)
+                    .size(SideTabOut, SideTabTall)
+                    .clip(tab)
+                    .background(Pc.Bar)
+                    .tap { vm.toggleSideAway() }
+                    .drawBehind {
+                        // a chevron pointing into the bar while it shows, out of the screen's edge while it is away
+                        val ink = Pc.BarGlyph
+                        val reach = 4.dp.toPx()
+                        val wide = 1.8.dp.toPx()
+                        val way = (if (vm.sideAway) -1f else 1f) * (if (right) 1f else -1f)
+                        val tip = Offset(center.x + way * reach * 0.5f, center.y)
+                        drawLine(ink, Offset(tip.x - way * reach, tip.y - reach), tip, wide)
+                        drawLine(ink, tip, Offset(tip.x - way * reach, tip.y + reach), wide)
+                    },
+            )
+        }
     }
 }
 
