@@ -157,7 +157,9 @@ fun TopBar(vm: CanvasViewModel, modifier: Modifier = Modifier, drop: Dp = 0.dp) 
     ) {
         // the arrow's slot is taken out of the width before the buttons are fitted, so the
         // buttons make room for it instead of being drawn under it
-        val fit = Pc.barFit(maxWidth - Pc.BarFloat * 2 - Pc.BarArrowSlot)
+        // (the row is fitted to the bar's own width: its buttons, the arrow between them and one gap
+        // between every pair are all inside it now, so nothing is reserved twice)
+        val fit = Pc.barFit(maxWidth)
         // the bar's glass: a rounded pane floating clear of the window's edges, the canvas showing
         // through it, its edge lit and a shadow under it
         val shape = RoundedCornerShape(Pc.BarCornerRadius)
@@ -182,7 +184,7 @@ fun TopBar(vm: CanvasViewModel, modifier: Modifier = Modifier, drop: Dp = 0.dp) 
                     .keepsItsTouches()
                     .height(Pc.BarHeight)
                     .padding(horizontal = TopBarHalfEnd),
-                horizontalArrangement = Arrangement.spacedBy(fit.actionGap),
+                horizontalArrangement = Arrangement.spacedBy(fit.gap),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 MoreButtons(vm, fit, upright = false)
@@ -195,11 +197,13 @@ fun TopBar(vm: CanvasViewModel, modifier: Modifier = Modifier, drop: Dp = 0.dp) 
         Row(
             Modifier.align(Alignment.TopCenter).fillMaxWidth().height(Pc.BarHeight)
                 .padding(horizontal = Pc.BarFloat + fit.margin),
-            horizontalArrangement = Arrangement.SpaceBetween,
+            // one gap between every pair, the halves and the middle alike: no SpaceBetween, which
+            // would leave whatever the buttons did not take piled up at the two seams
+            horizontalArrangement = Arrangement.spacedBy(fit.gap),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Row(
-                horizontalArrangement = Arrangement.spacedBy(fit.actionGap),
+                horizontalArrangement = Arrangement.spacedBy(fit.gap),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 ActionButtons(vm, fit, upright = false)
@@ -219,9 +223,11 @@ fun TopBar(vm: CanvasViewModel, modifier: Modifier = Modifier, drop: Dp = 0.dp) 
                     glyphText = "T",
                     onHold = { ToolHelp.showing.value = "Text" to toolWhat("Text") },
                 ) { vm.addText() }
-                Spacer(Modifier.width(12.dp))
+                // the divide sits in the middle of its own gap: the same space either side of it as
+                // between any two buttons
+                Spacer(Modifier.width(fit.gap / 2f))
                 Box(Modifier.size(1.dp, 20.dp).background(Pc.BarGlassEdge))
-                Spacer(Modifier.width(9.dp))
+                Spacer(Modifier.width(fit.gap / 2f))
                 // the small arrow in the middle: the bar's other buttons come out under it, and go again
                 Box(
                     Modifier.size(30.dp).clip(CircleShape).tap { BarMore.open.value = !more },
@@ -238,7 +244,7 @@ fun TopBar(vm: CanvasViewModel, modifier: Modifier = Modifier, drop: Dp = 0.dp) 
                 }
             }
             Row(
-                horizontalArrangement = Arrangement.spacedBy(fit.toolGap),
+                horizontalArrangement = Arrangement.spacedBy(fit.gap),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 ToolButtons(vm, fit, upright = false)
