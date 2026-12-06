@@ -705,6 +705,20 @@ impl CanvasSession {
         self.change_adjustment(|a, _| a.amount = (a.amount + step).clamp(0.0, 1.0));
     }
 
+    /// The amount set from a panel's strength row, within 0..1. A motion blur's runs along the
+    /// canvas, its direction still the drag's.
+    pub fn adjustment_amount(&self, amount: f32) {
+        let amount = if amount.is_finite() { amount.clamp(0.0, 1.0) } else { 0.0 };
+        let open = self.adjusting(|a, _| a.open);
+        if open == Some(Adjustment::MotionBlur) {
+            // along the canvas, as long as a drag of that much
+            let scale = self.shared.lock().display_scale;
+            self.adjustment_motion(amount * MOTION_DRAG_PT * scale, 0.0);
+        } else {
+            self.change_adjustment(|a, _| a.amount = amount);
+        }
+    }
+
     /// A motion blur's drag reached (`dx`, `dy`) window pixels from where it began: along it,
     /// longer the further it goes.
     pub fn adjustment_motion(&self, dx: f32, dy: f32) {
