@@ -210,11 +210,9 @@ fun ScanAdjust(vm: CanvasViewModel) {
                                 DocumentScan.square(job.shot, at, asMode, job.page)
                             }
                             val out = if (made) job.page else job.shot
-                            runCatching {
-                                val uri = FileProvider.getUriForFile(context, context.packageName + ".files", out)
-                                if (job.newProject) vm.newFromPicture(uri) else vm.insertPicture(uri, job.privately)
-                            }
                             ScanAsk.job.value = null
+                            // the page is shown before it goes anywhere: signed, kept as a file, or shot again
+                            ScanResultAsk.show(out, job.privately, job.newProject)
                         }
                     }.padding(horizontal = 14.dp, vertical = 10.dp),
                 )
