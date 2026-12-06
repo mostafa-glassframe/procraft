@@ -387,7 +387,7 @@ class CanvasSurfaceView(context: Context, private val vm: CanvasViewModel) : Sur
         heldTap?.let { held ->
             when (e.actionMasked) {
                 MotionEvent.ACTION_MOVE -> {
-                    val slop = viewConfiguration.touchSlop
+                    val slop = android.view.ViewConfiguration.get(context).scaledTouchSlop.toFloat()
                     if (kotlin.math.abs(e.x - held.x) > slop || kotlin.math.abs(e.y - held.y) > slop) {
                         heldTap = null
                         handingOnHeld = true
