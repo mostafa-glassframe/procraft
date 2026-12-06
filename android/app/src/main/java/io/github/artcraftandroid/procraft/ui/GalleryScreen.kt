@@ -138,6 +138,9 @@ private fun cellSize(screenWidth: Dp, columns: Int): CellSize {
 private val LocalCell = androidx.compose.runtime.staticCompositionLocalOf { cellSize(747.dp, 3) }
 private val NewCanvasWidth = 347.dp
 
+/** The gap between the New canvas list and the card it hangs from. */
+private val NewCanvasGap = 8.dp
+
 /** How long an artwork can take to open before the gallery says it is opening. */
 private const val SLOW_OPENING_MS = 500L
 
@@ -146,6 +149,11 @@ private const val SLOW_OPENING_MS = 500L
 @Composable
 fun GalleryScreen(vm: CanvasViewModel) {
     var newCanvas by remember { mutableStateOf(false) }
+    // the New canvas list: whether the home's card opened it (else the title row's +), that card's
+    // frame in the window, and how tall the list laid out (to know whether it fits under the card)
+    var newFromCard by remember { mutableStateOf(false) }
+    var createAt by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
+    var newHeight by remember { mutableStateOf(0.dp) }
     // which of the bar's pages shows: the studio opens on the home his reference draws
     var tab by remember { mutableStateOf(TAB_HOME) }
     // the chip over the home's cards
@@ -702,13 +710,28 @@ fun GalleryScreen(vm: CanvasViewModel) {
         if (newCanvas) Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { newCanvas = false } })
         // its Clipboard row follows the system's clipboard while it is open
         LaunchedEffect(newCanvas) { vm.newCanvasListShown(newCanvas) }
-        // hangs from the + button, 2 dp from the screen's edge, and grows out of its arrow
-        val fromHome = tab != TAB_PROJECTS
-        val newLeft = if (fromHome) (maxWidth - NewCanvasWidth) / 2f else maxWidth - 2.dp - NewCanvasWidth
-        val newArrow = if (fromHome) NewCanvasWidth / 2f else maxWidth - 49.dp - newLeft
-        MenuPresence(newCanvas, androidx.compose.ui.graphics.TransformOrigin(newArrow / NewCanvasWidth, 0f)) { look ->
+        // where the list hangs from: under the card that opened it, its left edge on the card's and
+        // the arrow at the card's middle; or, opened from the title row's +, under that row
+        val card = createAt.takeIf { newFromCard }
+        val cardTop = with(LocalDensity.current) { (card?.top ?: 0f).toDp() }
+        val cardBottom = with(LocalDensity.current) { (card?.bottom ?: 0f).toDp() }
+        val cardLeft = with(LocalDensity.current) { (card?.left ?: 0f).toDp() }
+        val cardCentre = with(LocalDensity.current) { (card?.center?.x ?: 0f).toDp() }
+        // nothing of the list goes above the title row: the header and the chips stay uncovered
+        val contentTop = 56.5.dp + headerDrop
+        val belowY = if (card != null) cardBottom + NewCanvasGap else contentTop
+        val aboveY = cardTop - NewCanvasGap - newHeight
+        // under the card where it fits, over it where that fits and the header stays clear, else under
+        val flip = card != null && newHeight > 0.dp && belowY + newHeight > maxHeight - 10.dp && aboveY >= contentTop
+        val newY = if (flip) aboveY else belowY
+        val newLeft = (if (card != null) cardLeft else maxWidth - 2.dp - NewCanvasWidth)
+            .coerceIn(8.dp, (maxWidth - NewCanvasWidth - 8.dp).coerceAtLeast(8.dp))
+        val newArrow = (if (card != null) cardCentre - newLeft else maxWidth - 49.dp - newLeft)
+            .coerceIn(30.dp, NewCanvasWidth - 30.dp)
+        MenuPresence(newCanvas, androidx.compose.ui.graphics.TransformOrigin(newArrow / NewCanvasWidth, if (flip) 1f else 0f)) { look ->
             NewCanvasPanel(
-                Modifier.offset(x = newLeft, y = if (fromHome) 118.dp else 56.5.dp + headerDrop).then(look), arrowX = newArrow, presets = vm.canvasPresets,
+                Modifier.offset(x = newLeft, y = newY).then(look), arrowX = newArrow, presets = vm.canvasPresets,
+                side = if (flip) ArrowSide.BOTTOM else ArrowSide.TOP, onHeight = { newHeight = it },
                 // Custom Canvas opens over the list, which is still there when it closes
                 onCustom = { vm.openCustomCanvas() },
                 onEdit = { vm.openCustomCanvas(it) },
@@ -757,6 +780,8 @@ fun GalleryScreen(vm: CanvasViewModel) {
                 MoreRow("New canvas", true) {
                     moreOpen = false
                     pendingName = ""
+                    // from the title row's list: the + there, not the home's card
+                    newFromCard = false
                     newCanvas = true
                 },
                 MoreRow("About ProCraft", true) {
@@ -812,6 +837,8 @@ fun GalleryScreen(vm: CanvasViewModel) {
                 // the size and the quality choices come first, as they always did; the paper is asked
                 // after them, and the canvas opens when he has said which
                 pendingName = newName.trim()
+                // the gallery's own +: the title row's, not the home's card
+                newFromCard = false
                 newCanvas = true
             },
             query = query,
@@ -2060,6 +2087,8 @@ private fun NewCanvasPanel(
     modifier: Modifier,
     arrowX: Dp,
     presets: List<CanvasPreset>,
+    side: ArrowSide = ArrowSide.TOP,
+    onHeight: (Dp) -> Unit = {},
     onCustom: () -> Unit,
     onEdit: (Int) -> Unit,
     onDelete: (Int) -> Unit,
@@ -2075,7 +2104,8 @@ private fun NewCanvasPanel(
     val (sw, sh) = root.width.coerceAtLeast(1) to root.height.coerceAtLeast(1)
     // the row swiped open, if one is
     var opened by remember { mutableStateOf<Int?>(null) }
-    Popover(NewCanvasWidth, arrowX, modifier, fill = Pc.LightPanel, corner = 32.dp) {
+    val density = LocalDensity.current
+    Popover(NewCanvasWidth, arrowX, modifier.onSizeChanged { onHeight(with(density) { it.height.toDp() }) }, fill = Pc.LightPanel, corner = 32.dp, side = side) {
         Box(Modifier.fillMaxWidth()) {
             Text(
                 "New canvas",
@@ -2516,7 +2546,10 @@ private fun HomePage(
                 HomeChips(chip, onChip)
             }
             item {
-                CreateProjectCard(onCreate)
+                CreateProjectCard(Modifier.onGloballyPositioned { createAt = it.boundsInRoot() }) {
+                    newFromCard = true
+                    onCreate()
+                }
             }
             if (newest != null) {
                 item(key = "first-" + newest.dir.name) {
@@ -2602,9 +2635,9 @@ private fun HomeChip(label: String, glyph: androidx.compose.ui.graphics.vector.I
 
 /** The card that starts a project: a dashed frame, a red plus, and the two lines his reference has. */
 @Composable
-private fun CreateProjectCard(onClick: () -> Unit) {
+private fun CreateProjectCard(modifier: Modifier = Modifier, onClick: () -> Unit) {
     Box(
-        Modifier.fillMaxWidth().aspectRatio(1.16f).clip(RoundedCornerShape(16.dp)).background(HomeCard).clickable(onClick = onClick)
+        modifier.fillMaxWidth().aspectRatio(1.16f).clip(RoundedCornerShape(16.dp)).background(HomeCard).clickable(onClick = onClick)
             .drawBehind {
                 val dash = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(7.dp.toPx(), 6.dp.toPx()), 0f)
                 drawRoundRect(
