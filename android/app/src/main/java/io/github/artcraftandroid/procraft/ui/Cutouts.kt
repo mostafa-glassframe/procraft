@@ -112,9 +112,9 @@ data class CutoutsClear(
 /**
  * How the canvas screen's bars keep clear of [cutouts] in a window [width] by [height] (the
  * interface's dp), the top bar at [barScale] of its size and the side bar at [sideScale]:
- * - the top bar's buttons, where they always are ([barInPlace]: not moved by Edit layout), go down
- *   below any cutout over either half of them (a notch between the halves, as on a wide tablet, is
- *   over none);
+ * - the top bar's buttons and the arrow between its halves, where they always are ([barInPlace]: not
+ *   moved by Edit layout), go down below any cutout over them (one clear of the arrow, as a wide
+ *   tablet's notch, is over none);
  * - the side bar, where it always is ([sideInPlace]) on the left ([sideOnLeft]) or the right, stands
  *   in from its edge past any cutout beside it anywhere it can be moved, under the top bar;
  * - the button in the top left that shows a hidden interface goes down below any cutout over it.
@@ -133,17 +133,26 @@ fun cutoutsClear(
     val bar = if (barScale > 0f) barScale else 1f
     // the halves as the bar lays them out (see topBarHalfLength), at the bar's size
     val barWidth = (width / bar).dp
-    val end = (Pc.barFit(barWidth).margin - TopBarHalfEnd).value * bar
+    val fit = Pc.barFit(barWidth)
+    val end = (fit.margin - TopBarHalfEnd).value * bar
     val leftLength = topBarHalfLength(true, barWidth).value * bar
     val rightLength = topBarHalfLength(false, barWidth).value * bar
     val thick = Pc.BarHeight.value * bar
     val halves = listOf(Rect(end, 0f, end + leftLength, thick), Rect(width - end - rightLength, 0f, width - end, thick))
-    val drop = if (barInPlace) cutouts.below(halves) else 0f
+    // the arrow in the middle of the bar, where its row lays it out: the last of the slot the halves
+    // leave, one gap in from the tools' half (see TopBar). It lies over neither half, so a camera's
+    // hole at the top's middle (his phone's) used to hide the arrow and move nothing.
+    val arrowRight = width - end - rightLength - fit.gap.value * bar
+    val arrow = Rect(arrowRight - BarArrowWidth * bar, 0f, arrowRight, thick)
+    val drop = if (barInPlace) cutouts.below(halves + arrow) else 0f
     val reach = Pc.SideBarWidth.value * (if (sideScale > 0f) sideScale else 1f)
     val shift = if (sideInPlace) cutouts.beside(sideOnLeft, width, reach, drop + thick, height) else 0f
     val show = cutouts.below(listOf(Rect(ShowButtonX, 0f, ShowButtonX + ShowButtonSide, ShowButtonSide)))
     return CutoutsClear(drop, shift, show)
 }
+
+/** How wide the arrow that opens the rest of the top bar's tools is (see TopBar, and [Pc.BarFit.needs]). */
+private const val BarArrowWidth = 30f
 
 /** Where the button that shows a hidden interface is: in from the left, and its side. */
 private const val ShowButtonX = 20f
