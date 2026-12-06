@@ -326,10 +326,13 @@ private fun ScreensShown(vm: CanvasViewModel, keptClear: Clearance) {
                         vm.tellBar(maxWidth.value, maxHeight.value, io.github.artcraftandroid.procraft.core.LayoutBar.SIDE_BAR, io.github.artcraftandroid.procraft.core.BarPlace(b.left / d, b.top / d, true), b.height / d, b.width / d)
                     }
                 }
+                // the side bar, and the rail an inserted picture's opacity stands beside it: up in the
+                // same places, and away with it
+                val sideBarShown = vm.showSideBar && !sideGone && !vm.transforming && !vm.selecting && !vm.guideEditing && !vm.lightingStudioOpen && vm.cropRect == null && vm.textInfo == null &&
+                    vm.opacityLayer == null &&
+                    (vm.adjustment == null || vm.adjustPencil)
                 androidx.compose.animation.AnimatedVisibility(
-                    vm.showSideBar && !sideGone && !vm.transforming && !vm.selecting && !vm.guideEditing && !vm.lightingStudioOpen && vm.cropRect == null && vm.textInfo == null &&
-                        vm.opacityLayer == null &&
-                        (vm.adjustment == null || vm.adjustPencil),
+                    sideBarShown,
                     if (sideMoved != null) {
                         // moved by Edit layout: where it was left
                         Modifier.align(Alignment.TopStart).offset {
@@ -396,6 +399,28 @@ private fun ScreensShown(vm: CanvasViewModel, keptClear: Clearance) {
                             glassEdges = sideMoved?.let { vm.barTouching(io.github.artcraftandroid.procraft.core.LayoutBar.SIDE_BAR) },
                         )
                     }
+                }
+                // an inserted picture's opacity: a rail beside the side bar, level with the brush
+                // opacity rail, up while that picture is the current layer. Moved by Edit layout or
+                // slid into its edge, the bar takes the rail with it, so it stands only where the bar
+                // always is.
+                val inserted = vm.insertedPicture
+                if (inserted != null && sideBarShown && sideMoved == null && !vm.sideAway) {
+                    LayerOpacityRail(
+                        vm,
+                        inserted,
+                        sideBar.track.dp,
+                        Modifier.align(if (vm.rightHanded) Alignment.TopEnd else Alignment.TopStart)
+                            .offset {
+                                val k = side * density
+                                val out = (Pc.SideBarWidth.value + LayerRailOut) * k + Pc.sideBarShift.toPx()
+                                androidx.compose.ui.unit.IntOffset(
+                                    (if (vm.rightHanded) -out else out).roundToInt(),
+                                    ((sideTop.value + sideBarOpacityTop(sideBar.track.dp).value) * k).roundToInt(),
+                                )
+                            }
+                            .then(fade),
+                    )
                 }
             }
             NoticeBand(vm)
