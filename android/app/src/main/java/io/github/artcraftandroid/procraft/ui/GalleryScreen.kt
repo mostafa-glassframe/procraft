@@ -3084,7 +3084,15 @@ private fun TemplatesPage(vm: CanvasViewModel) {
                         }
                     }
                     Spacer(Modifier.height(10.dp))
-                    TemplateChoice("Numbered", "Colour by numbers. Not built yet: the app has no numbering engine.", false) { }
+                    TemplateChoice("Numbered", "Colour by numbers: sixteen colours, numbered areas to fill.", true) {
+                        choosing = null
+                        making = t.file
+                        scope.launch {
+                            val picture = withContext(Dispatchers.IO) { TemplateLibrary.picture(context, t) }
+                            if (picture != null) vm.newNumberedFromBitmap(picture, t.name)
+                            making = null
+                        }
+                    }
                 }
             }
         }
