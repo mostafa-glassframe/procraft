@@ -413,7 +413,7 @@ private fun ScreensShown(vm: CanvasViewModel, keptClear: Clearance) {
                         Modifier.align(if (vm.rightHanded) Alignment.TopEnd else Alignment.TopStart)
                             .offset {
                                 val k = side * density
-                                val out = (Pc.SideBarWidth.value + LayerRailOut) * k + Pc.sideBarShift.toPx()
+                                val out = (Pc.SideBarWidth + LayerRailOut).value * k + Pc.sideBarShift.toPx()
                                 androidx.compose.ui.unit.IntOffset(
                                     (if (vm.rightHanded) -out else out).roundToInt(),
                                     ((sideTop.value + sideBarOpacityTop(sideBar.track.dp).value) * k).roundToInt(),
