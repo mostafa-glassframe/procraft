@@ -2860,20 +2860,15 @@ private fun HomeGlyph(kind: String, tint: Color, box: Dp) {
                 }
             }
             "moon" -> {
-                // a crescent: the big circle's far side, then the bite's edge, cut from a circle up and to the right
-                val outer = androidx.compose.ui.geometry.Rect(
-                    Offset(12f * u - 7.6f * u, 12f * u - 7.6f * u),
-                    Offset(12f * u + 7.6f * u, 12f * u + 7.6f * u),
-                )
-                val bite = androidx.compose.ui.geometry.Rect(
-                    Offset(12f * u + 4.6f * u - 7.2f * u, 12f * u - 3.6f * u - 7.2f * u),
-                    Offset(12f * u + 4.6f * u + 7.2f * u, 12f * u - 3.6f * u + 7.2f * u),
-                )
-                val crescent = Path().apply {
-                    arcTo(outer, 25.16f, 233.6f, true)
-                    // back along the bite's edge, the other way round, to where the outer arc began
-                    arcTo(bite, 212.35f, -140.82f, false)
+                // a crescent: a disk with a second, deeper disk cut out of it, so both ends meet in a point
+                // (the bite's circle reaches past the disk's edge, which is what makes the tips sharp)
+                val disk = Path().apply {
+                    addOval(androidx.compose.ui.geometry.Rect(Offset(2.8f * u, 2.8f * u), Offset(21.2f * u, 21.2f * u)))
                 }
+                val bite = Path().apply {
+                    addOval(androidx.compose.ui.geometry.Rect(Offset(8f * u, (-2f) * u), Offset(27.2f * u, 17.2f * u)))
+                }
+                val crescent = Path().apply { op(disk, bite, androidx.compose.ui.graphics.PathOperation.Difference) }
                 drawPath(crescent, tint, style = stroke)
             }
             "plus" -> {
