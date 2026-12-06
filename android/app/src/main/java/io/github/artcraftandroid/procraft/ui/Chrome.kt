@@ -807,9 +807,12 @@ fun SideBar(
             val top = if (which == CanvasViewModel.SliderPanel.SIZE) SizeTrackTop else opacityTop
             SliderPanel(vm, which, Modifier.offset(x(SliderLeft + Pc.SliderWidth + SliderPanelGap, SliderPanelSide), top - SliderPanelRise))
         }
+        // the pan tool, in the strip the bar grew for it under the opacity rail: the same button as
+        // the cross-arrows in the top bar, so the canvas is moved from here as it is moved from there
+        SideButton(MaterialSymbols.OpenWith, "Transform", true, Modifier.offset(x(5.dp, 40.dp), 430.5.dp - shorter * 2)) { vm.toggleTransform() }
         // held, each goes on undoing or redoing until let go
-        SideButton(PcIcons.Undo, "Undo", vm.canUndo, Modifier.offset(x(5.dp, 40.dp), 430.5.dp - shorter * 2), repeats = true) { vm.undo() }
-        SideButton(PcIcons.Redo, "Redo", vm.canRedo, Modifier.offset(x(5.dp, 40.dp), 472.5.dp - shorter * 2), repeats = true) { vm.redo() }
+        SideButton(PcIcons.Undo, "Undo", vm.canUndo, Modifier.offset(x(5.dp, 40.dp), 472.5.dp - shorter * 2), repeats = true) { vm.undo() }
+        SideButton(PcIcons.Redo, "Redo", vm.canRedo, Modifier.offset(x(5.dp, 40.dp), 514.5.dp - shorter * 2), repeats = true) { vm.redo() }
         // the tab on its edge, at its middle: a tap slides the bar into its side, and the tab goes with it
         if (!vm.editingLayout) {
             val tab = if (right) RoundedCornerShape(topStart = SideTabCorner, bottomStart = SideTabCorner)
