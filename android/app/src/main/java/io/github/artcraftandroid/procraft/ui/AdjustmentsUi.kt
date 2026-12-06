@@ -1219,6 +1219,31 @@ internal fun OptionsPanel(width: Dp, height: Dp, modifier: Modifier, top: Dp, co
     )
 }
 
+/**
+ * The adjustment's strength, the first control of its panel: a slider whose value reads at a glance
+ * (None, a percentage, Max). It is the same amount a drag across the page sets.
+ */
+@Composable
+internal fun StrengthRow(vm: CanvasViewModel, width: Dp, labelColor: Color = ModesText) {
+    OptionSlider("Strength", vm.adjustAmount, shown(vm.adjustAmount, max = true), width, labelColor = labelColor) {
+        vm.setAdjustAmount(it)
+    }
+}
+
+/**
+ * An adjustment whose control is its strength alone (Gaussian blur, motion blur, sharpen), with the
+ * one line that says so where its amount comes from something else.
+ */
+@Composable
+fun StrengthPanel(vm: CanvasViewModel, hint: String? = null, modifier: Modifier = Modifier) {
+    OptionsPanel(532.dp, if (hint == null) 113.dp else 152.dp, modifier, 10.dp) {
+        StrengthRow(vm, 500.dp)
+        if (hint != null) {
+            Text(hint, color = ModesText, fontSize = 13.sp, lineHeight = 17.sp, modifier = Modifier.fillMaxWidth().padding(start = 22.dp, end = 22.dp, top = 6.dp))
+        }
+    }
+}
+
 /** A slider's value as shown: None at nothing, Max at all ([max]), else a percentage. */
 internal fun shown(v: Float, max: Boolean = false) = when {
     v <= 0f -> "None"
