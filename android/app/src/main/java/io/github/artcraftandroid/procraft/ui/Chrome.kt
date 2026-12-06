@@ -68,6 +68,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.artcraftandroid.procraft.canvas.CanvasViewModel
 import io.github.artcraftandroid.procraft.canvas.Panel
+import io.github.artcraftandroid.procraft.core.LayerInfo
 import io.github.artcraftandroid.procraft.core.ShadowStep
 import io.github.artcraftandroid.procraft.core.SideSliderTap
 import io.github.artcraftandroid.procraft.core.ToolKind
@@ -836,6 +837,95 @@ fun SideBar(
                     },
             )
         }
+    }
+}
+
+/** How far out from the side bar its rail of an inserted picture's opacity stands: clear of the tab on its edge. */
+val LayerRailOut = 27.dp
+
+/**
+ * How far down the side bar its brush opacity rail starts: where the inserted picture's rail stands
+ * too, so the two are level.
+ */
+fun sideBarOpacityTop(trackHeight: Dp): Dp = OpacityTrackTop - (Pc.SliderHeight - trackHeight)
+
+/**
+ * An inserted picture's opacity, beside the side bar: its name and its value at the top, a slider
+ * under them 1 at its top as the brush's sliders are. Dragged, it sets the layer's opacity, a drag
+ * one undo step (see [CanvasViewModel.setLayerOpacity]), so he can fade the picture and draw over
+ * its edges. Up only while such a picture is the current layer (see
+ * [CanvasViewModel.insertedPicture]).
+ */
+@Composable
+fun LayerOpacityRail(vm: CanvasViewModel, layer: LayerInfo, height: Dp, modifier: Modifier = Modifier) {
+    // the value while it is dragged: the layer's own between drags
+    val held = androidx.compose.runtime.remember(layer.id) { androidx.compose.runtime.mutableStateOf<Float?>(null) }
+    val value = held.value ?: layer.opacity
+    val thumb = Pc.ThumbHeight
+    Column(
+        modifier.size(Pc.SliderWidth, height).keepsItsTouches()
+            .clip(RoundedCornerShape(Pc.SliderCorner))
+            .background(SliderPanelFill)
+            .border(1.dp, Pc.GlassMenuEdge, RoundedCornerShape(Pc.SliderCorner))
+            .padding(top = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        // its name, the first six of it where the rail cannot carry the whole, and its value
+        Text(
+            if (layer.name.length <= 6) layer.name else layer.name.take(6),
+            color = SliderPanelInk,
+            fontSize = 9.sp,
+            maxLines = 1,
+        )
+        Text(
+            if (value >= 0.995f) "Max" else "${(value * 100).roundToInt()}%",
+            color = SliderPanelInk,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+        )
+        Box(
+            Modifier.weight(1f).fillMaxWidth().padding(top = 5.dp, bottom = 6.dp)
+                .pointerInput(layer.id) {
+                    // 1 at the top, 0 at the bottom, the thumb's middle kept inside the rail
+                    fun at(y: Float): Float {
+                        val pad = thumb.toPx() / 2f
+                        return 1f - ((y - pad) / (size.height - pad * 2f)).coerceIn(0f, 1f)
+                    }
+                    awaitEachGesture {
+                        val down = awaitFirstDown()
+                        down.consume()
+                        var v = at(down.position.y)
+                        held.value = v
+                        vm.setLayerOpacity(layer, v, done = false)
+                        while (true) {
+                            val c = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
+                            if (!c.pressed) break
+                            v = at(c.position.y)
+                            held.value = v
+                            vm.setLayerOpacity(layer, v, done = false)
+                            c.consume()
+                        }
+                        // let go: the drag is the undo step it ends
+                        vm.setLayerOpacity(layer, v, done = true)
+                        held.value = null
+                    }
+                }
+                .drawBehind {
+                    val middle = size.width / 2f
+                    val width = 8.dp.toPx()
+                    val pad = thumb.toPx() / 2f
+                    drawRoundRect(Pc.SliderRest, Offset(middle - width / 2f, 0f), Size(width, size.height), CornerRadius(width / 2f))
+                    val y = pad + (1f - value.coerceIn(0f, 1f)) * (size.height - pad * 2f)
+                    val across = Pc.ThumbWidth.toPx()
+                    drawRoundRect(
+                        Pc.SliderThumb,
+                        Offset(middle - across / 2f, y - pad),
+                        Size(across, thumb.toPx()),
+                        CornerRadius(pad),
+                    )
+                },
+        )
     }
 }
 
