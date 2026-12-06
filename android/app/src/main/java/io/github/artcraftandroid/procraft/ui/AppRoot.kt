@@ -86,6 +86,8 @@ private fun ScreensShown(vm: CanvasViewModel, keptClear: Clearance) {
         WrongBuildAlert(vm)
         // the camera's page lined up before it opens as a project of its own
         ScanAdjust(vm)
+        // and shown, once squared up, to be signed or kept
+        ScanResult(vm)
         return
     }
     // the panels follow the paper under them, not the phone's own theme: over light paper they are
@@ -682,6 +684,8 @@ private fun ScreensShown(vm: CanvasViewModel, keptClear: Clearance) {
             ZoomingGallery(vm, overlay = true)
             // a scanned page being lined up, over everything
             ScanAdjust(vm)
+            // and shown, once squared up, to be signed or kept
+            ScanResult(vm)
             if (vm.adjustment == Adjustment.CLONE) ClonePuck(vm)
             if (vm.adjustment == Adjustment.PERSPECTIVE_BLUR) PerspectivePuck(vm)
             if (vm.recoloring) RecolorReticle(vm)
