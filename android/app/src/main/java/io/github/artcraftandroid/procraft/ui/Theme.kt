@@ -298,52 +298,49 @@ object Pc {
     val ModifyCorner = 6.dp
 
     /**
-     * The gaps between the tool buttons and between the action buttons for a bar [width] wide:
-     * the room left after both margins picks one of five steps.
+     * The top bar's spacing: its margin at either end, one gap between every pair of buttons, and
+     * how wide those buttons are.
+     *
+     * There is one gap for the whole bar, not one for the actions and another for the tools: the
+     * row is laid out with it between every pair, so nothing is left over to collect at the seams
+     * (which is what made the space before the text button, round the divide and before the colour
+     * swatch read as three different numbers).
      */
-    private fun barGaps(width: Dp): Pair<Dp, Dp> {
-        val room = width - BarMargin * 2
-        return when {
-            room < 435.dp -> 2.dp to 4.dp
-            room < 530.dp -> 8.dp to 14.dp
-            room < 625.dp -> 26.dp to 14.dp
-            room < 730.dp -> 8.dp to 14.dp
-            else -> 26.dp to 14.dp
-        }
-    }
+    data class BarFit(val margin: Dp, val gap: Dp, val button: Dp) {
+        /** The bar's two halves, still named apart: they are the same gap now. */
+        val toolGap: Dp get() = gap
+        val actionGap: Dp get() = gap
 
-    /** The top bar's spacing: its margins, the gaps between its tool and action buttons, and how wide those are. */
-    data class BarFit(val margin: Dp, val toolGap: Dp, val actionGap: Dp, val button: Dp) {
-        /** The width it takes for the bar's two ends not to meet: the gallery and six actions, five tools. */
-        val needs: Dp get() = margin * 2 + (button + actionGap) * 4 + 30.dp + button * 5 + toolGap * 4
+        /** The width it takes: ten buttons, the arrow's 30, ten gaps and both margins. */
+        val needs: Dp get() = margin * 2 + button * 10 + 30.dp + gap * 10
     }
-
-    /** Tighter and tighter, for windows too narrow for the measured steps. */
-    private val NarrowBars = listOf(
-        BarFit(BarMargin, 8.dp, 14.dp, BarButtonWidth),
-        BarFit(BarMargin, 2.dp, 4.dp, BarButtonWidth),
-        BarFit(16.dp, 2.dp, 4.dp, BarButtonWidth),
-        BarFit(8.dp, 0.dp, 0.dp, BarButtonWidth),
-        BarFit(8.dp, 0.dp, 0.dp, 36.dp),
-        BarFit(4.dp, 0.dp, 0.dp, 32.dp),
-        // a phone a little narrower than 360 (its display size made larger): the buttons' glyphs
-        // drawn smaller with them, so the tools never cover Selection and Transform
-        BarFit(4.dp, 0.dp, 0.dp, 28.dp),
-        BarFit(2.dp, 0.dp, 0.dp, 26.dp),
-    )
 
     /** How much smaller than drawn a top bar button [width] wide draws its glyph: none down to 32. */
     fun barGlyphScale(width: Dp): Float = (width / 32.dp).coerceAtMost(1f)
 
     /**
-     * The spacing of a top bar [width] wide: the measured step for that width, or where its two
-     * ends would run into each other (a narrow window, as in split screen) the first of
-     * [NarrowBars] that keeps them apart.
+     * The spacing of a top bar on a [width] wide window: the widest button that leaves a gap worth
+     * having, then the gap grows into whatever is left, so the row always fills the bar and every
+     * pair of buttons is the same distance apart. Too narrow for that, the gap gives way first,
+     * then the margin, then the button itself: the buttons never overlap and never leave the bar.
      */
     fun barFit(width: Dp): BarFit {
-        val (tool, action) = barGaps(width)
-        val measured = BarFit(BarMargin, tool, action, BarButtonWidth)
-        return if (measured.needs <= width) measured else NarrowBars.firstOrNull { it.needs <= width } ?: NarrowBars.last()
+        val room = width - BarFloat * 2
+        val margin = 8.dp
+        val widest = ((room - margin * 2 - 30.dp) / 10 - 6.dp).coerceAtMost(BarButtonWidth)
+        if (widest >= 26.dp) {
+            val gap = ((room - margin * 2 - 30.dp - widest * 10) / 10).coerceIn(6.dp, 14.dp)
+            return BarFit(margin, gap, widest)
+        }
+        for (gap in listOf(4.dp, 2.dp, 0.dp)) {
+            val b = (room - margin * 2 - 30.dp - gap * 10) / 10
+            if (b >= 26.dp) return BarFit(margin, gap, b)
+        }
+        for (m in listOf(4.dp, 2.dp)) {
+            val b = (room - m * 2 - 30.dp) / 10
+            if (b >= 22.dp) return BarFit(m, 0.dp, b)
+        }
+        return BarFit(2.dp, 0.dp, 22.dp)
     }
 
 }
