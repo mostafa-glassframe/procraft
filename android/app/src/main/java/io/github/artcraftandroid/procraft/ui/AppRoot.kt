@@ -381,6 +381,9 @@ private fun ScreensShown(vm: CanvasViewModel, keptClear: Clearance) {
                             right = sideMoved?.takeIf { it.vertical }?.let { vm.barTouching(io.github.artcraftandroid.procraft.core.LayoutBar.SIDE_BAR)?.right } ?: vm.rightHanded,
                             trackHeight = sideBar.track.dp,
                             shown = barsShown,
+                            // slid into its side by its tab: its glass goes with it and fades, or a strip of its
+                            // frost is left standing over the canvas where it used to be
+                            slid = Pc.SideBarWidth * sideAway,
                             stretch = sideStretch.value.dp,
                             // moved: square only on its sides against the window's edges (its own, lying down)
                             edges = sideMoved?.let { at ->
