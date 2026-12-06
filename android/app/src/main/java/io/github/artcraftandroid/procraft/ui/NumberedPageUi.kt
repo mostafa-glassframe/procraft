@@ -32,9 +32,13 @@ import io.github.artcraftandroid.procraft.canvas.Numbering
 import kotlin.math.hypot
 
 /**
- * The page's numbers over the canvas: each region's palette number at its widest point, as big as
- * the region is wide there (it grows as the page is zoomed), fading away over a moment once the
- * region is filled.
+ * The page's numbers over the canvas: each region's palette number at its widest point, at one size on
+ * the screen however the drawing is sized (12sp at the zoom the page opened at, growing as it is zoomed
+ * in), fading away over a moment once the region is filled.
+ *
+ * A region too small to hold its number at that size keeps a dot in its own palette colour instead, at
+ * the same place, so it is still found and the legend still names its colour: nothing on the page is left
+ * unmarked.
  */
 @Composable
 fun NumberedNumbers(vm: CanvasViewModel) {
@@ -42,14 +46,24 @@ fun NumberedNumbers(vm: CanvasViewModel) {
     // read again as regions are done
     val rev = vm.numberedRev
     val m = vm.viewMatrix
+    // screen pixels one page pixel is, now
     val screen = hypot(m[2], m[3]) * vm.numberedStep
     val ink = if (Pc.light) 0xFF2B2B2B.toInt() else 0xFFEDEDED.toInt()
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    // one size on the screen at the zoom the page opened at, and larger as the page is zoomed into
+    val base = with(density) { 12.sp.toPx() }
+    val zoom = vm.numberedZoom(screen)
+    val textSize = (base * zoom).coerceIn(base, base * 5f)
+    val dotRadius = with(density) { 2.dp.toPx() }
+    val rimWidth = with(density) { 1.dp.toPx() }
     val paint = remember {
         Paint(Paint.ANTI_ALIAS_FLAG).apply {
             textAlign = Paint.Align.CENTER
             typeface = Typeface.DEFAULT_BOLD
         }
     }
+    val dotPaint = remember { Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL } }
+    val rimPaint = remember { Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE } }
     val fading = vm.numberedFill.values.any { android.os.SystemClock.uptimeMillis() - it < FadeMs }
     // a frame counter: a fade draws again each frame, and stops once nothing is fading
     val tick = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(0L) }
@@ -76,13 +90,23 @@ fun NumberedNumbers(vm: CanvasViewModel) {
                 val at = vm.canvasToWindow(onCanvas)
                 if (at.x < -80f || at.y < -80f || at.x > size.width + 80f || at.y > size.height + 80f) continue
                 val label = (page.colours[r] + 1).toString()
-                // as wide as the region is at its widest, up to a size that still reads as a number
-                val want = (page.radii.getOrElse(r) { 0f } * screen * (if (label.length == 1) 1.6f else 1.2f)).coerceAtMost(44f)
-                if (want < 7f) continue
-                paint.textSize = want
+                // the region's own colour, a dot where its number goes: always drawn, so a region too
+                // small to carry a number is still seen and its colour still read from the legend
+                dotPaint.color = Numbering.palette[page.colours[r]]
+                dotPaint.alpha = alpha
+                native.drawCircle(at.x, at.y, dotRadius, dotPaint)
+                rimPaint.color = ink
+                rimPaint.alpha = (alpha * 0.55f).toInt()
+                rimPaint.strokeWidth = rimWidth
+                native.drawCircle(at.x, at.y, dotRadius, rimPaint)
+                // the number goes on only where the region is wide enough on the screen to hold it
+                val room = page.radii.getOrElse(r) { 0f } * 2f * screen
+                val need = textSize * 0.62f * label.length + dotRadius * 2f
+                if (room < need) continue
+                paint.textSize = textSize
                 paint.color = ink
                 paint.alpha = alpha
-                native.drawText(label, at.x, at.y + want * 0.36f, paint)
+                native.drawText(label, at.x, at.y + textSize * 0.36f, paint)
             }
         }
     }
