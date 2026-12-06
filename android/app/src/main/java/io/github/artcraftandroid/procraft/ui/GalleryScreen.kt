@@ -143,7 +143,7 @@ private const val SLOW_OPENING_MS = 500L
 fun GalleryScreen(vm: CanvasViewModel) {
     var newCanvas by remember { mutableStateOf(false) }
     // which of the bar's pages shows: the studio opens on the home his reference draws
-    var tab by remember { mutableStateOf(StudioTab.HOME) }
+    var tab by remember { mutableStateOf(TAB_HOME) }
     // the chip over the home's cards
     var chip by remember { mutableStateOf(CHIP_ALL) }
     // the Projects screen's own controls: the name typed for a new project, the search, whether the
@@ -218,7 +218,7 @@ fun GalleryScreen(vm: CanvasViewModel) {
     // back: out of Select, out of a stack; on the gallery's own page it asks before the app closes
     BackHandler {
         when {
-            tab != StudioTab.HOME -> tab = StudioTab.HOME
+            tab != TAB_HOME -> tab = TAB_HOME
             selecting -> endSelecting()
             vm.openStack != null -> vm.showStack(null)
             else -> leavingApp = true
@@ -292,9 +292,9 @@ fun GalleryScreen(vm: CanvasViewModel) {
                     onStack = vm::dropOnto,
                     onFiles = vm::importFiles,
                 ),
-            ).padding(top = if (tab == StudioTab.PROJECTS) headerDrop + ProjectsBarHeight else headerDrop),
+            ).padding(top = if (tab == TAB_PROJECTS) headerDrop + ProjectsBarHeight else headerDrop),
         ) {
-            if (tab != StudioTab.PROJECTS) {
+            if (tab != TAB_PROJECTS) {
                 StudioPage(
                     tab = tab,
                     vm = vm,
@@ -317,11 +317,11 @@ fun GalleryScreen(vm: CanvasViewModel) {
                     onDuplicate = { vm.duplicateArtwork(it) },
                     onDelete = { deleting = it },
                     onShare = { sharing = GalleryShare(listOf(it), null, it.name) },
-                    onSeeAll = { tab = StudioTab.PROJECTS },
+                    onSeeAll = { tab = TAB_PROJECTS },
                     onAbout = { about = true },
                 )
             }
-            if (tab == StudioTab.PROJECTS) {
+            if (tab == TAB_PROJECTS) {
             if (selecting) {
                 val pick = picked()
                 SelectHeader(
@@ -703,7 +703,7 @@ fun GalleryScreen(vm: CanvasViewModel) {
         // its Clipboard row follows the system's clipboard while it is open
         LaunchedEffect(newCanvas) { vm.newCanvasListShown(newCanvas) }
         // hangs from the + button, 2 dp from the screen's edge, and grows out of its arrow
-        val fromHome = tab != StudioTab.PROJECTS
+        val fromHome = tab != TAB_PROJECTS
         val newLeft = if (fromHome) (maxWidth - NewCanvasWidth) / 2f else maxWidth - 2.dp - NewCanvasWidth
         val newArrow = if (fromHome) NewCanvasWidth / 2f else maxWidth - 49.dp - newLeft
         MenuPresence(newCanvas, androidx.compose.ui.graphics.TransformOrigin(newArrow / NewCanvasWidth, 0f)) { look ->
@@ -805,7 +805,7 @@ fun GalleryScreen(vm: CanvasViewModel) {
         // his reference's Projects bar, in the layout and behind nothing: the name and Create, then
         // the search, the order and the archived filter. No header state and no select mode can take
         // the create control away, which is how the studio came to have no way to add a drawing.
-        if (tab == StudioTab.PROJECTS) ProjectsBar(
+        if (tab == TAB_PROJECTS) ProjectsBar(
             name = newName,
             onName = { newName = it },
             onCreate = {
@@ -2401,8 +2401,11 @@ private val StudioBarHeight = 74.dp
 private val StudioBarGap = 14.dp
 private val StudioBarRoom = StudioBarHeight + StudioBarGap + 14.dp
 
-/** The four pages the bar switches between. */
-private enum class StudioTab { HOME, PROJECTS, TEMPLATES, PROFILE }
+/** The four pages the bar switches between: the home, the projects, the templates and the profile. */
+private const val TAB_HOME = 0
+private const val TAB_PROJECTS = 1
+private const val TAB_TEMPLATES = 2
+private const val TAB_PROFILE = 3
 
 /** What the chips over the cards keep: everything, the library's drawings, pictures brought in, or drawn here. */
 private const val CHIP_ALL = "all"
@@ -2419,7 +2422,7 @@ private fun kindOf(vm: CanvasViewModel, e: GalleryEntry): String = when (e) {
 /** The pages other than Projects, which is the studio as it was. */
 @Composable
 private fun StudioPage(
-    tab: StudioTab,
+    tab: Int,
     vm: CanvasViewModel,
     entries: List<GalleryEntry>,
     version: Int,
@@ -2441,13 +2444,13 @@ private fun StudioPage(
     onAbout: () -> Unit,
 ) {
     when (tab) {
-        StudioTab.HOME -> HomePage(
+        TAB_HOME -> HomePage(
             vm, entries, version, query, onQuery, byName, onSort, chip, onChip, topRoom, onCreate, onOpen, onOpenStack,
-            onRename, onDuplicate, onDelete, onShare, onSeeAll,
+            onRename, onDuplicate, onDelete, onShare, onSeeAll, onAbout,
         )
-        StudioTab.TEMPLATES -> TemplatesPage(vm, topRoom)
-        StudioTab.PROFILE -> ProfilePage(vm, topRoom, onAbout)
-        StudioTab.PROJECTS -> Unit
+        TAB_TEMPLATES -> TemplatesPage(vm, topRoom)
+        TAB_PROFILE -> ProfilePage(vm, topRoom, onAbout)
+        else -> Unit
     }
 }
 
@@ -2472,6 +2475,7 @@ private fun HomePage(
     onDelete: (Artwork) -> Unit,
     onShare: (Artwork) -> Unit,
     onSeeAll: () -> Unit,
+    onAbout: () -> Unit,
 ) {
     // what the search and the chip leave, in the order picked
     val shown = remember(entries, query, byName, chip) {
@@ -2580,7 +2584,7 @@ private fun HomeChips(chip: String, onChip: (String) -> Unit) {
     ) {
         HomeChip("All", PcIcons.MenuGrid, chip == CHIP_ALL) { onChip(CHIP_ALL) }
         HomeChip("Design", PcIcons.ShapeSquare, chip == CHIP_DESIGN) { onChip(CHIP_DESIGN) }
-        HomeChip("Photo", PcIcons.Photo, chip == CHIP_PHOTO) { onChip(CHIP_PHOTO) }
+        HomeChip("Photo", MaterialSymbols.Photo, chip == CHIP_PHOTO) { onChip(CHIP_PHOTO) }
         HomeChip("Drawing", PcIcons.Brush, chip == CHIP_DRAWING) { onChip(CHIP_DRAWING) }
     }
 }
@@ -2810,17 +2814,17 @@ private fun HomeGlyph(kind: String, tint: Color, box: Dp) {
 
 /** The bar under the pages: four tabs, the one showing in red with a line under it, as his reference has it. */
 @Composable
-private fun StudioBar(tab: StudioTab, onTab: (StudioTab) -> Unit, modifier: Modifier = Modifier) {
+private fun StudioBar(tab: Int, onTab: (Int) -> Unit, modifier: Modifier = Modifier) {
     Row(
         modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = StudioBarGap).height(StudioBarHeight)
             .clip(RoundedCornerShape(StudioBarHeight / 2f)).background(HomeBarFill)
             .border(1.dp, HomeEdge, RoundedCornerShape(StudioBarHeight / 2f)),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        StudioTabItem("Home", "home", tab == StudioTab.HOME, Modifier.weight(1f)) { onTab(StudioTab.HOME) }
-        StudioTabItem("Projects", "projects", tab == StudioTab.PROJECTS, Modifier.weight(1f)) { onTab(StudioTab.PROJECTS) }
-        StudioTabItem("Templates", "templates", tab == StudioTab.TEMPLATES, Modifier.weight(1f)) { onTab(StudioTab.TEMPLATES) }
-        StudioTabItem("Profile", "profile", tab == StudioTab.PROFILE, Modifier.weight(1f)) { onTab(StudioTab.PROFILE) }
+        StudioTabItem("Home", "home", tab == TAB_HOME, Modifier.weight(1f)) { onTab(TAB_HOME) }
+        StudioTabItem("Projects", "projects", tab == TAB_PROJECTS, Modifier.weight(1f)) { onTab(TAB_PROJECTS) }
+        StudioTabItem("Templates", "templates", tab == TAB_TEMPLATES, Modifier.weight(1f)) { onTab(TAB_TEMPLATES) }
+        StudioTabItem("Profile", "profile", tab == TAB_PROFILE, Modifier.weight(1f)) { onTab(TAB_PROFILE) }
     }
 }
 
