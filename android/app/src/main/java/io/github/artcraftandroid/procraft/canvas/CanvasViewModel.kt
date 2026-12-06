@@ -1658,6 +1658,9 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
 
     var barsHidden by mutableStateOf(false)
         private set
+    /** The side bar slid into its side by the tab on its edge: its tab is the way back out. */
+    var sideAway by mutableStateOf(false)
+        private set
     var panel by mutableStateOf(Panel.NONE)
         private set
 
@@ -9607,7 +9610,7 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Whether window point [p] is over the top bar or the side bar while they show. */
     fun overBars(p: Offset): Boolean =
-        io.github.artcraftandroid.procraft.ui.overBars(p, io.github.artcraftandroid.procraft.ui.Pc.barShown.value * density, sideBarBounds, barsHidden)
+        io.github.artcraftandroid.procraft.ui.overBars(p, io.github.artcraftandroid.procraft.ui.Pc.barShown.value * density, sideBarBounds?.takeIf { !sideAway }, barsHidden)
 
     /** Where the panels open over the canvas are (window pixels), by what put each there. */
     private val covering = HashMap<Any, androidx.compose.ui.geometry.Rect>()
@@ -9619,7 +9622,7 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Whether window point [p] is over the bars or a panel open over the canvas. */
     fun overInterface(p: Offset): Boolean = io.github.artcraftandroid.procraft.ui.overInterface(
-        p, io.github.artcraftandroid.procraft.ui.Pc.barShown.value * density, sideBarBounds, barsHidden, covering.values,
+        p, io.github.artcraftandroid.procraft.ui.Pc.barShown.value * density, sideBarBounds?.takeIf { !sideAway }, barsHidden, covering.values,
     )
 
     /** The threshold the colour fills with (0..1), kept from one drop to the next. */
@@ -10271,6 +10274,11 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
         if (cropRect != null) readCrop()
         // the shape's handles follow the canvas
         if (quickShape != null) quickShape = session?.quickshapeInfo()
+    }
+
+    /** The side bar slid into its side by its edge's tab, or back out. */
+    fun toggleSideAway() {
+        sideAway = !sideAway
     }
 
     /** The interface hidden or shown again (not while transforming). */
