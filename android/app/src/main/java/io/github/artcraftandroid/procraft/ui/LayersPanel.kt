@@ -381,8 +381,11 @@ fun LayersPanel(vm: CanvasViewModel, arrowX: Dp, modifier: Modifier = Modifier, 
                         )
                         .pointerInput(l.id) {
                             if (l.kind == LayerType.MASK) return@pointerInput
+                            // held still, the row locks or unlocks (as its swipe does); moved, it is dragged
+                            var moved = false
                             detectDragGesturesAfterLongPress(
                                 onDragStart = {
+                                    moved = false
                                     val unit = vm.movingWith(l) + l.id
                                     dragId = l.id
                                     drag = RowDrag(l.id, unit.mapNotNull { k -> rows[k]?.let { k to it } }.toMap())
@@ -395,6 +398,7 @@ fun LayersPanel(vm: CanvasViewModel, arrowX: Dp, modifier: Modifier = Modifier, 
                                     pinned[0] = pinnable?.pin()
                                 },
                                 onDrag = { change, amount ->
+                                    if (kotlin.math.abs(amount.y) > viewConfiguration.touchSlop) moved = true
                                     change.consume()
                                     drag = drag?.takeIf { it.id == l.id }?.movedBy(amount.y)
                                     // dragged out past the panel's side, the row (with what goes with it) is
@@ -406,11 +410,16 @@ fun LayersPanel(vm: CanvasViewModel, arrowX: Dp, modifier: Modifier = Modifier, 
                                     }
                                 },
                                 onDragEnd = {
-                                    // where its middle came to rest under the finger, placed as the core places it,
-                                    // by the other rows where they are and its own where its place is now
-                                    drag?.takeIf { it.id == l.id }?.let { d ->
-                                        val at = System.nanoTime() / 1e9
-                                        rowDragging[0]?.moved(vm.shownRows(d.rowsNow(rows)), rowGap, d.middle(), at)?.let { vm.dropRow(l, it.place) }
+                                    if (!moved) {
+                                        // held still on the row: its lock goes on or off, and nothing is placed
+                                        vm.toggleLocked(l)
+                                    } else {
+                                        // where its middle came to rest under the finger, placed as the core places it,
+                                        // by the other rows where they are and its own where its place is now
+                                        drag?.takeIf { it.id == l.id }?.let { d ->
+                                            val at = System.nanoTime() / 1e9
+                                            rowDragging[0]?.moved(vm.shownRows(d.rowsNow(rows)), rowGap, d.middle(), at)?.let { vm.dropRow(l, it.place) }
+                                        }
                                     }
                                     dragId = null
                                     drag = null
