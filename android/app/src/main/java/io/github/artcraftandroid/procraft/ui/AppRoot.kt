@@ -84,6 +84,8 @@ private fun ScreensShown(vm: CanvasViewModel, keptClear: Clearance) {
         ImportProgress(vm.importShown, vm::cancelImport)
         PluginOfferAlert(vm)
         WrongBuildAlert(vm)
+        // the camera's page lined up before it opens as a project of its own
+        ScanAdjust(vm)
         return
     }
     // the panels follow the paper under them, not the phone's own theme: over light paper they are
