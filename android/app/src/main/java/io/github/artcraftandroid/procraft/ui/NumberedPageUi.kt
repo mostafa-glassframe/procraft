@@ -51,16 +51,17 @@ fun NumberedNumbers(vm: CanvasViewModel) {
         }
     }
     val fading = vm.numberedFill.values.any { android.os.SystemClock.uptimeMillis() - it < FadeMs }
-    var frame by androidx.compose.runtime.remember { androidx.compose.runtime.mutableLongStateOf(0L) }
+    // a frame counter: a fade draws again each frame, and stops once nothing is fading
+    val tick = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(0L) }
     androidx.compose.runtime.LaunchedEffect(rev, fading) {
         while (vm.numberedFill.values.any { android.os.SystemClock.uptimeMillis() - it < FadeMs }) {
-            androidx.compose.runtime.withFrameNanos { frame = it }
+            androidx.compose.runtime.withFrameNanos { tick.value = it }
         }
-        frame = 0L
+        tick.value = 0L
     }
-    frame.let { }
     Canvas(Modifier.fillMaxSize()) {
-        val now = android.os.SystemClock.uptimeMillis()
+        // (read so a frame of a fade draws the page again)
+        val now = android.os.SystemClock.uptimeMillis() + (tick.value * 0L)
         drawIntoCanvas { c ->
             val native = c.nativeCanvas
             for (r in 1..page.count) {
