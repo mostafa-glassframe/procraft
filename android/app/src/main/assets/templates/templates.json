@@ -1,0 +1,159 @@
+{
+ "templates": [
+  {
+   "file": "anime/anime-boy-skateboard.png",
+   "name": "Anime boy on skateboard",
+   "category": "anime"
+  },
+  {
+   "file": "anime/anime-boy-waving.png",
+   "name": "Anime boy waving",
+   "category": "anime"
+  },
+  {
+   "file": "anime/anime-chibi-girl-cat.png",
+   "name": "Chibi anime girl with cat",
+   "category": "anime"
+  },
+  {
+   "file": "anime/anime-face-ribbon.png",
+   "name": "Anime face with ribbon",
+   "category": "anime"
+  },
+  {
+   "file": "anime/anime-girl-sun-hat.png",
+   "name": "Anime girl in sun hat",
+   "category": "anime"
+  },
+  {
+   "file": "anime/anime-girl-twin-tails.png",
+   "name": "Anime girl with twin tails",
+   "category": "anime"
+  },
+  {
+   "file": "anime/anime-girl-uniform.png",
+   "name": "Anime girl in school uniform",
+   "category": "anime"
+  },
+  {
+   "file": "geometric/geometric-cone.png",
+   "name": "Cone",
+   "category": "geometric"
+  },
+  {
+   "file": "geometric/geometric-cube.png",
+   "name": "Cube",
+   "category": "geometric"
+  },
+  {
+   "file": "geometric/geometric-cylinder.png",
+   "name": "Cylinder",
+   "category": "geometric"
+  },
+  {
+   "file": "geometric/geometric-eight-point-star.png",
+   "name": "Eight point star",
+   "category": "geometric"
+  },
+  {
+   "file": "geometric/geometric-hexagon-pattern.png",
+   "name": "Hexagon pattern",
+   "category": "geometric"
+  },
+  {
+   "file": "geometric/geometric-pyramid.png",
+   "name": "Square pyramid",
+   "category": "geometric"
+  },
+  {
+   "file": "geometric/geometric-sphere.png",
+   "name": "Sphere",
+   "category": "geometric"
+  },
+  {
+   "file": "geometric/geometric-triangle-pattern.png",
+   "name": "Triangle pattern",
+   "category": "geometric"
+  },
+  {
+   "file": "mandala/mandala-diamonds.png",
+   "name": "Mandala, diamonds",
+   "category": "mandala"
+  },
+  {
+   "file": "mandala/mandala-flower-centre.png",
+   "name": "Mandala with flower centre",
+   "category": "mandala"
+  },
+  {
+   "file": "mandala/mandala-leaf-petals.png",
+   "name": "Mandala, leaf petals",
+   "category": "mandala"
+  },
+  {
+   "file": "mandala/mandala-lotus-petals.png",
+   "name": "Mandala, lotus petals",
+   "category": "mandala"
+  },
+  {
+   "file": "mandala/mandala-teardrop-dots.png",
+   "name": "Mandala, teardrop petals",
+   "category": "mandala"
+  },
+  {
+   "file": "mandala/mandala-triangular-petals.png",
+   "name": "Mandala, triangular petals",
+   "category": "mandala"
+  },
+  {
+   "file": "mandala/mandala-wavy-petals.png",
+   "name": "Mandala, wavy petals",
+   "category": "mandala"
+  },
+  {
+   "file": "plants/plants-cactus.png",
+   "name": "Cactus with flowers",
+   "category": "plants"
+  },
+  {
+   "file": "plants/plants-fern.png",
+   "name": "Fern frond",
+   "category": "plants"
+  },
+  {
+   "file": "plants/plants-hanging-pothos.png",
+   "name": "Hanging pothos",
+   "category": "plants"
+  },
+  {
+   "file": "plants/plants-monstera.png",
+   "name": "Monstera in a pot",
+   "category": "plants"
+  },
+  {
+   "file": "plants/plants-palm-leaf.png",
+   "name": "Palm leaf",
+   "category": "plants"
+  },
+  {
+   "file": "plants/plants-rose.png",
+   "name": "Rose with leaves",
+   "category": "plants"
+  },
+  {
+   "file": "plants/plants-snake-plant.png",
+   "name": "Snake plant",
+   "category": "plants"
+  },
+  {
+   "file": "plants/plants-succulents.png",
+   "name": "Three succulents",
+   "category": "plants"
+  },
+  {
+   "file": "plants/plants-sunflower.png",
+   "name": "Sunflower",
+   "category": "plants"
+  }
+ ]
+}
