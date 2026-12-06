@@ -264,6 +264,7 @@ private fun ActionButtons(vm: CanvasViewModel, fit: Pc.BarFit, upright: Boolean)
         "Gallery",
         fit.button,
         upright = upright,
+        house = true,
         onHold = { ToolHelp.showing.value = "Gallery" to toolWhat("Gallery") },
     ) { vm.closeArtwork() }
     // undo and redo in the bar where they are seen, dimmed while there is nothing to undo or redo
@@ -522,6 +523,8 @@ private fun ActionButton(
     glyph: Dp = 20.dp,
     // a letter for the glyph, where a word says the tool better than a drawing of it
     glyphText: String? = null,
+    // the house glyph, drawn here rather than taken from the icon set (the way back to the gallery)
+    house: Boolean = false,
     upright: Boolean = false,
     onHold: (() -> Unit)? = null,
     enabled: Boolean = true,
@@ -540,6 +543,8 @@ private fun ActionButton(
             val ink = if (enabled) lerp(Pc.BarTileGlyph, Color.White, lit) else Pc.BarTileGlyph.copy(alpha = 0.34f)
             if (glyphText != null) {
                 Text(glyphText, color = ink, fontSize = (glyph * k).value.sp, fontWeight = FontWeight.Bold)
+            } else if (house) {
+                HomeGlyph("home", ink, glyph * k)
             } else {
                 Icon(icon, contentDescription = label.takeIf { enabled }, tint = ink, modifier = Modifier.requiredSize(glyph * k))
             }
