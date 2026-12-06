@@ -186,7 +186,6 @@ fun InsertMenu(vm: CanvasViewModel, modifier: Modifier = Modifier) {
     }
     // the library's templates, listed in this same card: picking one puts it on a layer of the
     // artwork open now, without leaving it
-    val scope = rememberCoroutineScope()
     var templatesShown by remember { mutableStateOf(false) }
     val templates = remember(context) { TemplateLibrary.all(context) }
     val shape = RoundedCornerShape(20.dp)
@@ -213,11 +212,11 @@ fun InsertMenu(vm: CanvasViewModel, modifier: Modifier = Modifier) {
                     for (t in templates.filter { it.category == shelf }) {
                         Box(
                             Modifier.fillMaxWidth().clickable {
+                                // the card closes on the tap, and the template is loaded by the view
+                                // model: a load tied to this card would be cancelled with it, before
+                                // the picture was back (see CanvasViewModel.insertTemplateAsset)
                                 InsertAsk.open.value = false
-                                scope.launch {
-                                    val picture = withContext(Dispatchers.IO) { TemplateLibrary.picture(context, t) }
-                                    if (picture != null) vm.insertTemplate(picture)
-                                }
+                                vm.insertTemplateAsset(t.file, t.name)
                             }.padding(horizontal = 18.dp, vertical = 10.dp),
                             contentAlignment = Alignment.CenterStart,
                         ) {
