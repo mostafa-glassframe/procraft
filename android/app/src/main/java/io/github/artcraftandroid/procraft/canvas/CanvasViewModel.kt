@@ -9708,6 +9708,16 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
         readAdjust()
     }
 
+    /**
+     * The open adjustment's strength, from its panel's slider: the core redraws the layer at it. A
+     * motion blur runs along the canvas; its direction is still the drag's.
+     */
+    fun setAdjustAmount(amount: Float) {
+        val s = session ?: return
+        s.adjustmentAmount(amount.coerceIn(0f, 1f))
+        readAdjust()
+    }
+
     fun setHsb(h: Float, s: Float, b: Float) {
         session?.adjustmentHsb(h, s, b)
         readAdjust()
