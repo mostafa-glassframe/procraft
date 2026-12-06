@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
@@ -81,7 +82,9 @@ import io.github.artcraftandroid.procraft.core.pluginSliderChoice
 import io.github.artcraftandroid.procraft.core.pluginSliderChoices
 import io.github.artcraftandroid.procraft.core.pluginSliderChosen
 import io.github.artcraftandroid.procraft.core.pluginSliderShown
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 import java.io.File
 import io.github.artcraftandroid.procraft.core.PanelRow
@@ -181,12 +184,49 @@ fun InsertMenu(vm: CanvasViewModel, modifier: Modifier = Modifier) {
         scanning = false
         InsertAsk.open.value = false
     }
+    // the library's templates, listed in this same card: picking one puts it on a layer of the
+    // artwork open now, without leaving it
+    val scope = rememberCoroutineScope()
+    var templatesShown by remember { mutableStateOf(false) }
+    val templates = remember(context) { TemplateLibrary.all(context) }
     val shape = RoundedCornerShape(20.dp)
     Column(
         modifier.widthIn(max = 260.dp).clip(shape).background(Pc.GlassMenu)
             .border(1.dp, Pc.GlassMenuEdge, shape)
             .padding(vertical = 6.dp),
     ) {
+        if (templatesShown) {
+            Box(
+                Modifier.fillMaxWidth().clickable { templatesShown = false }.padding(horizontal = 18.dp, vertical = 11.dp),
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                Text("Back", color = Pc.BarText.copy(alpha = 0.7f), fontSize = 13.sp, fontWeight = FontWeight.Medium)
+            }
+            Column(Modifier.heightIn(max = 300.dp).verticalScroll(rememberScrollState())) {
+                for (shelf in TemplateLibrary.shelves(templates)) {
+                    Box(
+                        Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 6.dp),
+                        contentAlignment = Alignment.CenterStart,
+                    ) {
+                        Text(TemplateLibrary.shelfName(shelf), color = Pc.BarText.copy(alpha = 0.55f), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                    for (t in templates.filter { it.category == shelf }) {
+                        Box(
+                            Modifier.fillMaxWidth().clickable {
+                                InsertAsk.open.value = false
+                                scope.launch {
+                                    val picture = withContext(Dispatchers.IO) { TemplateLibrary.picture(context, t) }
+                                    if (picture != null) vm.insertTemplate(picture)
+                                }
+                            }.padding(horizontal = 18.dp, vertical = 10.dp),
+                            contentAlignment = Alignment.CenterStart,
+                        ) {
+                            Text(t.name, color = Pc.BarText, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                        }
+                    }
+                }
+            }
+        } else {
         for ((name, pick) in listOf<Pair<String, () -> Unit>>(
             "Photo or video" to {
                 privately = false
@@ -203,6 +243,7 @@ fun InsertMenu(vm: CanvasViewModel, modifier: Modifier = Modifier) {
                 scanning = true
                 runCatching { takePhoto.launch(scanUri) }.onFailure { scanning = false }
             },
+            "Templates" to { templatesShown = true },
         )) {
             Box(
                 Modifier.fillMaxWidth().clickable { pick() }.padding(horizontal = 18.dp, vertical = 13.dp),
@@ -210,6 +251,7 @@ fun InsertMenu(vm: CanvasViewModel, modifier: Modifier = Modifier) {
             ) {
                 Text(name, color = Pc.BarText, fontSize = 15.sp, fontWeight = FontWeight.Medium)
             }
+        }
         }
     }
 }
