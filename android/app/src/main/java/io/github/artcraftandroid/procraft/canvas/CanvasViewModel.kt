@@ -4253,6 +4253,7 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
         endLayerOpacity()
         // (the next artwork's layers are not the ones pictures were brought in on)
         insertedIds.clear()
+        numbered = null
         endTransform(true)
         // Color Fill fills as the selection tool closes
         closeSelecting()
@@ -4706,6 +4707,7 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
         addPendingBrushes()
         pushSecondary()
         artworkDir = dir
+        loadNumbered(dir)
         applyFitInsets()
         attachProjection()
         activeSince = android.os.SystemClock.elapsedRealtime()
@@ -5509,7 +5511,151 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
             // (the rail that fades it is up while it is the current layer: see insertedPicture)
             insertedIds += brought
             refresh()
-            toggleTransform()
+            // a template is a numbered page: left where it was placed to be painted, not moved
+            val page = withContext(Dispatchers.Default) { runCatching { numberedFrom(picture, s) }.getOrNull() }
+            if (page != null && page.count > 0) {
+                numbered = page
+                numberedFill.clear()
+                numberedRev += 1
+                keepNumbered()
+            } else {
+                toggleTransform()
+            }
+        }
+    }
+
+    // ---- numbered page ----
+
+    /** The open artwork's numbered page: its regions, their colours and which are done; none when it is not one. */
+    var numbered: NumberedPage? by mutableStateOf(null)
+        private set
+
+    /** Bumped each time a region is done, for what draws the numbers and the count to read it again. */
+    var numberedRev by androidx.compose.runtime.mutableIntStateOf(0)
+        private set
+
+    /** When each region was filled (uptime ms), for its number to fade over the moments after. */
+    val numberedFill = androidx.compose.runtime.mutableStateMapOf<Int, Long>()
+
+    /** How a template's picture sits on the page's grid: its pixels per page pixel, and where the canvas holds it. */
+    private class NumberedPlace(val block: Int, val scale: Float, val originX: Float, val originY: Float)
+
+    private var numberedPlace: NumberedPlace? = null
+
+    /**
+     * The page of [picture] as it sits on [s]'s canvas (centred and shrunk to fit, as the core
+     * places a picture brought in): cut into its regions on a grid a fourth of its size, a dark
+     * line kept wherever any of its four pixels is dark so no thin line is lost.
+     */
+    private fun numberedFrom(picture: Bitmap, s: CanvasSession): NumberedPage? {
+        val shrink = minOf(1f, MAX_PICTURE / maxOf(picture.width, picture.height).toFloat())
+        val iw = (picture.width * shrink).roundToInt().coerceAtLeast(1)
+        val ih = (picture.height * shrink).roundToInt().coerceAtLeast(1)
+        val sized = if (shrink < 1f) Bitmap.createScaledBitmap(picture, iw, ih, true) else picture
+        val px = IntArray(iw * ih)
+        sized.getPixels(px, 0, iw, 0, 0, iw, ih)
+        if (sized !== picture) sized.recycle()
+        val block = ((maxOf(iw, ih) + 511) / 512).coerceAtLeast(1)
+        val pw = iw / block
+        val ph = ih / block
+        if (pw < 8 || ph < 8) return null
+        val lum = IntArray(pw * ph)
+        for (y in 0 until ph) {
+            for (x in 0 until pw) {
+                var low = 255
+                for (dy in 0 until block) {
+                    for (dx in 0 until block) {
+                        val c = px[(y * block + dy) * iw + x * block + dx]
+                        val a = (c ushr 24) and 0xFF
+                        val l = (((c shr 16) and 0xFF) * 299 + ((c shr 8) and 0xFF) * 587 + (c and 0xFF) * 114) / 1000
+                        // clear paper is white
+                        val v = (l * a + 255 * (255 - a)) / 255
+                        if (v < low) low = v
+                    }
+                }
+                lum[y * pw + x] = low
+            }
+        }
+        val info = s.info()
+        val cw = info.width.toFloat()
+        val ch = info.height.toFloat()
+        val scale = minOf(cw / iw, ch / ih, 1f)
+        val sw = (iw * scale).roundToInt().coerceAtLeast(1)
+        val sh = (ih * scale).roundToInt().coerceAtLeast(1)
+        numberedPlace = NumberedPlace(block, scale, ((info.width.toInt() - sw) / 2).toFloat(), ((info.height.toInt() - sh) / 2).toFloat())
+        return NumberedPage.from(pw, ph, lum, touch = if (block >= 4) 5 else 18 / block)
+    }
+
+    /** Canvas pixels to a page pixel: how many canvas pixels one page pixel is. */
+    val numberedStep: Float get() = numberedPlace?.let { it.block * it.scale } ?: 1f
+
+    /** Where a page's pixel is on the canvas, canvas pixels. */
+    fun numberedToCanvas(x: Float, y: Float): Offset? {
+        val p = numberedPlace ?: return null
+        return Offset(p.originX + x * p.block * p.scale, p.originY + y * p.block * p.scale)
+    }
+
+    /** A tap at window point [at] on the page: the region under it, if still to do, filled with its colour. */
+    fun numberTap(at: Offset) {
+        val page = numbered ?: return
+        val p = numberedPlace ?: return
+        val c = windowToCanvas(at) ?: return
+        val x = ((c.x - p.originX) / (p.block * p.scale)).toInt()
+        val y = ((c.y - p.originY) / (p.block * p.scale)).toInt()
+        val region = page.regionAt(x, y)
+        if (region == 0 || page.filled[region]) return
+        if (!tapFillAllowed()) return
+        val colour = page.colourOf(region) ?: return
+        val fill = io.github.artcraftandroid.procraft.core.Fill(
+            ((colour shr 16) and 0xFF) / 255f, ((colour shr 8) and 0xFF) / 255f, (colour and 0xFF) / 255f, dropThreshold,
+        )
+        tapFill(at, fill)
+        tapFillEnd(true)
+        filled()
+        if (page.markFilled(region)) {
+            numberedFill[region] = android.os.SystemClock.uptimeMillis()
+            numberedRev += 1
+            keepNumbered()
+        }
+    }
+
+    /** The page written beside the artwork, off the main thread, for a half-painted page to reopen. */
+    private fun keepNumbered() {
+        val page = numbered ?: return
+        val dir = artworkDir ?: return
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching {
+                val tmp = File(dir, "numbered.json.tmp")
+                tmp.writeText(page.toJson())
+                tmp.renameTo(File(dir, "numbered.json"))
+                // (where the picture sits on the page's grid, so a reopened page lines up)
+                val p = numberedPlace
+                if (p != null) File(dir, "numbered-place.json").writeText("${p.block},${p.scale},${p.originX},${p.originY}")
+            }
+        }
+    }
+
+    /** The artwork's numbered page, if it has one: read back as it was left. */
+    private fun loadNumbered(dir: File) {
+        numbered = null
+        numberedFill.clear()
+        numberedPlace = null
+        val file = File(dir, "numbered.json")
+        val place = File(dir, "numbered-place.json")
+        if (!file.isFile || !place.isFile) return
+        viewModelScope.launch {
+            val loaded = withContext(Dispatchers.IO) {
+                runCatching {
+                    val page = NumberedPage.fromJson(file.readText())
+                    val v = place.readText().split(',')
+                    if (page == null || v.size != 4) null else page to NumberedPlace(v[0].toInt(), v[1].toFloat(), v[2].toFloat(), v[3].toFloat())
+                }.getOrNull()
+            }
+            if (loaded != null && artworkDir == dir) {
+                numberedPlace = loaded.second
+                numbered = loaded.first
+                numberedRev += 1
+            }
         }
     }
 
