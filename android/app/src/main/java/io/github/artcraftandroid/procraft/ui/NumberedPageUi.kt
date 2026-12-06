@@ -1,0 +1,133 @@
+package io.github.artcraftandroid.procraft.ui
+
+import android.graphics.Paint
+import android.graphics.Typeface
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import io.github.artcraftandroid.procraft.canvas.CanvasViewModel
+import io.github.artcraftandroid.procraft.canvas.Numbering
+import kotlin.math.hypot
+
+/**
+ * The page's numbers over the canvas: each region's palette number at its widest point, as big as
+ * the region is wide there (it grows as the page is zoomed), fading away over a moment once the
+ * region is filled.
+ */
+@Composable
+fun NumberedNumbers(vm: CanvasViewModel) {
+    val page = vm.numbered ?: return
+    // read again as regions are done
+    val rev = vm.numberedRev
+    val m = vm.viewMatrix
+    val screen = hypot(m[2], m[3]) * vm.numberedStep
+    val ink = if (Pc.light) 0xFF2B2B2B.toInt() else 0xFFEDEDED.toInt()
+    val paint = remember {
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            textAlign = Paint.Align.CENTER
+            typeface = Typeface.DEFAULT_BOLD
+        }
+    }
+    val fading = vm.numberedFill.values.any { android.os.SystemClock.uptimeMillis() - it < FadeMs }
+    var frame by androidx.compose.runtime.remember { androidx.compose.runtime.mutableLongStateOf(0L) }
+    androidx.compose.runtime.LaunchedEffect(rev, fading) {
+        while (vm.numberedFill.values.any { android.os.SystemClock.uptimeMillis() - it < FadeMs }) {
+            androidx.compose.runtime.withFrameNanos { frame = it }
+        }
+        frame = 0L
+    }
+    frame.let { }
+    Canvas(Modifier.fillMaxSize()) {
+        val now = android.os.SystemClock.uptimeMillis()
+        drawIntoCanvas { c ->
+            val native = c.nativeCanvas
+            for (r in 1..page.count) {
+                var alpha = 235
+                if (page.filled.getOrElse(r) { false }) {
+                    val t = vm.numberedFill[r] ?: continue
+                    val k = (now - t) / FadeMs.toFloat()
+                    if (k >= 1f) continue
+                    alpha = (235 * (1f - k)).toInt()
+                }
+                val onCanvas = vm.numberedToCanvas(page.poles[r * 2], page.poles[r * 2 + 1]) ?: continue
+                val at = vm.canvasToWindow(onCanvas)
+                if (at.x < -80f || at.y < -80f || at.x > size.width + 80f || at.y > size.height + 80f) continue
+                val label = (page.colours[r] + 1).toString()
+                // as wide as the region is at its widest, up to a size that still reads as a number
+                val want = (page.radii.getOrElse(r) { 0f } * screen * (if (label.length == 1) 1.6f else 1.2f)).coerceAtMost(44f)
+                if (want < 7f) continue
+                paint.textSize = want
+                paint.color = ink
+                paint.alpha = alpha
+                native.drawText(label, at.x, at.y + want * 0.36f, paint)
+            }
+        }
+    }
+}
+
+private const val FadeMs = 450L
+
+/**
+ * The page's palette beside the canvas: its sixteen colours in the order the page's numbers use
+ * them, and how many regions are done.
+ */
+@Composable
+fun NumberedLegend(vm: CanvasViewModel, modifier: Modifier = Modifier) {
+    val page = vm.numbered ?: return
+    val fill = if (Pc.light) Color(0xF2E7E7E7) else Color(0xE63E3E3E)
+    val ink = if (Pc.light) Color(0xFF393939) else Color(0xFFFFFFFF)
+    Column(
+        modifier.size(56.dp, 470.dp).keepsItsTouches()
+            .clip(RoundedCornerShape(Pc.SliderCorner))
+            .background(fill)
+            .padding(top = 8.dp, bottom = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text("${vm.numberedRev.let { page.done() }} of ${page.count}", color = ink, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+        Spacer(Modifier.height(6.dp))
+        for (i in 0 until Numbering.palette.size) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(18.dp).clip(RoundedCornerShape(4.dp)).background(Color(Numbering.palette[i])))
+                Spacer(Modifier.width(4.dp))
+                Text("${i + 1}", color = ink, fontSize = 10.sp, maxLines = 1)
+            }
+            Spacer(Modifier.height(4.dp))
+        }
+    }
+}
+
+/** The legend's place: against the side the side bar is not on, level with the top of the page. */
+@Composable
+fun NumberedLegendAt(vm: CanvasViewModel) {
+    val page = vm.numbered ?: return
+    if (page.count == 0) return
+    Box(Modifier.fillMaxSize()) {
+        NumberedLegend(
+            vm,
+            Modifier.align(if (vm.rightHanded) Alignment.TopStart else Alignment.TopEnd)
+                .padding(top = 96.dp, start = 12.dp, end = 12.dp),
+        )
+    }
+}
