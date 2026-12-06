@@ -2939,6 +2939,7 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
 
     /** A new artwork just started: without time-lapse if it is turned off. */
     private fun startedNew() {
+        protectedTemplate = null
         if (timeLapseDisabled) changeTimeLapseRecording(false)
     }
 
@@ -2966,6 +2967,8 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
             keepKind(folder.path, KIND_DESIGN)
             start(s, folder, brushesLoaded = true)
             startedNew()
+            // the template is the artwork's one layer: kept as the protected base, an empty layer above it
+            s.layers().firstOrNull()?.let { protectTemplate(s, it.id) }
             withContext(Dispatchers.IO) { told(runCatching { s.save(folder.path) }.map { true }) }
             refreshGallery()
         }
@@ -2988,6 +2991,8 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
             keepKind(folder.path, KIND_DESIGN)
             start(s, folder, brushesLoaded = true)
             startedNew()
+            // the template is the artwork's one layer: kept as the protected base, an empty layer above it
+            s.layers().firstOrNull()?.let { protectTemplate(s, it.id) }
             withContext(Dispatchers.IO) { told(runCatching { s.save(folder.path) }.map { true }) }
             refreshGallery()
             // the template as a page to colour in: its regions, their colours, their numbers
@@ -5430,6 +5435,15 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
     /** The layers pictures were brought in on this session (see [insertedPicture]), by id. */
     private val insertedIds = mutableSetOf<ULong>()
 
+    /**
+     * The template layer of the artwork open now, kept locked and as the reference while its page is
+     * painted: the eraser cannot reach its lines and a fill cannot flood past the area it was given.
+     */
+    private var protectedTemplate by mutableStateOf<ULong?>(null)
+
+    /** A template placed in the plain path, protected as soon as he has finished placing it. */
+    private var pendingTemplate: ULong? = null
+
     fun startLayerOpacity() {
         val l = layers.firstOrNull { it.current } ?: return
         if (l.kind != LayerType.PAINT && l.kind != LayerType.GROUP) return
@@ -5559,6 +5573,33 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /**
+     * A template that has just come in is the artwork's one picture, so the eraser would eat its line
+     * art and a fill would flood past the area it was given. It becomes the protected base: locked,
+     * set as the reference, with an empty layer above it, current, for the brush.
+     */
+    private fun protectTemplate(s: CanvasSession, id: ULong) {
+        if (!s.setLayerLocked(id, true)) return
+        s.setLayerReference(id, true)
+        protectedTemplate = id
+        if (s.addLayer() == 0uL) {
+            message = "The template is locked to keep its lines; there is no room for a layer above it."
+            return
+        }
+        refresh()
+    }
+
+    /**
+     * A numbered page is filled against its template, so the template is put back as the reference
+     * whenever something has taken that from it.
+     */
+    private fun assertTemplateReference() {
+        val s = session ?: return
+        val id = protectedTemplate ?: return
+        val l = layers.firstOrNull { it.id == id } ?: return
+        if (!l.reference) s.setLayerReference(id, true)
+    }
+
+    /**
      * A template from the library, into the artwork open now: its own layer, the artwork's size as
      * it is, and nothing closed - he stays where he was working.
      */
@@ -5579,6 +5620,8 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
             val made = withContext(Dispatchers.Default) { runCatching { numberedFrom(picture, s) } }
             val page = made.getOrNull()
             if (page != null && page.count > 0) {
+                // the page is painted over its template, not into it
+                protectTemplate(s, brought)
                 numbered = page
                 numberedFill.clear()
                 markNumberedShown()
@@ -5591,6 +5634,7 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
                 } else {
                     (name ?: "This template") + " has no closed areas to number; it went in as a plain picture."
                 }
+                pendingTemplate = brought
                 toggleTransform()
             }
         }
@@ -5696,6 +5740,7 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
         val fill = io.github.artcraftandroid.procraft.core.Fill(
             ((colour shr 16) and 0xFF) / 255f, ((colour shr 8) and 0xFF) / 255f, (colour and 0xFF) / 255f, dropThreshold,
         )
+        assertTemplateReference()
         tapFill(at, fill)
         tapFillEnd(true)
         filled()
@@ -5743,6 +5788,7 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
                 numbered = loaded.first
                 markNumberedShown()
                 numberedRev += 1
+                protectedTemplate = layers.firstOrNull { it.reference && it.locked }?.id
             }
         }
     }
@@ -10460,6 +10506,11 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
     fun endTransform(commit: Boolean) {
         if (!transforming) return
         session?.transformEnd(commit)
+        // a template he has just placed is protected once it is where he put it
+        pendingTemplate?.let { id ->
+            if (commit) session?.let { protectTemplate(it, id) }
+            pendingTemplate = null
+        }
         transforming = false
         transformBox = null
         transformPopup = TransformPopup.NONE
