@@ -2971,8 +2971,41 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /**
+     * A new artwork from a template, the picture cut into its numbered page to colour in: [picture]
+     * as its one layer, the artwork the picture's size, and the page over it from the first tap.
+     */
+    fun newNumberedFromBitmap(picture: android.graphics.Bitmap, title: String) {
+        if (opening || session != null) return
+        opening = true
+        viewModelScope.launch {
+            val image = frameImage(picture)
+            val s = withContext(Dispatchers.IO) {
+                CanvasSession.fromImage(image, title).also { loadBrushes(it) }
+            }
+            opening = false
+            val folder = store.newFolder(galleryDir)
+            keepKind(folder.path, KIND_DESIGN)
+            start(s, folder, brushesLoaded = true)
+            startedNew()
+            withContext(Dispatchers.IO) { told(runCatching { s.save(folder.path) }.map { true }) }
+            refreshGallery()
+            // the template as a page to colour in: its regions, their colours, their numbers
+            val page = withContext(Dispatchers.Default) { runCatching { numberedFrom(picture, s) }.getOrNull() }
+            if (page != null && page.count > 0) {
+                numbered = page
+                numberedFill.clear()
+                numberedRev += 1
+                keepNumbered()
+            } else {
+                message = "This template has no closed areas to number."
+            }
+        }
+    }
+
     /** A new artwork from a photo or picture file, its size, the picture as its one layer. */
     fun newFromPicture(uri: android.net.Uri) {
+
         viewModelScope.launch { pictureArtwork(uri) }
     }
 
