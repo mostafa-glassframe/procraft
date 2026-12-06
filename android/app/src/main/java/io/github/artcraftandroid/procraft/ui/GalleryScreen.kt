@@ -2548,6 +2548,15 @@ private fun HomePage(
                 }
             }
             Spacer(Modifier.width(6.dp))
+            // the interface's own switch, beside the bell and the gear: a sun in dark (a tap for the
+            // light interface), a moon in light (a tap back to dark), the same state the Profile row sets
+            Box(
+                Modifier.size(40.dp).clip(CircleShape).clickable { vm.changeLightInterface(!vm.lightInterface) },
+                contentAlignment = Alignment.Center,
+            ) {
+                HomeGlyph(if (vm.lightInterface) "moon" else "sun", HomeInk, 24.dp)
+            }
+            Spacer(Modifier.width(6.dp))
             Box(Modifier.size(40.dp).clip(CircleShape).clickable(onClick = onAbout), contentAlignment = Alignment.Center) {
                 HomeGlyph("gear", HomeInk, 24.dp)
             }
@@ -2834,6 +2843,38 @@ private fun HomeGlyph(kind: String, tint: Color, box: Dp) {
                         cap = StrokeCap.Round,
                     )
                 }
+            }
+            "sun" -> {
+                drawCircle(tint, radius = 4.6f * u, center = Offset(12f * u, 12f * u), style = stroke)
+                for (i in 0 until 8) {
+                    val a = i * 0.7853982f
+                    val cx = kotlin.math.cos(a)
+                    val cy = kotlin.math.sin(a)
+                    drawLine(
+                        tint,
+                        Offset((12f + cx * 7.4f) * u, (12f + cy * 7.4f) * u),
+                        Offset((12f + cx * 10.2f) * u, (12f + cy * 10.2f) * u),
+                        strokeWidth = 1.9f * u,
+                        cap = StrokeCap.Round,
+                    )
+                }
+            }
+            "moon" -> {
+                // a crescent: the big circle's far side, then the bite's edge, cut from a circle up and to the right
+                val outer = androidx.compose.ui.geometry.Rect(
+                    Offset(12f * u - 7.6f * u, 12f * u - 7.6f * u),
+                    Offset(12f * u + 7.6f * u, 12f * u + 7.6f * u),
+                )
+                val bite = androidx.compose.ui.geometry.Rect(
+                    Offset(12f * u + 4.6f * u - 7.2f * u, 12f * u - 3.6f * u - 7.2f * u),
+                    Offset(12f * u + 4.6f * u + 7.2f * u, 12f * u - 3.6f * u + 7.2f * u),
+                )
+                val crescent = Path().apply {
+                    arcTo(outer, 25.16f, 233.6f, true)
+                    // back along the bite's edge, the other way round, to where the outer arc began
+                    arcTo(bite, 212.35f, -140.82f, false)
+                }
+                drawPath(crescent, tint, style = stroke)
             }
             "plus" -> {
                 drawLine(tint, Offset(12f * u, 3.5f * u), Offset(12f * u, 20.5f * u), strokeWidth = 2.6f * u, cap = StrokeCap.Round)
