@@ -137,6 +137,10 @@ private fun cellSize(screenWidth: Dp, columns: Int): CellSize {
 
 private val LocalCell = androidx.compose.runtime.staticCompositionLocalOf { cellSize(747.dp, 3) }
 private val NewCanvasWidth = 347.dp
+/** The tallest the presets get when there is room for them (the panel is usually given less). */
+private val NewCanvasListMax = 376.dp
+/** What the panel holds above the presets: its title, the screen row, and its edges. */
+private val NewCanvasHead = 112.dp
 
 /** The gap between the New canvas list and the card it hangs from. */
 private val NewCanvasGap = 8.dp
@@ -724,9 +728,13 @@ fun GalleryScreen(vm: CanvasViewModel) {
         val contentTop = 56.5.dp + headerDrop
         val belowY = if (card != null) cardBottom + NewCanvasGap else contentTop
         val aboveY = cardTop - NewCanvasGap - newHeight
+        // the bar under the pages: the list ends above it, so no row of it is ever cut off under the tabs
+        val bottomLimit = maxHeight - StudioBarRoom
         // under the card where it fits, over it where that fits and the header stays clear, else under
-        val flip = card != null && newHeight > 0.dp && belowY + newHeight > maxHeight - 10.dp && aboveY >= contentTop
+        val flip = card != null && newHeight > 0.dp && belowY + newHeight > bottomLimit - 6.dp && aboveY >= contentTop
         val newY = if (flip) aboveY else belowY
+        // the room the presets have where it hangs, the title and the screen row above them counted out
+        val listMax = (((if (flip) cardTop - NewCanvasGap else bottomLimit - 6.dp) - newY) - NewCanvasHead).coerceAtLeast(150.dp)
         val newLeft = (if (card != null) cardLeft else maxWidth - 2.dp - NewCanvasWidth)
             .coerceIn(8.dp, (maxWidth - NewCanvasWidth - 8.dp).coerceAtLeast(8.dp))
         val newArrow = (if (card != null) cardCentre - newLeft else maxWidth - 49.dp - newLeft)
@@ -734,7 +742,7 @@ fun GalleryScreen(vm: CanvasViewModel) {
         MenuPresence(newCanvas, androidx.compose.ui.graphics.TransformOrigin(newArrow / NewCanvasWidth, if (flip) 1f else 0f)) { look ->
             NewCanvasPanel(
                 Modifier.offset(x = newLeft, y = newY).then(look), arrowX = newArrow, presets = vm.canvasPresets,
-                side = if (flip) ArrowSide.BOTTOM else ArrowSide.TOP, onHeight = { newHeight = it },
+                side = if (flip) ArrowSide.BOTTOM else ArrowSide.TOP, onHeight = { newHeight = it }, listMax = listMax,
                 // Custom Canvas opens over the list, which is still there when it closes
                 onCustom = { vm.openCustomCanvas() },
                 onEdit = { vm.openCustomCanvas(it) },
@@ -2092,6 +2100,7 @@ private fun NewCanvasPanel(
     presets: List<CanvasPreset>,
     side: ArrowSide = ArrowSide.TOP,
     onHeight: (Dp) -> Unit = {},
+    listMax: Dp = NewCanvasListMax,
     onCustom: () -> Unit,
     onEdit: (Int) -> Unit,
     onDelete: (Int) -> Unit,
@@ -2115,11 +2124,11 @@ private fun NewCanvasPanel(
                 color = Pc.LightText,
                 fontSize = 26.sp,
                 fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(start = 23.dp, top = 21.dp, bottom = 20.dp),
+                modifier = Modifier.padding(start = 23.dp, top = 16.dp, bottom = 12.dp),
             )
             // the button that makes a custom canvas
             Box(
-                Modifier.align(Alignment.TopEnd).padding(top = 18.dp, end = 13.dp).size(44.dp, 34.dp).clickable(onClick = onCustom),
+                Modifier.align(Alignment.TopEnd).padding(top = 14.dp, end = 13.dp).size(44.dp, 34.dp).clickable(onClick = onCustom),
                 contentAlignment = Alignment.Center,
             ) {
             Box(
@@ -2134,24 +2143,24 @@ private fun NewCanvasPanel(
             )
             }
         }
-        PresetRow("Screen Size", "$sw × ${sh}px", CanvasPreset.P3, Modifier.padding(horizontal = 9.dp).height(38.dp).clip(CircleShape).background(Pc.LightRowStrong)) { onScreenSize(sw, sh) }
+        PresetRow("Screen Size", "$sw × ${sh}px", CanvasPreset.P3, Modifier.padding(horizontal = 9.dp).height(36.dp).clip(CircleShape).background(Pc.LightRowStrong)) { onScreenSize(sw, sh) }
         // 1 under it, as tall: the picture on the clipboard, its size and profile
         if (clipboard != null) {
             PresetRow(
                 "Clipboard", "${clipboard.width} × ${clipboard.height}px", if (clipboard.p3) CanvasPreset.P3 else CanvasPreset.SRGB,
-                Modifier.padding(start = 9.dp, end = 9.dp, top = 1.dp).height(38.dp).clip(CircleShape).background(Pc.LightRowStrong),
+                Modifier.padding(start = 9.dp, end = 9.dp, top = 1.dp).height(36.dp).clip(CircleShape).background(Pc.LightRowStrong),
                 onClipboard,
             )
         }
-        // the presets scroll past 376 tall
+        // the presets take the room there is, and scroll inside it past that
         Column(
-            Modifier.padding(start = 9.dp, end = 9.dp, top = 9.5.dp, bottom = if (kinds.isEmpty()) 30.dp else 0.dp).heightIn(max = 376.dp).clip(RoundedCornerShape(24.dp)).background(Pc.LightRow)
+            Modifier.padding(start = 9.dp, end = 9.dp, top = 7.dp, bottom = if (kinds.isEmpty()) 10.dp else 0.dp).heightIn(max = listMax).clip(RoundedCornerShape(24.dp)).background(Pc.LightRow)
                 .kineticVerticalScroll(rememberScrollState()),
         ) {
             presets.forEachIndexed { i, p ->
                 if (i > 0) Box(Modifier.padding(start = 16.dp).fillMaxWidth().height(1.dp).background(Pc.LightSeparator))
                 SwipeRow(
-                    p, Modifier.height(if (i > 0) 44.dp else 45.dp), open = opened == i, onOpen = { opened = if (it) i else null },
+                    p, Modifier.height(38.dp), open = opened == i, onOpen = { opened = if (it) i else null },
                     onEdit = {
                         opened = null
                         onEdit(i)
@@ -2170,7 +2179,7 @@ private fun NewCanvasPanel(
             val bottom = if (k == kinds.lastIndex) 30.dp else 0.dp
             PresetRow(
                 kind.label, "$sw × ${sh}px", CanvasPreset.P3,
-                Modifier.padding(start = 9.dp, end = 9.dp, top = 9.5.dp, bottom = bottom).height(38.dp).clip(CircleShape).background(Pc.LightRowStrong),
+                Modifier.padding(start = 9.dp, end = 9.dp, top = 7.dp, bottom = bottom).height(36.dp).clip(CircleShape).background(Pc.LightRowStrong),
             ) { onKind(kind, sw, sh) }
         }
     }
