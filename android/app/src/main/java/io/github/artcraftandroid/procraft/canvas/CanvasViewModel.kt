@@ -4251,6 +4251,8 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
         if (leaving) return
         endFilling()
         endLayerOpacity()
+        // (the next artwork's layers are not the ones pictures were brought in on)
+        insertedIds.clear()
         endTransform(true)
         // Color Fill fills as the selection tool closes
         closeSelecting()
@@ -5378,6 +5380,20 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
     var opacityValue by mutableFloatStateOf(1f)
         private set
 
+    /**
+     * The current layer, if it is a picture brought in from outside: either one this session brought
+     * in ([insertedIds]), or one the core named [INSERTED_IMAGE_NAME] when it gave the picture a layer
+     * of its own (so a project reopened with one in it still has the rail). The rail that fades one is
+     * up only while one is current.
+     */
+    val insertedPicture: LayerInfo?
+        get() = layers.firstOrNull {
+            it.current && it.kind == LayerType.PAINT && (it.id in insertedIds || it.name == INSERTED_IMAGE_NAME)
+        }
+
+    /** The layers pictures were brought in on this session (see [insertedPicture]), by id. */
+    private val insertedIds = mutableSetOf<ULong>()
+
     fun startLayerOpacity() {
         val l = layers.firstOrNull { it.current } ?: return
         if (l.kind != LayerType.PAINT && l.kind != LayerType.GROUP) return
@@ -5485,10 +5501,13 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
         closePanels()
         viewModelScope.launch {
             val image = withContext(Dispatchers.Default) { frameImage(picture) }
-            if (withContext(Dispatchers.Default) { s.insertImage(image, private) } == null) {
+            val brought = withContext(Dispatchers.Default) { s.insertImage(image, private) }
+            if (brought == null) {
                 message = noRoom()
                 return@launch
             }
+            // (the rail that fades it is up while it is the current layer: see insertedPicture)
+            insertedIds += brought
             refresh()
             toggleTransform()
         }
@@ -5557,10 +5576,12 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
             refresh()
             return true
         }
-        if (s.insertImage(image, private) == null) {
+        val brought = s.insertImage(image, private)
+        if (brought == null) {
             message = noRoom()
             return false
         }
+        insertedIds += brought
         refresh()
         if (transform) toggleTransform()
         return true
@@ -11169,6 +11190,12 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     companion object {
+        /**
+         * The name the core gives a picture brought in from outside (BROUGHT_IN in its clipboard):
+         * the layer it comes in on is called this, which is how [insertedPicture] knows it.
+         */
+        const val INSERTED_IMAGE_NAME = "Inserted Image"
+
         /** A finished export's check is drawn and shown this long before its card goes (ms, as measured). */
         const val EXPORT_DONE_MS = 450L
 
