@@ -4,6 +4,8 @@ import android.graphics.BlurMaskFilter
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -823,9 +825,7 @@ internal fun PanelHeader(
                 }
             }
         }
-        // the panel's close control sits in this corner: an action stands 8 clear of it rather than under it
-        val actionEnd = if (LocalPanelHasClose.current) maxOf(end, Pc.PanelCloseSize + 15.dp) else end
-        Box(Modifier.align(Alignment.TopEnd).padding(end = actionEnd)) { action() }
+        Box(Modifier.align(Alignment.TopEnd).padding(end = end)) { action() }
     }
 }
 
@@ -1404,8 +1404,20 @@ internal fun OpacitySlider(value: Float, onChange: (Float) -> Unit, onDone: () -
 @Composable
 private fun LayerOptions(open: Boolean, vm: CanvasViewModel, l: LayerInfo, rowY: Float, onRename: () -> Unit, onDone: () -> Unit) {
     val density = LocalDensity.current
-    val place = remember(rowY, density) {
-        with(density) { OptionsPlace((-183).dp.roundToPx(), rowY, OptionsTop.roundToPx(), OptionsShadowRoom.roundToPx()) }
+    // the panel's own frame in the window: the options stand outside it, right of it where there is
+    // room and left of it otherwise, never over its title and never over the row that opened them
+    val panel = vm.layersBox
+    val place = remember(rowY, density, panel) {
+        with(density) {
+            OptionsPlace(
+                panelLeft = panel?.left ?: 0f,
+                panelRight = panel?.right ?: 0f,
+                rowY = rowY,
+                gap = 8.dp.roundToPx(),
+                titleRoom = OptionsTop.roundToPx(),
+                room = OptionsShadowRoom.roundToPx(),
+            )
+        }
     }
     MenuPresence(open, androidx.compose.ui.graphics.TransformOrigin(1f, 0.5f)) { look ->
         PcPopup(textScale = MATCHED_POPUP_TEXT, popupPositionProvider = place, onDismissRequest = onDone, properties = PopupProperties(focusable = true)) {
@@ -1414,7 +1426,10 @@ private fun LayerOptions(open: Boolean, vm: CanvasViewModel, l: LayerInfo, rowY:
             val rows = vm.layerOptions(l)
             // a plugin's actions for the layer, after the app's own
             val actions = remember { vm.plugins.actionsIn(io.github.artcraftandroid.procraft.core.PluginPlace.LAYER) }
-            val tint = if (rows.isEmpty() && actions.isEmpty()) Color.Transparent else Pc.GlassMenu
+            // solid, so the rows behind it never read through the labels
+            val tint = if (rows.isEmpty() && actions.isEmpty()) Color.Transparent else Pc.GlassMenuOverPanel.copy(alpha = 1f)
+            // as tall as the window leaves room for, and scrolling inside itself past that
+            val windowHeight = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.dp
             val room = with(density) { OptionsShadowRoom.toPx() }
             // the room round it for its shadow: a tap there closes it, as one further out does
             Box(
@@ -1424,7 +1439,11 @@ private fun LayerOptions(open: Boolean, vm: CanvasViewModel, l: LayerInfo, rowY:
                     }
                 }.padding(OptionsShadowRoom).drawBehind { optionsShadow() },
             ) {
-            Column(Modifier.width(194.dp).heightIn(min = 64.dp).clip(RoundedCornerShape(24.dp)).then(rememberFrost(24.dp)).background(tint).padding(vertical = 7.dp)) {
+            Column(
+                Modifier.width(194.dp).heightIn(min = 64.dp, max = (windowHeight - 140.dp).coerceAtLeast(200.dp))
+                    .clip(RoundedCornerShape(24.dp)).background(tint)
+                    .verticalScroll(rememberScrollState()).padding(vertical = 7.dp),
+            ) {
                 // the core's rows: each closes the menu, a switch's too (it shows ticked next time)
                 for (r in rows) {
                     val act: () -> Unit = when (r.option) {
@@ -1493,11 +1512,32 @@ private fun DrawScope.optionsShadow() {
  * Puts the options left of the panel, centred on the row tapped and kept below the top bar; the
  * popup is [room] bigger all round for their shadow.
  */
-private class OptionsPlace(private val left: Int, private val rowY: Float, private val top: Int, private val room: Int) : PopupPositionProvider {
+private class OptionsPlace(
+    private val panelLeft: Float,
+    private val panelRight: Float,
+    private val rowY: Float,
+    private val gap: Int,
+    private val titleRoom: Int,
+    private val room: Int,
+) : PopupPositionProvider {
     override fun calculatePosition(anchorBounds: IntRect, windowSize: IntSize, layoutDirection: LayoutDirection, popupContentSize: IntSize): IntOffset {
-        val bottom = (windowSize.height - popupContentSize.height + room).coerceAtLeast(top - room)
-        val y = (rowY - popupContentSize.height / 2f).roundToInt().coerceIn(top - room, bottom)
-        return IntOffset(anchorBounds.left + left - room, y)
+        val w = popupContentSize.width
+        val h = popupContentSize.height
+        // right of the panel where the window has the room, left of it otherwise; with neither, over
+        // the panel's far side, which is the only place left on a phone
+        val right = panelRight.roundToInt() + gap
+        val left = panelLeft.roundToInt() - gap - w
+        val overPanel = right + w > windowSize.width && left < 0
+        val x = when {
+            right + w <= windowSize.width -> right
+            left >= 0 -> left
+            else -> (windowSize.width - w - gap).coerceAtLeast(0)
+        }
+        // over the panel, it starts under the panel's title; anywhere else, off the window's edges
+        val top = if (overPanel) titleRoom + gap else gap
+        val bottom = (windowSize.height - h - gap).coerceAtLeast(top)
+        val y = (rowY - h / 2f).roundToInt().coerceIn(top, bottom)
+        return IntOffset(x - room, y)
     }
 }
 
