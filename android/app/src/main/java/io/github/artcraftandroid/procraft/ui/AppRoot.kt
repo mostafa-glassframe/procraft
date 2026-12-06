@@ -402,24 +402,17 @@ private fun ScreensShown(vm: CanvasViewModel, keptClear: Clearance) {
                         )
                     }
                 }
-                // an inserted picture's opacity: a rail beside the side bar, level with the brush
-                // opacity rail, up while that picture is the current layer. Moved by Edit layout or
-                // slid into its edge, the bar takes the rail with it, so it stands only where the bar
-                // always is.
+                // an inserted picture's opacity: a narrow strip along the bottom, up while that
+                // picture is the current layer, and lifted clear of the transform toolbar while it is out
                 val inserted = vm.insertedPicture
-                if (inserted != null && sideBarShown && sideMoved == null && !vm.sideAway) {
+                if (inserted != null) {
                     LayerOpacityRail(
                         vm,
                         inserted,
-                        sideBar.track.dp,
-                        Modifier.align(if (vm.rightHanded) Alignment.TopEnd else Alignment.TopStart)
+                        Modifier.align(Alignment.BottomCenter)
                             .offset {
-                                val k = side * density
-                                val out = (Pc.SideBarWidth + LayerRailOut).value * k + Pc.sideBarShift.toPx()
-                                androidx.compose.ui.unit.IntOffset(
-                                    (if (vm.rightHanded) -out else out).roundToInt(),
-                                    ((sideTop.value + sideBarOpacityTop(sideBar.track.dp).value) * k).roundToInt(),
-                                )
+                                val up = (LayerRailIn + (if (vm.transforming) LayerRailOverToolbar else 0.dp)).value * density
+                                androidx.compose.ui.unit.IntOffset(0, -up.roundToInt())
                             }
                             .then(fade),
                     )
