@@ -464,11 +464,13 @@ class CanvasSurfaceView(context: Context, private val vm: CanvasViewModel) : Sur
                 when (vm.companionMode) {
                     CanvasViewModel.CompanionMode.ZOOM -> CompanionMode.ZOOM
                     CanvasViewModel.CompanionMode.MOVE -> CompanionMode.MOVE
-                    CanvasViewModel.CompanionMode.NONE -> null
+                    // a numbered page: a lone finger moves the page (a tap fills, below), two zoom it
+                    CanvasViewModel.CompanionMode.NONE -> if (vm.numbered != null) CompanionMode.MOVE else null
                 },
             )
         }
         if (skipping) return true
+        if (vm.numbered != null) numberedTap(e)
         // Liquify's brush shows as a ring of its reach where the touch presses, until it lifts
         if (vm.adjustment == Adjustment.LIQUIFY) {
             val lifted = e.actionMasked == MotionEvent.ACTION_UP || e.actionMasked == MotionEvent.ACTION_CANCEL
@@ -485,6 +487,33 @@ class CanvasSurfaceView(context: Context, private val vm: CanvasViewModel) : Sur
         // Layer opacity: the shared touches drag it; the band shows it as they go
         if (vm.opacityLayer != null) vm.layerOpacityTouched(e.actionMasked == MotionEvent.ACTION_UP || e.actionMasked == MotionEvent.ACTION_CANCEL)
         return true
+    }
+
+    private var numberDown: android.graphics.PointF? = null
+    private var numberDownAt = 0L
+    private var numberSpoilt = false
+
+    /** On a numbered page a quick touch that stays put and is alone fills the region under it. */
+    private fun numberedTap(e: MotionEvent) {
+        when (e.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                numberDown = android.graphics.PointF(e.x, e.y)
+                numberDownAt = e.eventTime
+                numberSpoilt = false
+            }
+            MotionEvent.ACTION_POINTER_DOWN -> numberSpoilt = true
+            MotionEvent.ACTION_MOVE -> {
+                val d = numberDown ?: return
+                val slop = android.view.ViewConfiguration.get(context).scaledTouchSlop
+                if (kotlin.math.abs(e.x - d.x) > slop || kotlin.math.abs(e.y - d.y) > slop) numberSpoilt = true
+            }
+            MotionEvent.ACTION_UP -> {
+                val d = numberDown
+                numberDown = null
+                if (d != null && !numberSpoilt && e.eventTime - numberDownAt < 400L) vm.numberTap(androidx.compose.ui.geometry.Offset(d.x, d.y))
+            }
+            MotionEvent.ACTION_CANCEL -> numberDown = null
+        }
     }
 
     /** The touch went down where Continue filling takes no fill: the rest of it does nothing. */
