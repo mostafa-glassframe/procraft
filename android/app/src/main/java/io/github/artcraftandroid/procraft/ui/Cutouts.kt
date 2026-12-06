@@ -112,9 +112,9 @@ data class CutoutsClear(
 /**
  * How the canvas screen's bars keep clear of [cutouts] in a window [width] by [height] (the
  * interface's dp), the top bar at [barScale] of its size and the side bar at [sideScale]:
- * - the top bar's buttons and the arrow between its halves, where they always are ([barInPlace]: not
- *   moved by Edit layout), go down below any cutout over them (one clear of the arrow, as a wide
- *   tablet's notch, is over none);
+ * - the top bar's buttons, and the middle of the bar between its halves (the T and the arrow), where
+ *   they always are ([barInPlace]: not moved by Edit layout), go down below any cutout over them (one
+ *   clear of that middle, as a wide tablet's notch, is over none);
  * - the side bar, where it always is ([sideInPlace]) on the left ([sideOnLeft]) or the right, stands
  *   in from its edge past any cutout beside it anywhere it can be moved, under the top bar;
  * - the button in the top left that shows a hidden interface goes down below any cutout over it.
@@ -139,12 +139,15 @@ fun cutoutsClear(
     val rightLength = topBarHalfLength(false, barWidth).value * bar
     val thick = Pc.BarHeight.value * bar
     val halves = listOf(Rect(end, 0f, end + leftLength, thick), Rect(width - end - rightLength, 0f, width - end, thick))
-    // the arrow in the middle of the bar, where its row lays it out: the last of the slot the halves
-    // leave, one gap in from the tools' half (see TopBar). It lies over neither half, so a camera's
-    // hole at the top's middle (his phone's) used to hide the arrow and move nothing.
-    val arrowRight = width - end - rightLength - fit.gap.value * bar
-    val arrow = Rect(arrowRight - BarArrowWidth * bar, 0f, arrowRight, thick)
-    val drop = if (barInPlace) cutouts.below(halves + arrow) else 0f
+    // the middle of the bar, where its row lays it out: the slot between the halves, the T, the divide
+    // and the arrow that opens the rest of the tools (see TopBar). It lies over neither half, so a
+    // camera's hole at the top's middle (his phone's) used to hide the arrow and move nothing. The row
+    // lays the buttons out from the bar's left, so the slot is found from there too, not from the
+    // middle of the window: a wide tablet's notch between them is over nothing.
+    val slotLeft = (Pc.BarFloat + fit.margin).value * bar + (fit.button * 4 + fit.gap * 4).value * bar
+    val slotRight = slotLeft + (fit.button + fit.gap).value * bar + (BarDivideWidth + BarArrowWidth) * bar
+    val slot = Rect(slotLeft, 0f, slotRight, thick)
+    val drop = if (barInPlace) cutouts.below(halves + slot) else 0f
     val reach = Pc.SideBarWidth.value * (if (sideScale > 0f) sideScale else 1f)
     val shift = if (sideInPlace) cutouts.beside(sideOnLeft, width, reach, drop + thick, height) else 0f
     val show = cutouts.below(listOf(Rect(ShowButtonX, 0f, ShowButtonX + ShowButtonSide, ShowButtonSide)))
@@ -153,6 +156,9 @@ fun cutoutsClear(
 
 /** How wide the arrow that opens the rest of the top bar's tools is (see TopBar, and [Pc.BarFit.needs]). */
 private const val BarArrowWidth = 30f
+
+/** How wide the divide between the top bar's text button and its arrow is. */
+private const val BarDivideWidth = 1f
 
 /** Where the button that shows a hidden interface is: in from the left, and its side. */
 private const val ShowButtonX = 20f
