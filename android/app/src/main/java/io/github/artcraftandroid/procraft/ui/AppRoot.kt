@@ -199,23 +199,8 @@ private fun ScreensShown(vm: CanvasViewModel, keptClear: Clearance) {
             }
             // the bars fade out as the interface hides, and back
             val barsShown = androidx.compose.animation.core.animateFloatAsState(if (vm.barsHidden) 0f else 1f, Motion.bars(), label = "bars").value
-            // with the interface hidden, a button in the top left brings it back
-            if (barsShown < 1f) {
-                Box(
-                    Modifier.offset(x = 20.dp, y = clearOfCutouts.showButtonDrop.dp).size(44.dp).graphicsLayer { alpha = 1f - barsShown }
-                        .pointerInput(Unit) { detectTapGestures { if (vm.barsHidden) vm.toggleBars() } },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    // its glyph is drawn wider than it is tall: 50 units shown 36.7 by 32
-                    androidx.compose.foundation.Image(
-                        androidx.compose.ui.graphics.vector.rememberVectorPainter(PcIcons.FullScreen),
-                        contentDescription = "Show the interface",
-                        contentScale = androidx.compose.ui.layout.ContentScale.FillBounds,
-                        colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(Pc.SideGlyph),
-                        modifier = Modifier.offset(y = 0.3.dp).requiredSize(36.7.dp, 32.dp),
-                    )
-                }
-            }
+            // (with the interface hidden nothing is drawn over the canvas: a tap on the canvas itself brings
+            // the bars back, and paints nothing: see CanvasSurfaceView)
             if (barsShown > 0f) {
                 // the top bar slides up off the screen and the side bar out to its side as they fade
                 val fade = Modifier.graphicsLayer { alpha = barsShown }
@@ -320,6 +305,12 @@ private fun ScreensShown(vm: CanvasViewModel, keptClear: Clearance) {
                 }
                 // a mode taking the screen slides it off its edge, and back when it ends
                 val sideMoved = vm.barMoved(io.github.artcraftandroid.procraft.core.LayoutBar.SIDE_BAR)
+                // the tab on its edge (SideBar): a tap slides it into its side, its tab going with it
+                val sideAway = androidx.compose.animation.core.animateFloatAsState(
+                    if (vm.sideAway) 1f else 0f,
+                    androidx.compose.animation.core.tween(170, easing = androidx.compose.animation.core.LinearOutSlowInEasing),
+                    label = "side away",
+                ).value
                 // collapsed into its side (Collapse to edge): sliding there, then gone, its tab there instead
                 val sideCollapsed = vm.barCollapsed(io.github.artcraftandroid.procraft.core.LayoutBar.SIDE_BAR) != null
                 val sideSlide = collapseSlide(sideCollapsed)
@@ -369,7 +360,10 @@ private fun ScreensShown(vm: CanvasViewModel, keptClear: Clearance) {
                         SideBar(
                             vm,
                             // (a press on its glass never the canvas's, wherever it is and however it is turned)
-                            Modifier.then(aside).then(fade).keepsItsTouches()
+                            Modifier.then(aside).then(fade)
+                                // slid into its side by its tab: off the screen, its tab the way back
+                                .graphicsLayer { translationX = Pc.SideBarWidth.toPx() * sideAway * if (vm.rightHanded) 1f else -1f }
+                                .keepsItsTouches()
                                 .onGloballyPositioned {
                                     val b = it.boundsInRoot().translate(-keptClear.corner)
                                     vm.sideBarBounds = b
