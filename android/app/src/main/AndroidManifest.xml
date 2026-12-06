@@ -12,6 +12,11 @@
          Restricted mode off, makes one; the app itself goes online for nothing -->
     <uses-permission android:name="android.permission.INTERNET" />
 
+    <!-- The camera button on the home: asked for when it is tapped, never at start. A device with
+         no camera still installs; the button is then the only thing that does not work -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+
     <application
         android:allowBackup="false"
         android:enableOnBackInvokedCallback="true"
