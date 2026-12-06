@@ -2842,7 +2842,7 @@ private fun HomeLogo() {
 
 /** The small marks the reference uses that the app's own set has no glyph for: drawn here, in its weight. */
 @Composable
-private fun HomeGlyph(kind: String, tint: Color, box: Dp) {
+internal fun HomeGlyph(kind: String, tint: Color, box: Dp) {
     androidx.compose.foundation.Canvas(Modifier.size(box)) {
         val side = this.size.minDimension
         val u = side / 24f
