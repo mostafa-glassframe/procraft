@@ -1,6 +1,26 @@
 {
  "templates": [
   {
+   "file": "anime/anime-boy-basketball.png",
+   "name": "Anime boy playing basketball",
+   "category": "anime"
+  },
+  {
+   "file": "anime/anime-boy-guitar.png",
+   "name": "Anime boy playing guitar",
+   "category": "anime"
+  },
+  {
+   "file": "anime/anime-boy-hoodie-headphones.png",
+   "name": "Anime boy in hoodie with headphones",
+   "category": "anime"
+  },
+  {
+   "file": "anime/anime-boy-samurai.png",
+   "name": "Anime samurai boy",
+   "category": "anime"
+  },
+  {
    "file": "anime/anime-boy-skateboard.png",
    "name": "Anime boy on skateboard",
    "category": "anime"
@@ -11,6 +31,16 @@
    "category": "anime"
   },
   {
+   "file": "anime/anime-boy-young-wizard.png",
+   "name": "Young anime wizard with staff",
+   "category": "anime"
+  },
+  {
+   "file": "anime/anime-chibi-boy-puppy.png",
+   "name": "Chibi anime boy with puppy",
+   "category": "anime"
+  },
+  {
    "file": "anime/anime-chibi-girl-cat.png",
    "name": "Chibi anime girl with cat",
    "category": "anime"
@@ -18,6 +48,11 @@
   {
    "file": "anime/anime-face-ribbon.png",
    "name": "Anime face with ribbon",
+   "category": "anime"
+  },
+  {
+   "file": "anime/anime-girl-astronaut.png",
+   "name": "Anime girl astronaut",
    "category": "anime"
   },
   {
@@ -34,6 +69,16 @@
    "file": "anime/anime-girl-uniform.png",
    "name": "Anime girl in school uniform",
    "category": "anime"
+  },
+  {
+   "file": "anime/anime-swordsman-scarf.png",
+   "name": "Anime swordsman with scarf",
+   "category": "anime"
+  },
+  {
+   "file": "geometric/geometric-argyle-circle.png",
+   "name": "Argyle circle",
+   "category": "geometric"
   },
   {
    "file": "geometric/geometric-cone.png",
@@ -56,8 +101,28 @@
    "category": "geometric"
   },
   {
+   "file": "geometric/geometric-flower-of-life.png",
+   "name": "Flower of life",
+   "category": "geometric"
+  },
+  {
    "file": "geometric/geometric-hexagon-pattern.png",
    "name": "Hexagon pattern",
+   "category": "geometric"
+  },
+  {
+   "file": "geometric/geometric-hexagram-star.png",
+   "name": "Hexagram star",
+   "category": "geometric"
+  },
+  {
+   "file": "geometric/geometric-isometric-cubes.png",
+   "name": "Isometric cubes",
+   "category": "geometric"
+  },
+  {
+   "file": "geometric/geometric-polar-grid.png",
+   "name": "Polar grid",
    "category": "geometric"
   },
   {
@@ -76,6 +141,21 @@
    "category": "geometric"
   },
   {
+   "file": "geometric/geometric-truchet-arcs.png",
+   "name": "Truchet arcs",
+   "category": "geometric"
+  },
+  {
+   "file": "geometric/geometric-twisting-squares.png",
+   "name": "Twisting squares",
+   "category": "geometric"
+  },
+  {
+   "file": "mandala/mandala-bubble-ring.png",
+   "name": "Mandala, bubble ring",
+   "category": "mandala"
+  },
+  {
    "file": "mandala/mandala-diamonds.png",
    "name": "Mandala, diamonds",
    "category": "mandala"
@@ -83,6 +163,11 @@
   {
    "file": "mandala/mandala-flower-centre.png",
    "name": "Mandala with flower centre",
+   "category": "mandala"
+  },
+  {
+   "file": "mandala/mandala-heart-ring.png",
+   "name": "Mandala, heart ring",
    "category": "mandala"
   },
   {
@@ -96,6 +181,26 @@
    "category": "mandala"
   },
   {
+   "file": "mandala/mandala-paisley-drops.png",
+   "name": "Mandala, paisley drops",
+   "category": "mandala"
+  },
+  {
+   "file": "mandala/mandala-scallop-rings.png",
+   "name": "Mandala, scallop rings",
+   "category": "mandala"
+  },
+  {
+   "file": "mandala/mandala-snowflake.png",
+   "name": "Mandala, snowflake",
+   "category": "mandala"
+  },
+  {
+   "file": "mandala/mandala-sun-rays.png",
+   "name": "Mandala, sun rays",
+   "category": "mandala"
+  },
+  {
    "file": "mandala/mandala-teardrop-dots.png",
    "name": "Mandala, teardrop petals",
    "category": "mandala"
@@ -106,9 +211,19 @@
    "category": "mandala"
   },
   {
+   "file": "mandala/mandala-twelve-star.png",
+   "name": "Mandala, twelve point star",
+   "category": "mandala"
+  },
+  {
    "file": "mandala/mandala-wavy-petals.png",
    "name": "Mandala, wavy petals",
    "category": "mandala"
+  },
+  {
+   "file": "plants/plants-bonsai-tree.png",
+   "name": "Bonsai tree",
+   "category": "plants"
   },
   {
    "file": "plants/plants-cactus.png",
@@ -121,8 +236,23 @@
    "category": "plants"
   },
   {
+   "file": "plants/plants-fiddle-leaf-fig.png",
+   "name": "Fiddle leaf fig",
+   "category": "plants"
+  },
+  {
+   "file": "plants/plants-hanging-ivy.png",
+   "name": "Hanging ivy basket",
+   "category": "plants"
+  },
+  {
    "file": "plants/plants-hanging-pothos.png",
    "name": "Hanging pothos",
+   "category": "plants"
+  },
+  {
+   "file": "plants/plants-lotus-pond.png",
+   "name": "Lotus on a pond",
    "category": "plants"
   },
   {
@@ -133,6 +263,16 @@
   {
    "file": "plants/plants-palm-leaf.png",
    "name": "Palm leaf",
+   "category": "plants"
+  },
+  {
+   "file": "plants/plants-peony.png",
+   "name": "Peony",
+   "category": "plants"
+  },
+  {
+   "file": "plants/plants-pineapple-plant.png",
+   "name": "Pineapple plant",
    "category": "plants"
   },
   {
@@ -153,6 +293,11 @@
   {
    "file": "plants/plants-sunflower.png",
    "name": "Sunflower",
+   "category": "plants"
+  },
+  {
+   "file": "plants/plants-tulip-daisy-vase.png",
+   "name": "Tulips and daisies in a vase",
    "category": "plants"
   }
  ]
