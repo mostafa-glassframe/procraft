@@ -317,8 +317,11 @@ fun GalleryScreen(vm: CanvasViewModel) {
                     onChip = { chip = it },
                     onCreate = {
                         pendingName = ""
+                        // the card at the top of the home opened the list: it hangs from that card
+                        newFromCard = true
                         newCanvas = true
                     },
+                    onCardAt = { createAt = it },
                     onOpen = { vm.openArtwork(it) },
                     onOpenStack = { vm.showStack(it) },
                     onRename = { renaming = it },
@@ -2463,6 +2466,7 @@ private fun StudioPage(
     chip: String,
     onChip: (String) -> Unit,
     onCreate: () -> Unit,
+    onCardAt: (androidx.compose.ui.geometry.Rect) -> Unit,
     onOpen: (Artwork) -> Unit,
     onOpenStack: (io.github.artcraftandroid.procraft.gallery.Stack) -> Unit,
     onRename: (Artwork) -> Unit,
@@ -2474,7 +2478,7 @@ private fun StudioPage(
 ) {
     when (tab) {
         TAB_HOME -> HomePage(
-            vm, entries, version, query, onQuery, byName, onSort, chip, onChip, onCreate, onOpen, onOpenStack,
+            vm, entries, version, query, onQuery, byName, onSort, chip, onChip, onCreate, onCardAt, onOpen, onOpenStack,
             onRename, onDuplicate, onDelete, onShare, onSeeAll, onAbout,
         )
         TAB_TEMPLATES -> TemplatesPage(vm)
@@ -2496,6 +2500,7 @@ private fun HomePage(
     chip: String,
     onChip: (String) -> Unit,
     onCreate: () -> Unit,
+    onCardAt: (androidx.compose.ui.geometry.Rect) -> Unit,
     onOpen: (Artwork) -> Unit,
     onOpenStack: (io.github.artcraftandroid.procraft.gallery.Stack) -> Unit,
     onRename: (Artwork) -> Unit,
@@ -2546,10 +2551,7 @@ private fun HomePage(
                 HomeChips(chip, onChip)
             }
             item {
-                CreateProjectCard(Modifier.onGloballyPositioned { createAt = it.boundsInRoot() }) {
-                    newFromCard = true
-                    onCreate()
-                }
+                CreateProjectCard(Modifier.onGloballyPositioned { onCardAt(it.boundsInRoot()) }) { onCreate() }
             }
             if (newest != null) {
                 item(key = "first-" + newest.dir.name) {
