@@ -19,7 +19,8 @@ import java.util.concurrent.Executors
 
 /**
  * The share sheet's "Save to Gallery": exported pictures and videos written into the device's
- * shared Pictures/ProCraft and Movies/ProCraft, where gallery apps show them, with no storage
+ * shared Pictures/ProCraft and Movies/ProCraft, where gallery apps show them (a PDF into
+ * Downloads/ProCraft, where a file manager finds it), with no storage
  * permission from Android 10 (through the media store) and leave to write there before. Shows
  * nothing of its own but a short note of how it went, and stays only to ask that leave: the files
  * are written behind it with the app going on (it took every touch, unseen, while a long video
@@ -65,9 +66,12 @@ class SaveToGalleryActivity : ComponentActivity() {
         val of = asked.size.coerceAtLeast(paths.size)
         if (of > paths.size) AppLog.w("ProCraft", "${of - paths.size} of the $of files to save to the gallery weren't there any more")
         val video = type.startsWith("video/")
+        val document = type == "application/pdf"
         Executors.newSingleThreadExecutor().execute {
             val saved = paths.count { f ->
-                val put = { if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) insert(app, f, type, video) else copyShared(app, f, type, video) }
+                val put = {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) insert(app, f, type, video, document) else copyShared(app, f, type, video, document)
+                }
                 // a file that can't go is said in the log, with why
                 runCatching(put)
                     .onFailure { AppLog.e("ProCraft", "saving ${f.name} (${f.length()} bytes, $type) to the gallery", it) }
@@ -75,7 +79,7 @@ class SaveToGalleryActivity : ComponentActivity() {
                     .also { if (!it) AppLog.w("ProCraft", "${f.name} (${f.length()} bytes, $type) wasn't saved to the gallery") }
             }
             android.os.Handler(android.os.Looper.getMainLooper()).post {
-                Toast.makeText(app, gallerySavedNote(saved, of), if (saved == of) Toast.LENGTH_SHORT else Toast.LENGTH_LONG).show()
+                Toast.makeText(app, gallerySavedNote(saved, of, document), if (saved == of) Toast.LENGTH_SHORT else Toast.LENGTH_LONG).show()
             }
         }
         finish()
@@ -86,15 +90,17 @@ class SaveToGalleryActivity : ComponentActivity() {
      * gallery shows it part written, until it is whole; taken out again if it can't be.
      */
     @androidx.annotation.RequiresApi(Build.VERSION_CODES.Q)
-    private fun insert(app: Context, file: File, mime: String, video: Boolean): Boolean {
+    private fun insert(app: Context, file: File, mime: String, video: Boolean, document: Boolean = false): Boolean {
         val contentResolver = app.contentResolver
-        val collection =
-            if (video) MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
-            else MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+        val collection = when {
+            document -> MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+            video -> MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+            else -> MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+        }
         val values = ContentValues().apply {
             put(MediaStore.MediaColumns.DISPLAY_NAME, file.name)
             put(MediaStore.MediaColumns.MIME_TYPE, mime)
-            put(MediaStore.MediaColumns.RELATIVE_PATH, "${sharedFolder(video)}/$FOLDER")
+            put(MediaStore.MediaColumns.RELATIVE_PATH, "${sharedFolder(video, document)}/$FOLDER")
             put(MediaStore.MediaColumns.IS_PENDING, 1)
         }
         val uri = contentResolver.insert(collection, values) ?: return false
@@ -123,8 +129,8 @@ class SaveToGalleryActivity : ComponentActivity() {
      * first, then put in place whole), then told to the media store so galleries list it.
      */
     @Suppress("DEPRECATION")
-    private fun copyShared(app: Context, file: File, mime: String, video: Boolean): Boolean {
-        val dir = File(Environment.getExternalStoragePublicDirectory(sharedFolder(video)), FOLDER)
+    private fun copyShared(app: Context, file: File, mime: String, video: Boolean, document: Boolean = false): Boolean {
+        val dir = File(Environment.getExternalStoragePublicDirectory(sharedFolder(video, document)), FOLDER)
         if (!dir.isDirectory && !dir.mkdirs()) return false
         val target = freeName(dir, file.name)
         val part = File(dir, ".${target.name}.part")
@@ -144,7 +150,11 @@ class SaveToGalleryActivity : ComponentActivity() {
         private const val FOLDER = "ProCraft"
 
         @Suppress("DEPRECATION")
-        private fun sharedFolder(video: Boolean) = if (video) Environment.DIRECTORY_MOVIES else Environment.DIRECTORY_PICTURES
+        private fun sharedFolder(video: Boolean, document: Boolean = false) = when {
+            document -> Environment.DIRECTORY_DOWNLOADS
+            video -> Environment.DIRECTORY_MOVIES
+            else -> Environment.DIRECTORY_PICTURES
+        }
 
         /** What the share sheet starts to save [files] (of type [mime]) to the gallery. */
         fun intent(context: Context, files: List<File>, mime: String): Intent =
@@ -154,12 +164,15 @@ class SaveToGalleryActivity : ComponentActivity() {
     }
 }
 
-/** What is said once [saved] of [of] files have gone to the gallery. */
-internal fun gallerySavedNote(saved: Int, of: Int): String = when {
-    saved == of && saved == 1 -> "Saved to Gallery"
-    saved == of -> "$saved saved to Gallery"
-    saved == 0 -> "Couldn't save to Gallery"
-    else -> "Saved $saved of $of to Gallery"
+/** What is said once [saved] of [of] files have gone to the gallery (a PDF into Downloads). */
+internal fun gallerySavedNote(saved: Int, of: Int, document: Boolean = false): String {
+    val where = if (document) "Downloads" else "Gallery"
+    return when {
+        saved == of && saved == 1 -> "Saved to $where"
+        saved == of -> "$saved saved to $where"
+        saved == 0 -> "Couldn't save to $where"
+        else -> "Saved $saved of $of to $where"
+    }
 }
 
 /** Whether files of type [mime] can go to the gallery: the pictures and videos gallery apps show. */
