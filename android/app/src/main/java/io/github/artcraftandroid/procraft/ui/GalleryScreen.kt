@@ -2593,17 +2593,13 @@ private fun HomePage(
                 }
             }
             Spacer(Modifier.width(6.dp))
-            // the interface's own switch, beside the bell and the gear: a sun in dark (a tap for the
+            // the interface's own switch, the last button in the row: a sun in dark (a tap for the
             // light interface), a moon in light (a tap back to dark), the same state the Profile row sets
             Box(
                 Modifier.size(40.dp).clip(CircleShape).clickable { vm.changeLightInterface(!vm.lightInterface) },
                 contentAlignment = Alignment.Center,
             ) {
                 HomeGlyph(if (vm.lightInterface) "moon" else "sun", HomeInk, 24.dp)
-            }
-            Spacer(Modifier.width(6.dp))
-            Box(Modifier.size(40.dp).clip(CircleShape).clickable(onClick = onAbout), contentAlignment = Alignment.Center) {
-                HomeGlyph("gear", HomeInk, 24.dp)
             }
         }
         LazyVerticalGrid(
