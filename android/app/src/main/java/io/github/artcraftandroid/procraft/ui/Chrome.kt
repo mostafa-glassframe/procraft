@@ -215,6 +215,8 @@ fun TopBar(vm: CanvasViewModel, modifier: Modifier = Modifier, drop: Dp = 0.dp) 
                     "Text",
                     fit.button,
                     upright = false,
+                    // a plain T: the tool adds text, and the glyph says so at a glance
+                    glyphText = "T",
                     onHold = { ToolHelp.showing.value = "Text" to toolWhat("Text") },
                 ) { vm.addText() }
                 Spacer(Modifier.width(12.dp))
@@ -510,6 +512,8 @@ private fun ActionButton(
     width: Dp,
     selected: Boolean = false,
     glyph: Dp = 20.dp,
+    // a letter for the glyph, where a word says the tool better than a drawing of it
+    glyphText: String? = null,
     upright: Boolean = false,
     onHold: (() -> Unit)? = null,
     enabled: Boolean = true,
@@ -526,7 +530,11 @@ private fun ActionButton(
         BarTile(lit = lit, k = k, width = width) {
             // the glyph is drawn in a 24 frame, shown [glyph] across; dimmed with nothing to do
             val ink = if (enabled) lerp(Pc.BarTileGlyph, Color.White, lit) else Pc.BarTileGlyph.copy(alpha = 0.34f)
-            Icon(icon, contentDescription = label.takeIf { enabled }, tint = ink, modifier = Modifier.requiredSize(glyph * k))
+            if (glyphText != null) {
+                Text(glyphText, color = ink, fontSize = (glyph * k).value.sp, fontWeight = FontWeight.Bold)
+            } else {
+                Icon(icon, contentDescription = label.takeIf { enabled }, tint = ink, modifier = Modifier.requiredSize(glyph * k))
+            }
         }
     }
 }
@@ -665,6 +673,8 @@ fun SideBar(
     right: Boolean = false,
     trackHeight: Dp = Pc.SliderHeight,
     shown: Float = 1f,
+    // the tab's slide into its side (a tap on its edge's tab), in the same pixels its glass moves by
+    slid: Dp = 0.dp,
     stretch: Dp = 0.dp,
     edges: io.github.artcraftandroid.procraft.core.BarSides? = null,
     glassEdges: io.github.artcraftandroid.procraft.core.BarSides? = edges,
@@ -676,16 +686,21 @@ fun SideBar(
     val opacityTop = OpacityTrackTop - shorter
     // its glass slides out with it as the interface hides, its screen side's corners off the screen
     val aside = with(androidx.compose.ui.platform.LocalDensity.current) { Pc.SideBarWidth.toPx() } * (1f - shown) * if (right) 1f else -1f
-    val moved = Offset(aside, 0f)
+    // slid into its side by its tab, its glass goes with it and fades out: nothing of the bar is left
+    // standing where it was (it used to stay, a blurred strip of its frost over the canvas)
+    val slidAway = with(androidx.compose.ui.platform.LocalDensity.current) { slid.toPx() } * if (right) 1f else -1f
+    val slidShare = if (Pc.SideBarWidth.value > 0f) (slid.value / Pc.SideBarWidth.value).coerceIn(0f, 1f) else 0f
+    val glassShown = shown * (1f - slidShare)
+    val moved = Offset(aside + slidAway, 0f)
     // its glass goes past the screen's edge (to take that side's corners off the screen), the
     // further for its stretch
     val past = Pc.SideBarCorner + stretch.coerceAtLeast(0.dp)
     // (its frost by the window's sides it touches: lying down, its own are turned)
-    val body = pastEdges(glassEdges, past, BarGlass(shown, moved, pastLeft = if (right) 0.dp else past, pastRight = if (right) past else 0.dp))
+    val body = pastEdges(glassEdges, past, BarGlass(glassShown, moved, pastLeft = if (right) 0.dp else past, pastRight = if (right) past else 0.dp))
     val corners = edges?.let { barCorners(it, Pc.SideBarCorner) }
     // the tracks' own thin glass, unless a plugin has them frosted as the bar is (which the bar's
     // glass under them is already)
-    val track = BarGlass(shown, moved, window = true).takeIf { Pc.sliderLook.frosted != true }
+    val track = BarGlass(glassShown, moved, window = true).takeIf { Pc.sliderLook.frosted != true }
     Box(
         // (its glass where it is drawn: laid down, across, not standing where it was laid out)
         turn.then(rememberFrost(Pc.SideBarCorner, body)).then(modifier).size(Pc.SideBarWidth, Pc.SideBarHeight - shorter * 2)
