@@ -184,11 +184,11 @@ object Numbering {
         if (count == 0) return Page(width, height, out, 0, IntArray(1), arrayOf(IntArray(0)))
 
         // what touches what: regions that come within the ink's width of each other
-        val touch = Array(count + 1) { HashSet<Int>() }
+        val neighbours = Array(count + 1) { HashSet<Int>() }
         fun pair(a: Int, b: Int) {
             if (a != 0 && b != 0 && a != b) {
-                touch[a].add(b)
-                touch[b].add(a)
+                neighbours[a].add(b)
+                neighbours[b].add(a)
             }
         }
         for (y in 0 until height) {
@@ -205,10 +205,10 @@ object Numbering {
         // colours: the busiest region first, each taking the palette colour its neighbours use least
         val colour = IntArray(count + 1) { -1 }
         val spread = IntArray(palette.size)
-        val busiest = (1..count).sortedByDescending { touch[it].size }
+        val busiest = (1..count).sortedByDescending { neighbours[it].size }
         for (r in busiest) {
             val taken = HashSet<Int>()
-            for (nb in touch[r]) if (colour[nb] >= 0) taken.add(colour[nb])
+            for (nb in neighbours[r]) if (colour[nb] >= 0) taken.add(colour[nb])
             var pick = -1
             var best = Int.MAX_VALUE
             for (c in palette.indices) {
@@ -223,6 +223,6 @@ object Numbering {
             spread[pick] += 1
         }
 
-        return Page(width, height, out, count, colour, Array(count + 1) { touch[it].toIntArray() })
+        return Page(width, height, out, count, colour, Array(count + 1) { neighbours[it].toIntArray() })
     }
 }
