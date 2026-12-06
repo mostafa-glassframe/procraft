@@ -460,12 +460,14 @@ class CanvasSurfaceView(context: Context, private val vm: CanvasViewModel) : Sur
             // Crop and Resize's touch drags its frame; fingers move the canvas with it
             s.setTouchCropping(vm.cropRect != null)
             // the companion's Zoom or Move: a lone press zooms or moves the canvas
+            // (a numbered page takes no companion of its own: the core's own two fingers zoom it as they
+            // do on any other canvas, and a lone finger paints. Handing it MOVE here is what made a pinch
+            // pan the page instead of zooming it)
             s.setTouchCompanion(
                 when (vm.companionMode) {
                     CanvasViewModel.CompanionMode.ZOOM -> CompanionMode.ZOOM
                     CanvasViewModel.CompanionMode.MOVE -> CompanionMode.MOVE
-                    // a numbered page: a lone finger moves the page (a tap fills, below), two zoom it
-                    CanvasViewModel.CompanionMode.NONE -> if (vm.numbered != null) CompanionMode.MOVE else null
+                    CanvasViewModel.CompanionMode.NONE -> null
                 },
             )
         }
