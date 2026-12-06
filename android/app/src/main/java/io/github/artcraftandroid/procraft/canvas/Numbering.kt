@@ -41,7 +41,7 @@ object Numbering {
      * every enclosed white area of the drawing, specks folded into the region beside them, the
      * smallest folded until the count fits, and the paper round the page left out.
      */
-    fun split(width: Int, height: Int, luminance: IntArray, target: Int, ink: Int = 128): Page {
+    fun split(width: Int, height: Int, luminance: IntArray, target: Int, ink: Int = 128, touch: Int = TOUCH): Page {
         val n = width * height
         val paper = BooleanArray(n)
         for (i in 0 until n) paper[i] = luminance[i] > ink
@@ -195,10 +195,10 @@ object Numbering {
             for (x in 0 until width) {
                 val a = out[y * width + x]
                 if (a == 0) continue
-                if (x + TOUCH < width) pair(a, out[y * width + x + TOUCH])
-                if (y + TOUCH < height) pair(a, out[(y + TOUCH) * width + x])
-                if (x + TOUCH < width && y + TOUCH < height) pair(a, out[(y + TOUCH) * width + x + TOUCH])
-                if (x + TOUCH < width && y - TOUCH >= 0) pair(a, out[(y - TOUCH) * width + x + TOUCH])
+                if (x + touch < width) pair(a, out[y * width + x + touch])
+                if (y + touch < height) pair(a, out[(y + touch) * width + x])
+                if (x + touch < width && y + touch < height) pair(a, out[(y + touch) * width + x + touch])
+                if (x + touch < width && y - touch >= 0) pair(a, out[(y - touch) * width + x + touch])
             }
         }
 
