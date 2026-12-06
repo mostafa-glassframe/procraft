@@ -236,7 +236,11 @@ private fun ScreensShown(vm: CanvasViewModel, keptClear: Clearance) {
                         if (InsertAsk.open.value) {
                             InsertMenu(
                                 vm,
-                                Modifier.align(Alignment.TopCenter).offset(y = Pc.barShown + 8.dp).zIndex(9f)
+                                // (the bar's own bottom, in the units this box is drawn in: barShown is
+                                // already scaled by the bar's part, so it is divided back out here, or the
+                                // menu starts inside the bar - its first row under the glass - whenever
+                                // Edit layout has the bar at a size other than its own)
+                                Modifier.align(Alignment.TopCenter).offset(y = Pc.barShown / barK + 8.dp).zIndex(9f)
                                     .then(fade),
                             )
                         }
