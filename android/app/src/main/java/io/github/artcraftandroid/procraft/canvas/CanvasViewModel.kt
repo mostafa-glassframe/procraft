@@ -2995,6 +2995,7 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
             if (page != null && page.count > 0) {
                 numbered = page
                 numberedFill.clear()
+                markNumberedShown()
                 numberedRev += 1
                 keepNumbered()
             } else {
@@ -5528,10 +5529,40 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /**
+     * A template from the library, into the artwork open now, by the file the pack ships it as.
+     *
+     * The picture is loaded with the view model, not with the card that was tapped: that card closes as
+     * the tap lands, and a job tied to its composition is cancelled with it, before the picture is back -
+     * which is why a template tapped in the Insert card put nothing in, and said nothing.
+     */
+    fun insertTemplateAsset(file: String, name: String) {
+        closePanels()
+        if (session == null) {
+            message = "There is no artwork open to put a template in."
+            return
+        }
+        message = "Adding " + name + "\u2026"
+        viewModelScope.launch {
+            val picture = withContext(Dispatchers.IO) {
+                runCatching {
+                    getApplication<Application>().assets.open("templates/" + file).use {
+                        android.graphics.BitmapFactory.decodeStream(it)
+                    }
+                }.getOrNull()
+            }
+            if (picture == null) {
+                message = "\"" + name + "\" is missing from this build; nothing was added."
+                return@launch
+            }
+            insertTemplate(picture, name = name)
+        }
+    }
+
+    /**
      * A template from the library, into the artwork open now: its own layer, the artwork's size as
      * it is, and nothing closed - he stays where he was working.
      */
-    fun insertTemplate(picture: android.graphics.Bitmap, private: Boolean = false) {
+    fun insertTemplate(picture: android.graphics.Bitmap, private: Boolean = false, name: String? = null) {
         val s = session ?: return
         closePanels()
         viewModelScope.launch {
@@ -5545,13 +5576,21 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
             insertedIds += brought
             refresh()
             // a template is a numbered page: left where it was placed to be painted, not moved
-            val page = withContext(Dispatchers.Default) { runCatching { numberedFrom(picture, s) }.getOrNull() }
+            val made = withContext(Dispatchers.Default) { runCatching { numberedFrom(picture, s) } }
+            val page = made.getOrNull()
             if (page != null && page.count > 0) {
                 numbered = page
                 numberedFill.clear()
+                markNumberedShown()
                 numberedRev += 1
                 keepNumbered()
             } else {
+                // in, but not numbered: it says why, rather than leaving him a plain picture and no word
+                message = if (made.isFailure) {
+                    (name ?: "This template") + " couldn't be numbered; it went in as a plain picture."
+                } else {
+                    (name ?: "This template") + " has no closed areas to number; it went in as a plain picture."
+                }
                 toggleTransform()
             }
         }
@@ -5562,6 +5601,21 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
     /** The open artwork's numbered page: its regions, their colours and which are done; none when it is not one. */
     var numbered: NumberedPage? by mutableStateOf(null)
         private set
+
+    /** The view's scale as the page was first shown: the zoom its numbers are drawn against. */
+    private var numberedZoomBase = 0f
+
+    /** How far the page is zoomed in from where it was first shown, for its numbers to grow by. */
+    fun numberedZoom(screenPerPage: Float): Float {
+        val base = numberedZoomBase * numberedStep
+        if (base <= 0f) return 1f
+        return (screenPerPage / base).coerceIn(1f, 5f)
+    }
+
+    /** Records the view the page is shown at, where it is made or read back. */
+    private fun markNumberedShown() {
+        numberedZoomBase = kotlin.math.hypot(viewMatrix[2], viewMatrix[3])
+    }
 
     /** Bumped each time a region is done, for what draws the numbers and the count to read it again. */
     var numberedRev by androidx.compose.runtime.mutableIntStateOf(0)
@@ -5687,6 +5741,7 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
             if (loaded != null && artworkDir == dir) {
                 numberedPlace = loaded.second
                 numbered = loaded.first
+                markNumberedShown()
                 numberedRev += 1
             }
         }
