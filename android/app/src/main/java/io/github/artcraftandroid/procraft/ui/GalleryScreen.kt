@@ -6,6 +6,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.draw.shadow
 
 import androidx.compose.animation.togetherWith
 import kotlinx.coroutines.launch
@@ -945,6 +946,50 @@ fun GalleryScreen(vm: CanvasViewModel) {
                 modifier = Modifier.align(Alignment.BottomCenter).graphicsLayer { alpha = shown }.padding(start = 32.dp, end = 32.dp, bottom = StudioBarRoom + 8.dp).clip(RoundedCornerShape(10.dp))
                     .background(Pc.Panel).padding(horizontal = 18.dp, vertical = 12.dp),
             )
+        }
+        // the camera: a shot straight into a new project. The permission is asked for on the tap, never
+        // at start; refused, the button says so in place and stays where it is
+        val cameraContext = androidx.compose.ui.platform.LocalContext.current
+        var cameraRefused by remember { mutableStateOf(false) }
+        val shotDir = remember { java.io.File(cameraContext.cacheDir, "exports").apply { mkdirs() } }
+        val shotFile = remember { java.io.File(shotDir, "scan.jpg") }
+        val shotUri = remember {
+            androidx.core.content.FileProvider.getUriForFile(cameraContext, cameraContext.packageName + ".files", shotFile)
+        }
+        val shoot = androidx.activity.compose.rememberLauncherForActivityResult(
+            androidx.activity.result.contract.ActivityResultContracts.TakePicture(),
+        ) { taken -> if (taken) vm.newFromPicture(shotUri) }
+        val askCamera = androidx.activity.compose.rememberLauncherForActivityResult(
+            androidx.activity.result.contract.ActivityResultContracts.RequestPermission(),
+        ) { granted ->
+            if (granted) runCatching { shoot.launch(shotUri) } else cameraRefused = true
+        }
+        if (cameraRefused) {
+            androidx.compose.runtime.LaunchedEffect(cameraRefused) {
+                kotlinx.coroutines.delay(5000)
+                cameraRefused = false
+            }
+            Text(
+                "Camera not allowed. Turn it on in Settings to scan.",
+                color = Pc.Text,
+                modifier = Modifier.align(Alignment.BottomEnd).padding(end = 20.dp, bottom = StudioBarRoom + 68.dp)
+                    .clip(RoundedCornerShape(10.dp)).background(Pc.Panel).padding(horizontal = 14.dp, vertical = 10.dp),
+            )
+        }
+        // above the bar, at the far end: a shot into a new project
+        Box(
+            Modifier.align(Alignment.BottomEnd).padding(end = 20.dp, bottom = StudioBarRoom + 6.dp)
+                .shadow(10.dp, CircleShape)
+                .size(56.dp).clip(CircleShape).background(HomeAccent)
+                .clickable {
+                    val allowed = androidx.core.content.ContextCompat.checkSelfPermission(
+                        cameraContext, android.Manifest.permission.CAMERA,
+                    ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                    if (allowed) runCatching { shoot.launch(shotUri) } else askCamera.launch(android.Manifest.permission.CAMERA)
+                },
+            contentAlignment = Alignment.Center,
+        ) {
+            HomeGlyph("camera", Color.White, 26.dp)
         }
         // the bar under every page, with its own room kept clear under them: nothing scrolls behind it
         StudioBar(tab, { tab = it }, Modifier.align(Alignment.BottomCenter))
@@ -2870,6 +2915,22 @@ private fun HomeGlyph(kind: String, tint: Color, box: Dp) {
                 }
                 val crescent = Path().apply { op(disk, bite, androidx.compose.ui.graphics.PathOperation.Difference) }
                 drawPath(crescent, tint, style = stroke)
+            }
+            "camera" -> {
+                val body = Path().apply {
+                    addRoundRect(
+                        androidx.compose.ui.geometry.RoundRect(
+                            left = 3.2f * u, top = 7.4f * u, right = 20.8f * u, bottom = 19.6f * u,
+                            cornerRadius = androidx.compose.ui.geometry.CornerRadius(2.6f * u),
+                        ),
+                    )
+                }
+                drawPath(body, tint, style = stroke)
+                // the raised part over the lens
+                drawLine(tint, Offset(9.4f * u, 7.4f * u), Offset(10.6f * u, 4.6f * u), strokeWidth = 1.9f * u, cap = StrokeCap.Round)
+                drawLine(tint, Offset(10.6f * u, 4.6f * u), Offset(13.4f * u, 4.6f * u), strokeWidth = 1.9f * u, cap = StrokeCap.Round)
+                drawLine(tint, Offset(13.4f * u, 4.6f * u), Offset(14.6f * u, 7.4f * u), strokeWidth = 1.9f * u, cap = StrokeCap.Round)
+                drawCircle(tint, radius = 4.1f * u, center = Offset(12f * u, 13.5f * u), style = stroke)
             }
             "plus" -> {
                 drawLine(tint, Offset(12f * u, 3.5f * u), Offset(12f * u, 20.5f * u), strokeWidth = 2.6f * u, cap = StrokeCap.Round)
