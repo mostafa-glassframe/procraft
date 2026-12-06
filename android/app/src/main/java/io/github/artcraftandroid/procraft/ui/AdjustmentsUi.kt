@@ -556,7 +556,7 @@ fun GradientMapPanel(vm: CanvasViewModel, modifier: Modifier = Modifier) {
     // wider in a wide window, showing more of the library
     val window = windowWidth()
     val width = if (sideBySide(window, GradientSideBySide)) toolbarWidth(835.dp, window) else 544.dp
-    Column(modifier.offset(y = (-25).dp).size(width, 159.dp).clip(RoundedCornerShape(33.dp)).background(HsbPanelFill).padding(horizontal = 14.dp, vertical = 12.dp)) {
+    Column(modifier.offset(y = (-25).dp).size(width, 221.dp).clip(RoundedCornerShape(33.dp)).background(HsbPanelFill).padding(horizontal = 14.dp, vertical = 12.dp)) {
         Row(Modifier.fillMaxWidth().height(40.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(if (editing != null) "Gradient Map" else "Gradient Library", color = MenuText, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.weight(1f).padding(start = 14.dp))
             if (editing != null) {
@@ -570,6 +570,8 @@ fun GradientMapPanel(vm: CanvasViewModel, modifier: Modifier = Modifier) {
                 }
             }
         }
+        StrengthRow(vm, width - 28.dp)
+        Spacer(Modifier.height(8.dp))
         if (editing != null) GradientEditor(vm, editing) else GradientCards(vm)
     }
 }
@@ -1144,11 +1146,15 @@ fun GlitchPanel(vm: CanvasViewModel, modifier: Modifier = Modifier) {
     val wide = sideBySide(window, GlitchSideBySide)
     val width = if (wide) toolbarWidth(973.dp, window) else 640.dp
     Column(
-        modifier.offset(y = (-25).dp).size(width, if (wide) 120.dp else 167.dp).clip(RoundedCornerShape(33.dp)).background(HsbPanelFill).padding(top = 8.dp),
+        modifier.offset(y = (-25).dp).size(width, if (wide) 120.dp else 229.dp).clip(RoundedCornerShape(33.dp)).background(HsbPanelFill).padding(top = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         KindsSwitch(466.dp, GLITCH_KINDS.map { (kind, label, width) -> Kind(kind.icon(), label, width) }, GLITCH_KINDS.indexOfFirst { it.first == vm.glitchKind }) {
             vm.chooseGlitchKind(GLITCH_KINDS[it].first)
+        }
+        if (!wide) {
+            Spacer(Modifier.height(8.dp))
+            StrengthRow(vm, 600.dp)
         }
         val names = when (vm.glitchKind) {
             GlitchKind.ARTIFACT, GlitchKind.SIGNAL -> listOf("Amount", "Block Size", "Zoom")
@@ -1226,7 +1232,7 @@ internal fun OptionsPanel(width: Dp, height: Dp, modifier: Modifier, top: Dp, co
 @Composable
 internal fun StrengthRow(vm: CanvasViewModel, width: Dp, labelColor: Color = ModesText) {
     OptionSlider("Strength", vm.adjustAmount, shown(vm.adjustAmount, max = true), width, labelColor = labelColor) {
-        vm.setAdjustAmount(it)
+        vm.setAdjustStrength(it)
     }
 }
 
@@ -1352,7 +1358,9 @@ fun NoisePanel(vm: CanvasViewModel, modifier: Modifier = Modifier) {
         }
         return
     }
-    OptionsPanel(532.dp, 292.dp, modifier, 10.dp) {
+    OptionsPanel(532.dp, 354.dp, modifier, 10.dp) {
+        StrengthRow(vm, 500.dp)
+        Spacer(Modifier.height(8.dp))
         switch()
         Spacer(Modifier.height(8.dp))
         Column(Modifier.width(500.dp), verticalArrangement = Arrangement.spacedBy(8.5.dp)) {
@@ -1399,8 +1407,9 @@ fun BloomPanel(vm: CanvasViewModel, modifier: Modifier = Modifier) {
         }
         return
     }
-    OptionsPanel(532.dp, 220.dp, modifier, 24.dp) {
+    OptionsPanel(532.dp, 270.dp, modifier, 24.dp) {
         Column(Modifier.width(500.dp), verticalArrangement = Arrangement.spacedBy(8.5.dp)) {
+            StrengthRow(vm, 500.dp)
             OptionSlider("Transition", vm.bloomTransition, shown(vm.bloomTransition, max = true), 500.dp) { vm.setBloomValue(0, it) }
             OptionSlider("Size", vm.bloomSize, shown(vm.bloomSize, max = true), 500.dp) { vm.setBloomValue(1, it) }
             OptionSlider("Burn", vm.bloomBurn, shown(vm.bloomBurn, max = true), 500.dp) { vm.setBloomValue(2, it) }
@@ -1516,7 +1525,9 @@ private fun OptionsChoice(label: String, chosen: Boolean, height: Dp, first: Boo
 /** The halftone toolbar: full colour, screen print or newspaper. */
 @Composable
 fun HalftonePanel(vm: CanvasViewModel, modifier: Modifier = Modifier) {
-    OptionsPanel(507.dp, 66.dp, modifier, 16.dp) {
+    OptionsPanel(507.dp, 122.dp, modifier, 16.dp) {
+        StrengthRow(vm, 475.dp)
+        Spacer(Modifier.height(6.dp))
         val kinds = listOf(HalftoneKind.FULL_COLOR, HalftoneKind.SCREEN_PRINT, HalftoneKind.NEWSPAPER)
         KindsSwitch(475.dp, listOf(Kind(PcIcons.HalftoneFull, "Full Color", 140.dp), Kind(PcIcons.HalftoneScreen, "Screen Print", 157.dp), Kind(PcIcons.HalftoneNews, "Newspaper", 151.dp)), kinds.indexOf(vm.halftoneKind)) {
             vm.chooseHalftoneKind(kinds[it])
@@ -1527,7 +1538,9 @@ fun HalftonePanel(vm: CanvasViewModel, modifier: Modifier = Modifier) {
 /** The perspective blur toolbar: positional or directional. */
 @Composable
 fun PerspectivePanel(vm: CanvasViewModel, modifier: Modifier = Modifier) {
-    OptionsPanel(492.dp, 66.dp, modifier, 16.dp) {
+    OptionsPanel(492.dp, 122.dp, modifier, 16.dp) {
+        StrengthRow(vm, 460.dp)
+        Spacer(Modifier.height(6.dp))
         val kinds = listOf(PerspectiveKind.POSITIONAL, PerspectiveKind.DIRECTIONAL)
         KindsSwitch(460.dp, listOf(Kind(PcIcons.PerspectivePositional, "Positional", 205.dp), Kind(PcIcons.PerspectiveDirectional, "Directional", 211.5.dp)), kinds.indexOf(vm.perspectiveKind)) {
             vm.choosePerspectiveKind(kinds[it])
@@ -1538,7 +1551,9 @@ fun PerspectivePanel(vm: CanvasViewModel, modifier: Modifier = Modifier) {
 /** The chromatic aberration toolbar: perspective or displace, with the kind's two sliders. */
 @Composable
 fun ChromaticPanel(vm: CanvasViewModel, modifier: Modifier = Modifier) {
-    OptionsPanel(668.dp, 120.dp, modifier, 8.dp) {
+    OptionsPanel(668.dp, 180.dp, modifier, 8.dp) {
+        StrengthRow(vm, 620.dp)
+        Spacer(Modifier.height(8.dp))
         val kinds = listOf(ChromaticKind.PERSPECTIVE, ChromaticKind.DISPLACE)
         KindsSwitch(428.dp, listOf(Kind(PcIcons.ChromaPerspective, "Perspective", 204.dp), Kind(PcIcons.ChromaDisplace, "Displace", 204.dp)), kinds.indexOf(vm.chromaKind)) {
             vm.chooseChromaKind(kinds[it])
