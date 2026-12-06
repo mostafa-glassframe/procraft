@@ -2429,14 +2429,20 @@ private fun androidx.compose.foundation.layout.RowScope.PaperChoice(name: String
 // ---------------------------------------------------------------------------------------------
 
 /** The reference's ground: near black, the cards a shade above it, one red for what is picked. */
-private val HomeBackground = Color(0xFF0B0B0C)
-private val HomeCard = Color(0xFF141416)
-private val HomeField = Color(0xFF17171A)
+// The studio's colours: one place that decides them, dark or the light interface's (Prefs), so the
+// toggle on Profile changes every page at once: the ground, the cards, the fields, the words, the
+// edges and the bar under them.
+private val HomeBackground get() = if (Pc.light) Color(0xFFF3F3F5) else Color(0xFF0B0B0C)
+private val HomeCard get() = if (Pc.light) Color(0xFFFFFFFF) else Color(0xFF141416)
+private val HomeField get() = if (Pc.light) Color(0xFFE9E9EE) else Color(0xFF17171A)
 private val HomeAccent = Color(0xFFE8102F)
-private val HomeInk = Color(0xFFF6F6F8)
-private val HomeDim = Color(0xFF8A8A93)
-private val HomeEdge = Color(0xFF26262B)
-private val HomeBarFill = Color(0xF2161619)
+private val HomeInk get() = if (Pc.light) Color(0xFF16161A) else Color(0xFFF6F6F8)
+private val HomeDim get() = if (Pc.light) Color(0xFF6C6C76) else Color(0xFF8A8A93)
+private val HomeEdge get() = if (Pc.light) Color(0xFFDFDFE4) else Color(0xFF26262B)
+private val HomeBarFill get() = if (Pc.light) Color(0xF7FFFFFF) else Color(0xF2161619)
+
+/** A card's ground that is not a card's own: dimmer than the ground behind it, on either interface. */
+private val HomeRecess get() = if (Pc.light) Color(0xFFE4E4EA) else Color(0xFF23232A)
 
 /** The bar under the pages: how tall it is, how far it stands off the bottom, and what a page keeps clear for it. */
 private val StudioBarHeight = 74.dp
@@ -2996,7 +3002,7 @@ private fun TemplatesPage(vm: CanvasViewModel) {
 @Composable
 private fun TemplateChoice(title: String, note: String, ready: Boolean, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(if (ready) HomeAccent else Color(0xFF23232A))
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(if (ready) HomeAccent else HomeRecess)
             .clickable(enabled = ready, onClick = onClick).padding(horizontal = 16.dp, vertical = 13.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -3051,7 +3057,7 @@ private fun ProfileRow(title: String, note: String, on: Boolean?, onClick: () ->
         if (on != null) {
             val slide by androidx.compose.animation.core.animateDpAsState(if (on) 20.dp else 0.dp, tween(160), label = "switch")
             Box(
-                Modifier.width(46.dp).height(26.dp).clip(CircleShape).background(if (on) HomeAccent else Color(0xFF2A2A30)).padding(3.dp),
+                Modifier.width(46.dp).height(26.dp).clip(CircleShape).background(if (on) HomeAccent else if (Pc.light) Color(0xFFCFCFD8) else Color(0xFF2A2A30)).padding(3.dp),
             ) {
                 Box(Modifier.offset(x = slide).size(20.dp).clip(CircleShape).background(Color.White))
             }
