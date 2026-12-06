@@ -285,7 +285,8 @@ object Pc {
     val SideGlyph: Color get() = pick(0xFF969696, 0xFF696969)
     val SideGlyphDisabled: Color get() = pick(0x1AFFFFFF, 0x22000000)
     val SideBarWidth = 51.dp
-    val SideBarHeight = 519.dp
+    /** The side bar's own height: his reference's 519, and the strip the pan button sits in below it. */
+    val SideBarHeight = 561.dp
     val SideBarCorner = 20.dp
     val SliderWidth = 40.dp
     val SliderHeight = 170.dp
