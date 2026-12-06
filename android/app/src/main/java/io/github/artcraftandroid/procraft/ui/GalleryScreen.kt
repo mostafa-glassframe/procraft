@@ -2888,68 +2888,124 @@ private fun androidx.compose.foundation.layout.RowScope.StudioTabItem(label: Str
     }
 }
 
-/** The library's drawings: each is drawn here, at any size, and opens as a project of its own. */
-private class StudioTemplate(val name: String, val note: String, val paint: androidx.compose.ui.graphics.drawscope.DrawScope.() -> Unit)
-
-/** [this] drawn into a picture [side] pixels square, for a project to open on. */
-private fun StudioTemplate.render(side: Int): android.graphics.Bitmap {
-    val picture = androidx.compose.ui.graphics.ImageBitmap(side, side)
-    val canvas = androidx.compose.ui.graphics.Canvas(picture)
-    androidx.compose.ui.graphics.drawscope.CanvasDrawScope().draw(
-        androidx.compose.ui.unit.Density(1f),
-        androidx.compose.ui.unit.LayoutDirection.Ltr,
-        canvas,
-        androidx.compose.ui.geometry.Size(side.toFloat(), side.toFloat()),
-    ) { paint(this) }
-    return picture.asAndroidBitmap()
-}
-
-/** The Templates page: the library, every drawing of it real and opening as a project. */
+/** The Templates page: the library the app ships, on its shelves, each one opening as a project to paint on. */
 @Composable
 private fun TemplatesPage(vm: CanvasViewModel) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     val scope = rememberCoroutineScope()
-    // the drawing being turned into a project, so its card says it is working
+    val templates = remember(context) { TemplateLibrary.all(context) }
+    val shelves = remember(templates) { TemplateLibrary.shelves(templates) }
+    var shelf by remember { mutableStateOf(shelves.firstOrNull() ?: "All") }
+    // the one waiting on Plain or Numbered, and the one being opened
+    var choosing by remember { mutableStateOf<StudioTemplate?>(null) }
     var making by remember { mutableStateOf<String?>(null) }
-    Column(Modifier.fillMaxSize().background(HomeBackground)) {
-        Text("Templates", color = HomeInk, fontSize = 26.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 10.dp))
-        Text(
-            "Drawn in the app's own hand. Tap one and it opens as a new project you can paint on.",
-            color = HomeDim, fontSize = 13.sp, lineHeight = 18.sp,
-            modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 6.dp),
-        )
-        LazyVerticalGrid(
-            columns = GridCells.Fixed(2),
-            modifier = Modifier.fillMaxWidth().weight(1f),
-            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 16.dp, bottom = StudioBarRoom),
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            items(StudioTemplates, key = { it.name }) { t ->
-                Column(Modifier.fillMaxWidth()) {
+    Box(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize().background(HomeBackground)) {
+            Text("Templates", color = HomeInk, fontSize = 26.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 10.dp))
+            Text(
+                if (templates.isEmpty()) "The template pack is not in this build yet."
+                else "Line art ready to paint over. Tap one and choose plain or numbered.",
+                color = HomeDim, fontSize = 13.sp, lineHeight = 18.sp,
+                modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 6.dp),
+            )
+            // the shelves, across, past the edge of the screen when there are more than fit
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top = 12.dp, start = 20.dp, end = 20.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                for (each in shelves) {
+                    val on = each == shelf
                     Box(
-                        Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(16.dp)).background(HomeCard)
-                            .clickable(enabled = making == null) {
-                                if (making != null) return@clickable
-                                making = t.name
-                                scope.launch {
-                                    val picture = withContext(Dispatchers.Default) { t.render(1440) }
-                                    vm.newFromBitmap(picture, t.name)
-                                    making = null
-                                }
-                            },
-                        contentAlignment = Alignment.Center,
+                        Modifier.clip(CircleShape).background(if (on) HomeAccent else HomeCard)
+                            .clickable { shelf = each }.padding(horizontal = 16.dp, vertical = 9.dp),
                     ) {
-                        androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) { t.paint(this) }
-                        if (making == t.name) {
-                            Box(Modifier.fillMaxSize().background(Color(0xB3000000)), contentAlignment = Alignment.Center) {
-                                Text("Opening\u2026", color = HomeInk, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                            }
-                        }
+                        Text(
+                            TemplateLibrary.shelfName(each),
+                            color = if (on) Color.White else HomeDim, fontSize = 13.sp,
+                            fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
+                        )
                     }
-                    Text(t.name, color = HomeInk, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.padding(top = 9.dp))
-                    Text(t.note, color = HomeDim, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 1.dp))
                 }
             }
+            val shown = if (shelf == "All") templates else templates.filter { it.category == shelf }
+            LazyVerticalGrid(
+                columns = GridCells.Fixed(2),
+                modifier = Modifier.fillMaxWidth().weight(1f),
+                contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 16.dp, bottom = StudioBarRoom),
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                items(shown, key = { it.file }) { t ->
+                    Column(Modifier.fillMaxWidth()) {
+                        Box(
+                            // the sheet is white, as the artwork is: what he sees is what the layer is
+                            Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(16.dp)).background(Color.White)
+                                .clickable(enabled = making == null) { choosing = t },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            val thumb = remember(t.file) { TemplateLibrary.thumb(context, t) }
+                            if (thumb != null) {
+                                androidx.compose.foundation.Image(
+                                    bitmap = thumb.asImageBitmap(),
+                                    contentDescription = t.name,
+                                    contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+                                    modifier = Modifier.fillMaxSize(),
+                                )
+                            }
+                            if (making == t.file) {
+                                Box(Modifier.fillMaxSize().background(Color(0x99000000)), contentAlignment = Alignment.Center) {
+                                    Text("Opening\u2026", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                                }
+                            }
+                        }
+                        Text(t.name, color = HomeInk, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 9.dp))
+                    }
+                }
+            }
+        }
+        // plain, or numbered: the second one says it is not built rather than opening something broken
+        choosing?.let { t ->
+            Box(
+                Modifier.fillMaxSize().background(Color(0x99000000)).clickable { choosing = null },
+                contentAlignment = Alignment.Center,
+            ) {
+                Column(
+                    Modifier.padding(24.dp).fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(HomeCard).padding(20.dp)
+                        .clickable { },
+                ) {
+                    Text(t.name, color = HomeInk, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text("How do you want to paint it?", color = HomeDim, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp, bottom = 14.dp))
+                    TemplateChoice("Plain", "Opens as it is: paint over the lines.", true) {
+                        choosing = null
+                        making = t.file
+                        scope.launch {
+                            val picture = withContext(Dispatchers.IO) { TemplateLibrary.picture(context, t) }
+                            if (picture != null) vm.newFromBitmap(picture, t.name)
+                            making = null
+                        }
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    TemplateChoice("Numbered", "Colour by numbers. Not built yet: the app has no numbering engine.", false) { }
+                }
+            }
+        }
+    }
+}
+
+/** One of the two ways to open a template: its name, what it does, and dimmed while it cannot be taken. */
+@Composable
+private fun TemplateChoice(title: String, note: String, ready: Boolean, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(if (ready) HomeAccent else Color(0xFF23232A))
+            .clickable(enabled = ready, onClick = onClick).padding(horizontal = 16.dp, vertical = 13.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, color = if (ready) Color.White else HomeDim, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            Text(note, color = if (ready) Color(0xE6FFFFFF) else HomeDim, fontSize = 12.sp, lineHeight = 16.sp, modifier = Modifier.padding(top = 2.dp))
+        }
+        if (!ready) {
+            Text("Soon", color = HomeDim, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
         }
     }
 }
@@ -3004,190 +3060,3 @@ private fun ProfileRow(title: String, note: String, on: Boolean?, onClick: () ->
         }
     }
 }
-
-/** The library: ten drawings, each one ours, each drawn with paths and gradients rather than a picture. */
-private val StudioTemplates: List<StudioTemplate> = listOf(
-    StudioTemplate("Red Wave", "Ribbons of red on black") {
-        val w = size.width
-        val h = size.height
-        drawRect(Brush.linearGradient(listOf(Color(0xFF0A0A0C), Color(0xFF161014)), Offset(0f, 0f), Offset(w, h)))
-        for (i in 0 until 4) {
-            val t = i / 4f
-            val ribbon = Path().apply {
-                moveTo(-0.05f * w, (0.60f + t * 0.10f) * h)
-                cubicTo(0.28f * w, (0.06f + t * 0.12f) * h, 0.62f * w, (0.98f - t * 0.06f) * h, 1.05f * w, (0.28f + t * 0.14f) * h)
-                lineTo(1.05f * w, (0.40f + t * 0.14f) * h)
-                cubicTo(0.62f * w, (1.10f - t * 0.06f) * h, 0.28f * w, (0.18f + t * 0.12f) * h, -0.05f * w, (0.72f + t * 0.10f) * h)
-                close()
-            }
-            drawPath(
-                ribbon,
-                Brush.linearGradient(
-                    listOf(Color(0x00E8102F), Color(0xFF9E0A1E), Color(0xFFE8102F), Color(0x00E8102F)),
-                    Offset(0f, 0.75f * h),
-                    Offset(w, 0.25f * h),
-                ),
-            )
-        }
-    },
-    StudioTemplate("Bokeh", "Soft lights in the dark") {
-        val w = size.width
-        val h = size.height
-        drawRect(Brush.radialGradient(listOf(Color(0xFF1A1013), Color(0xFF08080A)), Offset(w * 0.5f, h * 0.5f), w * 0.8f))
-        val rnd = java.util.Random(17L)
-        for (i in 0 until 64) {
-            val cx = rnd.nextFloat() * w
-            val cy = rnd.nextFloat() * h
-            val r = (0.015f + rnd.nextFloat() * 0.075f) * w
-            val red = i % 4 == 0
-            drawCircle(if (red) Color(0x38E8102F) else Color(0x14FFFFFF), r, Offset(cx, cy))
-        }
-    },
-    StudioTemplate("Blueprint", "A grid and a red circle") {
-        val w = size.width
-        val h = size.height
-        drawRect(Color(0xFF0B1220))
-        val step = w / 16f
-        for (i in 0..16) {
-            val faint = if (i % 4 == 0) Color(0x553B6FB8) else Color(0x263B6FB8)
-            drawLine(faint, Offset(i * step, 0f), Offset(i * step, h), strokeWidth = if (i % 4 == 0) w * 0.003f else w * 0.0015f)
-            drawLine(faint, Offset(0f, i * step), Offset(w, i * step), strokeWidth = if (i % 4 == 0) w * 0.003f else w * 0.0015f)
-        }
-        drawCircle(HomeAccent, w * 0.26f, Offset(w * 0.5f, h * 0.5f), style = androidx.compose.ui.graphics.drawscope.Stroke(width = w * 0.012f))
-        drawLine(HomeAccent, Offset(w * 0.14f, h * 0.5f), Offset(w * 0.86f, h * 0.5f), strokeWidth = w * 0.006f)
-        drawLine(HomeAccent, Offset(w * 0.5f, h * 0.14f), Offset(w * 0.5f, h * 0.86f), strokeWidth = w * 0.006f)
-    },
-    StudioTemplate("Sunrise", "Ridges under a red sun") {
-        val w = size.width
-        val h = size.height
-        drawRect(Brush.verticalGradient(listOf(Color(0xFF1B0A10), Color(0xFFE8102F), Color(0xFFF7A08B)), 0f, h * 0.72f))
-        drawCircle(Color(0xFFFFE0D6), w * 0.13f, Offset(w * 0.5f, h * 0.6f))
-        val ridge = Path().apply {
-            moveTo(0f, h * 0.72f)
-            lineTo(w * 0.22f, h * 0.5f)
-            lineTo(w * 0.42f, h * 0.68f)
-            lineTo(w * 0.62f, h * 0.46f)
-            lineTo(w * 0.82f, h * 0.7f)
-            lineTo(w, h * 0.58f)
-            lineTo(w, h)
-            lineTo(0f, h)
-            close()
-        }
-        drawPath(ridge, Color(0xFF120C10))
-        val near = Path().apply {
-            moveTo(0f, h * 0.86f)
-            lineTo(w * 0.3f, h * 0.74f)
-            lineTo(w * 0.58f, h * 0.9f)
-            lineTo(w * 0.78f, h * 0.78f)
-            lineTo(w, h * 0.88f)
-            lineTo(w, h)
-            lineTo(0f, h)
-            close()
-        }
-        drawPath(near, Color(0xFF07060A))
-    },
-    StudioTemplate("Starfield", "Stars and one comet") {
-        val w = size.width
-        val h = size.height
-        drawRect(Brush.radialGradient(listOf(Color(0xFF141A2A), Color(0xFF05060A)), Offset(w * 0.7f, h * 0.3f), w))
-        val rnd = java.util.Random(3L)
-        for (i in 0 until 150) {
-            val cx = rnd.nextFloat() * w
-            val cy = rnd.nextFloat() * h
-            val r = (0.002f + rnd.nextFloat() * 0.005f) * w
-            drawCircle(Color(0xCCFFFFFF), r, Offset(cx, cy))
-        }
-        val tail = Path().apply {
-            moveTo(w * 0.18f, h * 0.82f)
-            cubicTo(w * 0.34f, h * 0.66f, w * 0.5f, h * 0.44f, w * 0.72f, h * 0.22f)
-        }
-        drawPath(tail, Brush.linearGradient(listOf(Color(0x00E8102F), Color(0xFFE8102F)), Offset(w * 0.18f, h * 0.82f), Offset(w * 0.72f, h * 0.22f)), style = androidx.compose.ui.graphics.drawscope.Stroke(width = w * 0.012f, cap = StrokeCap.Round))
-        drawCircle(Color(0xFFFFD9DE), w * 0.022f, Offset(w * 0.72f, h * 0.22f))
-    },
-    StudioTemplate("Mandala", "Rings of petals") {
-        val w = size.width
-        val h = size.height
-        drawRect(Color(0xFF0B0B0C))
-        val mid = Offset(w * 0.5f, h * 0.5f)
-        for (ring in 0 until 4) {
-            val radius = w * (0.12f + ring * 0.09f)
-            val petals = 8 + ring * 4
-            for (i in 0 until petals) {
-                val a = i * 2.0 * Math.PI / petals
-                val cx = mid.x + (kotlin.math.cos(a).toFloat() * radius)
-                val cy = mid.y + (kotlin.math.sin(a).toFloat() * radius)
-                drawCircle(if (ring % 2 == 0) Color(0xFFE8102F) else Color(0xFF6B6B75), w * 0.022f, Offset(cx, cy), style = androidx.compose.ui.graphics.drawscope.Stroke(width = w * 0.006f))
-            }
-        }
-        drawCircle(HomeAccent, w * 0.05f, mid)
-        drawCircle(Color(0xFF6B6B75), w * 0.32f, mid, style = androidx.compose.ui.graphics.drawscope.Stroke(width = w * 0.004f))
-    },
-    StudioTemplate("Stripes", "Red on black, leaning") {
-        val w = size.width
-        val h = size.height
-        drawRect(Color(0xFF0A0A0B))
-        var x = -h
-        var i = 0
-        while (x < w + h) {
-            if (i % 3 != 1) {
-                drawLine(if (i % 3 == 0) Color(0xFFE8102F) else Color(0xFF2A2A30), Offset(x, h), Offset(x + h, 0f), strokeWidth = w * 0.035f)
-            }
-            x += w * 0.085f
-            i++
-        }
-    },
-    StudioTemplate("Orbit", "A planet and its rings") {
-        val w = size.width
-        val h = size.height
-        drawRect(Brush.verticalGradient(listOf(Color(0xFF0C0C12), Color(0xFF1A0A10))))
-        val mid = Offset(w * 0.5f, h * 0.52f)
-        drawCircle(Brush.radialGradient(listOf(Color(0xFFE8102F), Color(0xFF5A0612)), mid, w * 0.3f), w * 0.24f, mid)
-        drawOval(
-            Color(0xFFB9B9C4), Offset(mid.x - w * 0.38f, mid.y - h * 0.12f), androidx.compose.ui.geometry.Size(w * 0.76f, h * 0.24f),
-            style = androidx.compose.ui.graphics.drawscope.Stroke(width = w * 0.012f),
-        )
-        drawOval(
-            Color(0x55FFFFFF), Offset(mid.x - w * 0.46f, mid.y - h * 0.17f), androidx.compose.ui.geometry.Size(w * 0.92f, h * 0.34f),
-            style = androidx.compose.ui.graphics.drawscope.Stroke(width = w * 0.006f),
-        )
-        drawCircle(Color(0xFFFFFFFF), w * 0.008f, Offset(w * 0.82f, h * 0.18f))
-        drawCircle(Color(0xCCFFFFFF), w * 0.005f, Offset(w * 0.16f, h * 0.3f))
-    },
-    StudioTemplate("Leaf", "A sprig, in line") {
-        val w = size.width
-        val h = size.height
-        drawRect(Color(0xFF0B0B0C))
-        val stem = Path().apply {
-            moveTo(w * 0.5f, h * 0.92f)
-            cubicTo(w * 0.46f, h * 0.6f, w * 0.52f, h * 0.34f, w * 0.5f, h * 0.08f)
-        }
-        drawPath(stem, Color(0xFFE8102F), style = androidx.compose.ui.graphics.drawscope.Stroke(width = w * 0.008f, cap = StrokeCap.Round))
-        for (i in 0 until 5) {
-            val t = 0.2f + i * 0.15f
-            val y = h * (0.9f - t * 0.8f)
-            val side = if (i % 2 == 0) -1f else 1f
-            val leaf = Path().apply {
-                moveTo(w * 0.5f, y)
-                cubicTo(w * (0.5f + side * 0.12f), y - h * 0.06f, w * (0.5f + side * 0.22f), y - h * 0.02f, w * (0.5f + side * 0.24f), y - h * 0.09f)
-                cubicTo(w * (0.5f + side * 0.18f), y - h * 0.16f, w * (0.5f + side * 0.07f), y - h * 0.12f, w * 0.5f, y)
-                close()
-            }
-            drawPath(leaf, Color(0xFF9A9AA6), style = androidx.compose.ui.graphics.drawscope.Stroke(width = w * 0.006f))
-        }
-    },
-    StudioTemplate("Chrome", "Arcs of polished grey") {
-        val w = size.width
-        val h = size.height
-        drawRect(Brush.linearGradient(listOf(Color(0xFF17171B), Color(0xFF2E2E36), Color(0xFF101014)), Offset(0f, 0f), Offset(w, h)))
-        for (i in 0 until 7) {
-            val inset = w * (0.06f + i * 0.055f)
-            drawArc(
-                Brush.linearGradient(listOf(Color(0xFFE7E7EE), Color(0xFF5A5A66)), Offset(inset, inset), Offset(w - inset, h - inset)),
-                180f, 150f, false,
-                Offset(inset, inset), androidx.compose.ui.geometry.Size(w - inset * 2f, h - inset * 2f),
-                style = androidx.compose.ui.graphics.drawscope.Stroke(width = w * 0.014f, cap = StrokeCap.Round),
-            )
-        }
-        drawCircle(HomeAccent, w * 0.035f, Offset(w * 0.76f, h * 0.76f))
-    },
-)
