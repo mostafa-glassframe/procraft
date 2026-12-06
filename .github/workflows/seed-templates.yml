@@ -1,0 +1,74 @@
+name: seed templates
+
+# One-time: unpacks the template pack committed under tools/template-pack into the app's
+# assets, cleans up the leftovers of the same push, then removes the pack and this workflow.
+on:
+  push:
+    paths:
+      - '.github/workflows/seed-templates.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  seed:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unpack the pack into the app's assets
+        run: |
+          set -euo pipefail
+          root=android/app/src/main/assets/templates
+          mkdir -p "$root"
+          python3 - <<'PY'
+          import base64, json, os
+          root = 'android/app/src/main/assets/templates'
+          src = 'tools/template-pack/pack-4.txt/pack-1.txt'
+          text = open(src, encoding='utf-8').read()
+          seen, good, bad = set(), 0, []
+          for line in text.split('\n'):
+              if '\t' not in line:
+                  continue
+              path, b64 = line.split('\t', 1)
+              if path in seen:
+                  continue
+              try:
+                  data = base64.b64decode(b64, validate=True)
+              except Exception:
+                  bad.append(path)
+                  continue
+              if path.endswith('.png') and not data.startswith(b'\x89PNG'):
+                  bad.append(path)
+                  continue
+              out = os.path.join(root, path)
+              os.makedirs(os.path.dirname(out), exist_ok=True)
+              open(out, 'wb').write(data)
+              seen.add(path)
+              good += 1
+          print('unpacked', good, 'files; skipped', bad)
+          # the two anime pieces with a drawn frame around the art: out of the library
+          drop = {'anime/anime-boy-glasses.png', 'anime/anime-girl-walking.png'}
+          manifest = json.load(open(os.path.join(root, 'templates.json'), encoding='utf-8'))
+          kept = [t for t in manifest['templates'] if t['file'] not in drop]
+          json.dump({'templates': kept}, open(os.path.join(root, 'templates.json'), 'w', encoding='utf-8'), indent=1, ensure_ascii=False)
+          print('templates in the manifest:', len(kept))
+          for gone in drop:
+              for p in (gone, gone.replace('.png', '-thumb.png')):
+                  f = os.path.join(root, p)
+                  if os.path.exists(f):
+                      os.remove(f)
+          PY
+          rm -rf tools/template-pack
+          rm -f tools/probe.txt
+          rm -rf 'android/app/src/main/java/io/github/artcraftandroid/procraft/ui/TemplateLibrary.kt'
+          rm -f .github/workflows/seed-templates.yml
+          git config user.name "procraft build"
+          git config user.email "build@users.noreply.github.com"
+          git add -A
+          git commit -m "Add the template pack to the app's assets"
+          git push
+      - name: Show what landed
+        run: |
+          find android/app/src/main/assets/templates -type f | wc -l
+          du -sh android/app/src/main/assets/templates
