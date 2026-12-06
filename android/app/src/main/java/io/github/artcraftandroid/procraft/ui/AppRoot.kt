@@ -719,6 +719,9 @@ private fun ScreensShown(vm: CanvasViewModel, keptClear: Clearance) {
                         Adjustment.CHROMATIC_ABERRATION -> ChromaticPanel(vm, Modifier)
                         Adjustment.PERSPECTIVE_BLUR -> PerspectivePanel(vm, Modifier)
                         Adjustment.LIQUIFY -> LiquifyPanel(vm, maxWidth, maxHeight, Modifier)
+                        // their control is their strength alone
+                        Adjustment.GAUSSIAN_BLUR, Adjustment.SHARPEN -> StrengthPanel(vm, modifier = Modifier)
+                        Adjustment.MOTION_BLUR -> StrengthPanel(vm, "Drag on the page to blur along the drag.", Modifier)
                         Adjustment.PLUGIN -> PluginFilterPanel(vm, Modifier)
                         else -> Unit
                     }
@@ -879,7 +882,7 @@ internal fun ImportTroubleAlert(vm: CanvasViewModel) {
 private val BottomPanels = setOf(
     Adjustment.HSB, Adjustment.COLOR_BALANCE, Adjustment.CURVES, Adjustment.GRADIENT_MAP, Adjustment.GLITCH, Adjustment.NOISE,
     Adjustment.BLOOM, Adjustment.HALFTONE, Adjustment.CHROMATIC_ABERRATION, Adjustment.PERSPECTIVE_BLUR, Adjustment.LIQUIFY,
-    Adjustment.PLUGIN,
+    Adjustment.GAUSSIAN_BLUR, Adjustment.MOTION_BLUR, Adjustment.SHARPEN, Adjustment.PLUGIN,
 )
 
 /**
