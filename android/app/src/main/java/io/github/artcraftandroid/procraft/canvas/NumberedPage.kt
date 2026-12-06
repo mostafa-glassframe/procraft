@@ -87,8 +87,8 @@ class NumberedPage(
          * [target] regions, each with the palette colour its neighbours do not use, and with the
          * widest point of every region found for its number.
          */
-        fun from(width: Int, height: Int, luminance: IntArray, target: Int = TARGET): NumberedPage {
-            val page = Numbering.split(width, height, luminance, target)
+        fun from(width: Int, height: Int, luminance: IntArray, target: Int = TARGET, touch: Int = 5): NumberedPage {
+            val page = Numbering.split(width, height, luminance, target, touch = touch)
             val (poles, radii) = widestPoints(width, height, page.labels, page.count)
             return NumberedPage(
                 width, height, page.labels, page.count, page.colours,
