@@ -44,12 +44,17 @@ import io.github.artcraftandroid.procraft.canvas.DocumentScan
 import java.io.File
 import kotlinx.coroutines.launch
 
-/** A page on its way in: the shot, the file the squared page is written to, and whose layer it goes on. */
+/**
+ * A page on its way in: the shot, the file the squared page is written to, whose layer it goes on, and
+ * whether it opens as a project of its own (the Projects screen's camera) rather than going in the
+ * artwork open now (Insert > Scan a page).
+ */
 internal class ScanJob(
     val shot: File,
     val page: File,
     val privately: Boolean,
     val corners: FloatArray,
+    val newProject: Boolean = false,
 )
 
 /** The page being lined up, while it is. */
@@ -58,8 +63,8 @@ internal object ScanAsk {
     val job = androidx.compose.runtime.mutableStateOf<ScanJob?>(null)
 
     /** [shot] on its way in: lined up from the corners the page was found with, then squared up. */
-    fun start(shot: File, page: File, privately: Boolean) {
-        job.value = ScanJob(shot, page, privately, DocumentScan.cornersOf(shot))
+    fun start(shot: File, page: File, privately: Boolean, newProject: Boolean = false) {
+        job.value = ScanJob(shot, page, privately, DocumentScan.cornersOf(shot), newProject)
     }
 }
 
@@ -78,7 +83,8 @@ fun ScanAdjust(vm: CanvasViewModel) {
         LaunchedEffect(job) {
             ScanAsk.job.value = null
             runCatching {
-                vm.insertPicture(FileProvider.getUriForFile(context, context.packageName + ".files", job.shot), job.privately)
+                val uri = FileProvider.getUriForFile(context, context.packageName + ".files", job.shot)
+                if (job.newProject) vm.newFromPicture(uri) else vm.insertPicture(uri, job.privately)
             }
         }
         return
@@ -205,7 +211,8 @@ fun ScanAdjust(vm: CanvasViewModel) {
                             }
                             val out = if (made) job.page else job.shot
                             runCatching {
-                                vm.insertPicture(FileProvider.getUriForFile(context, context.packageName + ".files", out), job.privately)
+                                val uri = FileProvider.getUriForFile(context, context.packageName + ".files", out)
+                                if (job.newProject) vm.newFromPicture(uri) else vm.insertPicture(uri, job.privately)
                             }
                             ScanAsk.job.value = null
                         }
