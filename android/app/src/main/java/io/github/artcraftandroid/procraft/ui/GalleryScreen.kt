@@ -956,9 +956,12 @@ fun GalleryScreen(vm: CanvasViewModel) {
         val shotUri = remember {
             androidx.core.content.FileProvider.getUriForFile(cameraContext, cameraContext.packageName + ".files", shotFile)
         }
+        // the shot is lined up on its corners before it opens, as a page scanned into a new project:
+        // the same scanner Insert > Scan a page uses, and the same squared-up page at the end of it
+        val scanPage = remember { java.io.File(shotDir, "scan-page.jpg") }
         val shoot = androidx.activity.compose.rememberLauncherForActivityResult(
             androidx.activity.result.contract.ActivityResultContracts.TakePicture(),
-        ) { taken -> if (taken) vm.newFromPicture(shotUri) }
+        ) { taken -> if (taken) ScanAsk.start(shotFile, scanPage, false, newProject = true) }
         val askCamera = androidx.activity.compose.rememberLauncherForActivityResult(
             androidx.activity.result.contract.ActivityResultContracts.RequestPermission(),
         ) { granted ->
@@ -989,7 +992,7 @@ fun GalleryScreen(vm: CanvasViewModel) {
                 },
             contentAlignment = Alignment.Center,
         ) {
-            HomeGlyph("camera", Color.White, 26.dp)
+            HomeGlyph("scan", Color.White, 26.dp)
         }
         // the bar under every page, with its own room kept clear under them: nothing scrolls behind it
         StudioBar(tab, { tab = it }, Modifier.align(Alignment.BottomCenter))
@@ -2927,6 +2930,31 @@ internal fun HomeGlyph(kind: String, tint: Color, box: Dp) {
                 drawLine(tint, Offset(10.6f * u, 4.6f * u), Offset(13.4f * u, 4.6f * u), strokeWidth = 1.9f * u, cap = StrokeCap.Round)
                 drawLine(tint, Offset(13.4f * u, 4.6f * u), Offset(14.6f * u, 7.4f * u), strokeWidth = 1.9f * u, cap = StrokeCap.Round)
                 drawCircle(tint, radius = 4.1f * u, center = Offset(12f * u, 13.5f * u), style = stroke)
+            }
+            "scan" -> {
+                // a page being taken in: its four corners bracketed, the sheet inside, and the line
+                // the scan reads across it
+                val corners = listOf(
+                    Offset(4.6f, 9.4f) to Offset(4.6f, 4.6f),
+                    Offset(4.6f, 4.6f) to Offset(9.4f, 4.6f),
+                    Offset(14.6f, 4.6f) to Offset(19.4f, 4.6f),
+                    Offset(19.4f, 4.6f) to Offset(19.4f, 9.4f),
+                    Offset(19.4f, 14.6f) to Offset(19.4f, 19.4f),
+                    Offset(19.4f, 19.4f) to Offset(14.6f, 19.4f),
+                    Offset(9.4f, 19.4f) to Offset(4.6f, 19.4f),
+                    Offset(4.6f, 19.4f) to Offset(4.6f, 14.6f),
+                )
+                for ((a, b) in corners) {
+                    drawLine(tint, Offset(a.x * u, a.y * u), Offset(b.x * u, b.y * u), strokeWidth = 1.9f * u, cap = StrokeCap.Round)
+                }
+                drawRoundRect(
+                    tint,
+                    topLeft = Offset(8.2f * u, 8.2f * u),
+                    size = androidx.compose.ui.geometry.Size(7.6f * u, 7.6f * u),
+                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(1.3f * u),
+                    style = stroke,
+                )
+                drawLine(tint, Offset(9.9f * u, 12f * u), Offset(14.1f * u, 12f * u), strokeWidth = 1.5f * u, cap = StrokeCap.Round)
             }
             "plus" -> {
                 drawLine(tint, Offset(12f * u, 3.5f * u), Offset(12f * u, 20.5f * u), strokeWidth = 2.6f * u, cap = StrokeCap.Round)
