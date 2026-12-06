@@ -225,7 +225,7 @@ fun TopBar(vm: CanvasViewModel, modifier: Modifier = Modifier, drop: Dp = 0.dp) 
                     Modifier.size(30.dp).clip(CircleShape).tap { BarMore.open.value = !more },
                     contentAlignment = Alignment.Center,
                 ) {
-                    BarTile(lit = if (more) 1f else 0f, k = 0.82f) {
+                    BarTile(lit = if (more) 1f else 0f, k = 0.82f, width = 30.dp) {
                         Icon(
                             MaterialSymbols.ExpandMore,
                             contentDescription = if (more) "Hide the other tools" else "Show the other tools",
@@ -388,6 +388,9 @@ private fun ToolButtons(vm: CanvasViewModel, fit: Pc.BarFit, upright: Boolean) {
     ColorButton(vm, fit.button, upright)
 }
 
+/** How much narrower a bar button's tile is drawn than the button, so two side by side never touch. */
+private val BarTileGap = 4.dp
+
 /** The tab on the side bar's edge: how far out of the bar it stands, how tall it is, and how round its outer corners. */
 private val SideTabOut = 24.dp
 private val SideTabTall = 48.dp
@@ -479,13 +482,14 @@ fun TopBarHalf(vm: CanvasViewModel, left: Boolean, upright: Boolean, barWidth: D
 /**
  * A bar button's tile: a dark rounded square the glyph sits in, with the accent coming up off its
  * lower edge, so a white glyph reads wherever the bar's glass is. [lit] is the panel-open highlight,
- * 0 to 1; [k] scales it with the bar.
+ * 0 to 1; [k] scales it with the bar; it is drawn [BarTileGap] narrower than its [width], so the tiles
+ * of two buttons side by side keep a gap at every bar size (as narrow as they get, they used to touch).
  */
 @Composable
-private fun BarTile(lit: Float, k: Float, content: @Composable () -> Unit) {
+private fun BarTile(lit: Float, k: Float, width: Dp, content: @Composable () -> Unit) {
     val shape = RoundedCornerShape(10.dp)
     Box(
-        Modifier.size(Pc.BarTileSize * k).clip(shape)
+        Modifier.size(minOf(Pc.BarTileSize * k, width - BarTileGap)).clip(shape)
             .background(Pc.BarTile)
             .background(
                 Brush.verticalGradient(
@@ -519,7 +523,7 @@ private fun ActionButton(
         else -> Modifier.tap(onClick = onClick)
     }
     Box(Modifier.buttonSize(width, upright).then(touch), contentAlignment = Alignment.Center) {
-        BarTile(lit = lit, k = k) {
+        BarTile(lit = lit, k = k, width = width) {
             // the glyph is drawn in a 24 frame, shown [glyph] across; dimmed with nothing to do
             val ink = if (enabled) lerp(Pc.BarTileGlyph, Color.White, lit) else Pc.BarTileGlyph.copy(alpha = 0.34f)
             Icon(icon, contentDescription = label.takeIf { enabled }, tint = ink, modifier = Modifier.requiredSize(glyph * k))
@@ -542,7 +546,7 @@ private fun ToolButton(icon: ImageVector, label: String, width: Dp, selected: Bo
     Box(Modifier.buttonSize(width, upright).then(touch), contentAlignment = Alignment.Center) {
         // a 24 frame shown 20 across in its tile (the brush in the colour it paints with)
         val glyph = lerp(tint ?: Pc.BarTileGlyph, Color.White, lit)
-        BarTile(lit = lit, k = Pc.barGlyphScale(width)) {
+        BarTile(lit = lit, k = Pc.barGlyphScale(width), width = width) {
             Icon(icon, contentDescription = label, tint = glyph, modifier = Modifier.requiredSize(Pc.BarTileGlyphSize * Pc.barGlyphScale(width)))
         }
     }
