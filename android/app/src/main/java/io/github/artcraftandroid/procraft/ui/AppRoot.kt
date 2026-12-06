@@ -190,6 +190,8 @@ private fun ScreensShown(vm: CanvasViewModel, keptClear: Clearance) {
             AndroidView(factory = { CanvasSurfaceView(it, vm) }, modifier = Modifier.fillMaxSize())
             // the drawing guide is the canvas's: under every bar and panel
             GuideOverlay(vm)
+            NumberedNumbers(vm)
+            NumberedLegendAt(vm)
             if (vm.transforming) TransformOverlay(vm)
             if (vm.selecting) SelectionOverlay(vm, Pc.barShown)
             vm.picking?.let { pick ->
