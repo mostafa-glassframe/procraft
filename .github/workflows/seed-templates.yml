@@ -59,8 +59,7 @@ jobs:
                   if os.path.exists(f):
                       os.remove(f)
           PY
-          rm -rf tools/template-pack
-          rm -f tools/probe.txt
+          rm -rf tools/template-pack tools/probe.txt
           rm -rf 'android/app/src/main/java/io/github/artcraftandroid/procraft/ui/TemplateLibrary.kt'
           rm -f .github/workflows/seed-templates.yml
           git config user.name "procraft build"
