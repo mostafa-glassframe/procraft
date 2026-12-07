@@ -488,7 +488,7 @@ impl CanvasSession {
             // the step made, so undo and redo of it can go back to editing this text
             st.flush();
             if let Some(step) = st.canvas.as_deref().and_then(procraft_gpu::Canvas::undo_step) {
-                st.text_steps.push((step, layer));
+                st.text_steps.push((step, layer, new));
                 let over = st.text_steps.len().saturating_sub(TEXT_STEPS_KEPT);
                 st.text_steps.drain(..over);
             }
@@ -498,14 +498,19 @@ impl CanvasSession {
     }
 
     /// The text layer undo would take back to editing first: the next step undone is a finished
-    /// text edit, its layer still text. None while text is being edited.
+    /// edit of a text already there, its layer still text. None while text is being edited, and
+    /// none when the next step made the text - undoing that one takes it away rather than
+    /// opening it again.
     pub fn text_undo_layer(&self) -> Option<u64> {
         let st = self.shared.lock();
         if st.text_edit.is_some() {
             return None;
         }
         let step = st.canvas.as_ref()?.undo_step()?;
-        let layer = st.text_steps.iter().rev().find(|(s, _)| *s == step)?.1;
+        let (layer, made) = st.text_steps.iter().rev().find(|(s, _, _)| *s == step).map(|(_, l, n)| (*l, *n))?;
+        if made {
+            return None;
+        }
         st.doc.layer(layer).filter(|l| l.text.is_some() && !st.doc.is_locked(layer)).map(|_| layer.0)
     }
 
@@ -514,7 +519,7 @@ impl CanvasSession {
     pub fn text_redo_layer(&self) -> Option<u64> {
         let st = self.shared.lock();
         let step = st.canvas.as_ref()?.redo_step()?;
-        st.text_steps.iter().rev().find(|(s, _)| *s == step).map(|(_, l)| l.0)
+        st.text_steps.iter().rev().find(|(s, _, _)| *s == step).map(|(_, l, _)| l.0)
     }
 
     /// The text layer being edited, if any.
@@ -842,7 +847,8 @@ mod tests {
         s.text_end(true);
         assert_eq!(s.text_box_undo(), None);
         assert_eq!(s.layer_text(id).map(|t| (t.x, t.width)), Some((110.0, 250.0)));
-        assert_eq!(s.text_undo_layer(), Some(id));
+        // the step made this text, so undo takes it away rather than opening it again
+        assert_eq!(s.text_undo_layer(), None);
         assert_eq!(s.undo().as_deref(), Some("Text editing"));
         assert!(s.layer_text(id).is_none());
         // no side to drag with nothing edited
