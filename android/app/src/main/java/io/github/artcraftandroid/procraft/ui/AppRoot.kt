@@ -721,7 +721,7 @@ private fun ScreensShown(vm: CanvasViewModel, keptClear: Clearance) {
                         Adjustment.LIQUIFY -> LiquifyPanel(vm, maxWidth, maxHeight, Modifier)
                         // their control is their strength alone
                         Adjustment.GAUSSIAN_BLUR, Adjustment.SHARPEN -> StrengthPanel(vm, modifier = Modifier)
-                        Adjustment.MOTION_BLUR -> StrengthPanel(vm, "Drag on the page to blur along the drag.", Modifier)
+                        Adjustment.MOTION_BLUR -> MotionBlurPanel(vm, Modifier)
                         Adjustment.PLUGIN -> PluginFilterPanel(vm, Modifier)
                         else -> Unit
                     }
