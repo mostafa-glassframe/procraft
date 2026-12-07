@@ -1015,7 +1015,9 @@ fun GalleryScreen(vm: CanvasViewModel) {
         // above the bar, at the far end: a shot into a new project. It stands aside while something is
         // open over the corner it sits in - the new-canvas list, the custom canvas sheet, the paper
         // question, the artwork preview - so it can never land on the last row of what is open
-        val overTheButton = newCanvas || vm.customCanvasOpen || paperFor != null || previewing != null
+        // and it is not there at all on the other pages: the home is the one page it belongs to, so it
+        // can never sit on a template, a project or a profile row
+        val overTheButton = newCanvas || vm.customCanvasOpen || paperFor != null || previewing != null || tab != TAB_HOME
         if (!overTheButton) Box(
             Modifier.align(Alignment.BottomEnd).padding(end = 20.dp, bottom = StudioBarRoom + 6.dp)
                 .shadow(10.dp, CircleShape)
@@ -2536,6 +2538,9 @@ private val StudioBarWidest = 560.dp
 private val StudioBarGap = 14.dp
 private val StudioBarRoom = StudioBarHeight + StudioBarGap + 14.dp
 
+/** Room the camera button keeps at the foot of the home's cards, so its last row never sits under it. */
+private val CameraRoom = 62.dp
+
 /** The four pages the bar switches between: the home, the projects, the templates and the profile. */
 private const val TAB_HOME = 0
 private const val TAB_PROJECTS = 1
@@ -2647,7 +2652,7 @@ private fun HomePage(
         LazyVerticalGrid(
             columns = GridCells.Fixed(2),
             modifier = Modifier.fillMaxWidth().weight(1f),
-            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 12.dp, bottom = StudioBarRoom),
+            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 12.dp, bottom = StudioBarRoom + CameraRoom),
             horizontalArrangement = Arrangement.spacedBy(14.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
@@ -3062,6 +3067,13 @@ private fun TemplatesPage(vm: CanvasViewModel) {
     val templates = remember(context) { TemplateLibrary.all(context) }
     val shelves = remember(templates) { TemplateLibrary.shelves(templates) }
     var shelf by remember { mutableStateOf(shelves.firstOrNull() ?: "All") }
+    // the shelves side by side: the cards slide from one to the next under the finger, the chips
+    // follow them and a chip tap moves them, so the two are one state; each shelf keeps its place
+    val pager = androidx.compose.foundation.pager.rememberPagerState(pageCount = { shelves.size })
+    val shelfGrids = remember { mutableMapOf<String, androidx.compose.foundation.lazy.grid.LazyGridState>() }
+    LaunchedEffect(pager.currentPage) {
+        shelves.getOrNull(pager.currentPage)?.let { if (it != shelf) shelf = it }
+    }
     // the one waiting on Plain or Numbered, and the one being opened
     var choosing by remember { mutableStateOf<StudioTemplate?>(null) }
     var making by remember { mutableStateOf<String?>(null) }
@@ -3083,7 +3095,10 @@ private fun TemplatesPage(vm: CanvasViewModel) {
                     val on = each == shelf
                     Box(
                         Modifier.clip(CircleShape).background(if (on) HomeAccent else HomeCard)
-                            .clickable { shelf = each }.padding(horizontal = 16.dp, vertical = 9.dp),
+                            .clickable {
+                                shelf = each
+                                scope.launch { pager.animateScrollToPage(shelves.indexOf(each)) }
+                            }.padding(horizontal = 16.dp, vertical = 9.dp),
                     ) {
                         Text(
                             TemplateLibrary.shelfName(each),
@@ -3093,7 +3108,15 @@ private fun TemplatesPage(vm: CanvasViewModel) {
                     }
                 }
             }
-            val shown = if (shelf == "All") templates else templates.filter { it.category == shelf }
+            // where on the shelves he is, under the chips
+            Row(Modifier.fillMaxWidth().padding(top = 9.dp), horizontalArrangement = Arrangement.Center) {
+                for (i in shelves.indices) {
+                    Box(
+                        Modifier.padding(horizontal = 3.dp).size(if (i == pager.currentPage) 7.dp else 5.dp)
+                            .clip(CircleShape).background(if (i == pager.currentPage) HomeAccent else HomeDim.copy(alpha = 0.4f)),
+                    )
+                }
+            }
             // two cells on a phone, more across a tablet, so the pages stay a size he can read
             val cells = when {
                 androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 1000 -> 5
@@ -3101,9 +3124,17 @@ private fun TemplatesPage(vm: CanvasViewModel) {
                 androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 600 -> 3
                 else -> 2
             }
-            LazyVerticalGrid(
-                columns = GridCells.Fixed(cells),
+            androidx.compose.foundation.pager.HorizontalPager(
+                state = pager,
                 modifier = Modifier.fillMaxWidth().weight(1f),
+                key = { page -> shelves.getOrNull(page) ?: page.toString() },
+            ) { page ->
+            val each = shelves.getOrNull(page) ?: return@HorizontalPager
+            val shown = if (each == "All") templates else templates.filter { it.category == each }
+            LazyVerticalGrid(
+                state = shelfGrids.getOrPut(each) { androidx.compose.foundation.lazy.grid.LazyGridState() },
+                columns = GridCells.Fixed(cells),
+                modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 16.dp, bottom = StudioBarRoom),
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -3134,6 +3165,7 @@ private fun TemplatesPage(vm: CanvasViewModel) {
                         Text(t.name, color = HomeInk, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 9.dp))
                     }
                 }
+            }
             }
         }
         // plain, or numbered: the second one says it is not built rather than opening something broken
