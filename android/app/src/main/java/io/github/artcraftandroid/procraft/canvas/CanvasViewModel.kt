@@ -5671,7 +5671,7 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
     val numberedFill = androidx.compose.runtime.mutableStateMapOf<Int, Long>()
 
     /** How a template's picture sits on the page's grid: its pixels per page pixel, and where the canvas holds it. */
-    private class NumberedPlace(val block: Int, val scale: Float, val originX: Float, val originY: Float)
+
 
     private var numberedPlace: NumberedPlace? = null
 
