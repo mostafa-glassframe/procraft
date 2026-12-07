@@ -22,14 +22,33 @@ class NumberedPage(
     val poles: FloatArray,
     /** How wide each region is at its number, in page pixels; entry 0 is unused. */
     val radii: FloatArray,
+    /**
+     * The colour each region is filled with, as 0xRRGGBB; entry 0 is unused. A page keeps its own
+     * colours, so a palette that changes later never recolours a page already saved. 0 means the
+     * page has none of its own and [colours] is read against [Numbering.palette].
+     */
+    val argb: IntArray = IntArray(count + 1),
 ) {
     /** The region under page pixel ([x], [y]), or 0 for ink, paper, or off the page. */
     fun regionAt(x: Int, y: Int): Int =
         if (x < 0 || y < 0 || x >= width || y >= height) 0 else labels[y * width + x]
 
     /** The colour a region is filled with, as 0xRRGGBB, or null where there is no such region. */
-    fun colourOf(region: Int): Int? =
-        if (region <= 0 || region > count) null else Numbering.palette[colours[region]]
+    fun colourOf(region: Int): Int? {
+        if (region <= 0 || region > count) return null
+        val own = argb.getOrElse(region) { 0 }
+        return if (own != 0) own else Numbering.palette.getOrNull(colours[region])
+    }
+
+    /** The colour the page gives number [index] + 1: the first region carrying it, or the palette's. */
+    fun colourOfNumber(index: Int): Int? {
+        for (r in 1..count) {
+            if (colours[r] != index) continue
+            val own = argb.getOrElse(r) { 0 }
+            return if (own != 0) own else Numbering.palette.getOrNull(index)
+        }
+        return Numbering.palette.getOrNull(index)
+    }
 
     /** How many regions are done. */
     fun done(): Int {
@@ -55,6 +74,11 @@ class NumberedPage(
         for (r in 1..count) {
             if (r > 1) sb.append(',')
             sb.append(colours[r])
+        }
+        sb.append("],\"argb\":[")
+        for (r in 1..count) {
+            if (r > 1) sb.append(',')
+            sb.append(colourOf(r) ?: 0)
         }
         sb.append("],\"filled\":[")
         for (r in 1..count) {
@@ -90,9 +114,10 @@ class NumberedPage(
         fun from(width: Int, height: Int, luminance: IntArray, target: Int = TARGET, touch: Int = 5): NumberedPage {
             val page = Numbering.split(width, height, luminance, target, touch = touch)
             val (poles, radii) = widestPoints(width, height, page.labels, page.count)
+            val argb = IntArray(page.count + 1) { r -> if (r == 0) 0 else Numbering.palette.getOrElse(page.colours[r]) { 0 } }
             return NumberedPage(
                 width, height, page.labels, page.count, page.colours,
-                BooleanArray(page.count + 1), poles, radii,
+                BooleanArray(page.count + 1), poles, radii, argb,
             )
         }
 
@@ -106,6 +131,14 @@ class NumberedPage(
                 val colours = IntArray(count + 1)
                 val c = o.getJSONArray("colours")
                 for (r in 1..count) colours[r] = c.getInt(r - 1)
+                val argb = IntArray(count + 1)
+                val own = o.optJSONArray("argb")
+                if (own != null) {
+                    for (r in 1..count) argb[r] = if (r - 1 < own.length()) own.getInt(r - 1) else 0
+                } else {
+                    // saved before a page kept its own colours: the palette it was numbered from
+                    for (r in 1..count) argb[r] = Numbering.legacyPalette.getOrElse(colours[r]) { 0 }
+                }
                 val filled = BooleanArray(count + 1)
                 val f = o.getJSONArray("filled")
                 for (r in 1..count) filled[r] = f.getInt(r - 1) != 0
@@ -122,7 +155,7 @@ class NumberedPage(
                 }
                 if (at != labels.size) null else {
                     val (poles, radii) = widestPoints(width, height, labels, count)
-                    NumberedPage(width, height, labels, count, colours, filled, poles, radii)
+                    NumberedPage(width, height, labels, count, colours, filled, poles, radii, argb)
                 }
             } catch (e: Exception) {
                 null
