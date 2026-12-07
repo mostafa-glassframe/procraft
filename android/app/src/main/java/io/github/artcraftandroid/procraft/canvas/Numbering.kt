@@ -11,20 +11,50 @@ package io.github.artcraftandroid.procraft.canvas
 object Numbering {
 
     /**
-     * The colours every page numbers from, the same for every template, in the order the palette
-     * legend reads. The first sixteen are the ones the app shipped with: a page saved then keeps
-     * its numbers and its colours, so colours are only ever added after them, never moved.
+     * The colours every page numbers from, in family order. A family is two to four steps of one
+     * material from its light step to its dark one, and every family sits on the same lightness
+     * ladder, so a blue and an orange meet at a known value instead of at a random one. The order
+     * is the order the legend reads: neutral, earth, red, orange, yellow, green, teal, blue,
+     * violet, pink.
      */
     val palette = intArrayOf(
+        0xFFECE8E0.toInt(), 0xFFA4A09B.toInt(), 0xFF524A44.toInt(), // neutral: paper, stone, ink
+        0xFFEAD1AB.toInt(), 0xFFCC9D6D.toInt(), 0xFF8F5C41.toInt(), // earth: sand, clay, bark
+        0xFFFCADA5.toInt(), 0xFFD65E52.toInt(), 0xFF8C3A41.toInt(), // red: blush, red, wine
+        0xFFFFC9A6.toInt(), 0xFFF18249.toInt(), // orange: peach, orange
+        0xFFF5E78F.toInt(), 0xFFE3B62D.toInt(), // yellow: butter, gold
+        0xFFC1D6A7.toInt(), 0xFF7EB674.toInt(), 0xFF3E8B5B.toInt(), 0xFF18604B.toInt(), // green: sage, leaf, forest, pine
+        0xFFA3E6E5.toInt(), 0xFF3DB0B8.toInt(), 0xFF007381.toInt(), // teal: aqua, teal, deep teal
+        0xFF8DC8ED.toInt(), 0xFF508FD1.toInt(), 0xFF3A4F81.toInt(), // blue: sky, azure, navy
+        0xFFDEBAEA.toInt(), 0xFF9379C6.toInt(), 0xFF744A7C.toInt(), // violet: lilac, violet, plum
+        0xFFFFCDDC.toInt(), 0xFFE97EB1.toInt(), // pink: pale pink, rose
+    )
+
+    /**
+     * The palette pages were numbered from before [palette] became families, kept only to read a
+     * page saved then: such a page holds palette indices and no colours of its own, and resolving
+     * them here is what makes it open looking exactly as it did. Never edit this, and never use it
+     * for anything else: changing one value silently recolours his saved work.
+     */
+    val legacyPalette = intArrayOf(
         0xFFD64550.toInt(), 0xFFE8892B.toInt(), 0xFFF2C14E.toInt(), 0xFF8FBF5A.toInt(),
         0xFF3FA796.toInt(), 0xFF4A90D9.toInt(), 0xFF7B6FD0.toInt(), 0xFFC86FC9.toInt(),
         0xFFB07C5A.toInt(), 0xFF9AA5B1.toInt(), 0xFFF2A0B5.toInt(), 0xFF5C6B73.toInt(),
         0xFF2F6B4F.toInt(), 0xFFE0D24A.toInt(), 0xFF8E5BA6.toInt(), 0xFF3B7D8C.toInt(),
-        // the twelve added after them: deep and pale against the sixteen's middle tones
         0xFF8C2F39.toInt(), 0xFFF7DCC0.toInt(), 0xFF25406B.toInt(), 0xFFA8D8F0.toInt(),
         0xFF6B4A2F.toInt(), 0xFFC9E07A.toInt(), 0xFF5A2E52.toInt(), 0xFFF2B49B.toInt(),
         0xFF9BE0C8.toInt(), 0xFF4B5A2F.toInt(), 0xFFD0A8F0.toInt(), 0xFF2A2F3A.toInt(),
     )
+
+    /** Which family each colour in [palette] belongs to, in its order; 0 is the neutral. */
+    private val FAMILY = intArrayOf(
+        0, 0, 0, 1, 1, 1, 2, 2, 2, 3, 3, 4, 4, 5, 5, 5, 5, 6, 6, 6, 7, 7, 7, 8, 8, 8, 9, 9,
+    )
+
+    /** The families that have a hue, which the page's key family is picked from. */
+    private val CHROMATIC = intArrayOf(1, 2, 3, 4, 5, 6, 7, 8, 9)
+
+    private const val NEUTRAL = 0
 
     /** How far apart two regions can be, in pixels, and still count as touching across the ink. */
     private const val TOUCH = 18
@@ -179,8 +209,24 @@ object Numbering {
         }
         for (b in border) live.remove(b)
 
-        // numbered by size, the biggest first
-        val order = live.entries.sortedByDescending { it.value }.map { it.key }
+        // numbered by size, the biggest first, then by where a region starts, so the same page
+        // always numbers the same way
+        val top = HashMap<Int, Int>()
+        val left = HashMap<Int, Int>()
+        for (y in 0 until height) {
+            for (x in 0 until width) {
+                val l = labels[y * width + x]
+                if (l == 0 || !live.containsKey(l) || top.containsKey(l)) continue
+                top[l] = y
+                left[l] = x
+            }
+        }
+        val order = live.keys.sortedWith(
+            compareByDescending<Int> { live[it] ?: 0 }
+                .thenBy { top[it] ?: 0 }
+                .thenBy { left[it] ?: 0 }
+                .thenBy { it }
+        )
         val remap = HashMap<Int, Int>()
         order.forEachIndexed { index, l -> remap[l] = index + 1 }
         val out = IntArray(n)
@@ -191,12 +237,28 @@ object Numbering {
         val count = order.size
         if (count == 0) return Page(width, height, out, 0, IntArray(1), arrayOf(IntArray(0)))
 
-        // what touches what: regions that come within the ink's width of each other
-        val neighbours = Array(count + 1) { HashSet<Int>() }
+        // how big each region is, and where its middle is: the order colours go in, and the light
+        val areas = IntArray(count + 1)
+        val sumX = DoubleArray(count + 1)
+        val sumY = DoubleArray(count + 1)
+        for (y in 0 until height) {
+            for (x in 0 until width) {
+                val r = out[y * width + x]
+                if (r == 0) continue
+                areas[r] += 1
+                sumX[r] += x
+                sumY[r] += y
+            }
+        }
+
+        // what touches what, and how much of each region's edge it shares with the other: regions
+        // that come within the ink's width of each other
+        val side = count + 1
+        val shared = IntArray(side * side)
         fun pair(a: Int, b: Int) {
             if (a != 0 && b != 0 && a != b) {
-                neighbours[a].add(b)
-                neighbours[b].add(a)
+                shared[a * side + b] += 1
+                shared[b * side + a] += 1
             }
         }
         for (y in 0 until height) {
@@ -210,27 +272,285 @@ object Numbering {
             }
         }
 
-        // colours: the busiest region first, each taking the palette colour its neighbours use least
-        val colour = IntArray(count + 1) { -1 }
-        val spread = IntArray(palette.size)
-        val busiest = (1..count).sortedByDescending { neighbours[it].size }
-        for (r in busiest) {
-            val taken = HashSet<Int>()
-            for (nb in neighbours[r]) if (colour[nb] >= 0) taken.add(colour[nb])
-            var pick = -1
-            var best = Int.MAX_VALUE
+        // the page's own key, from its own picture: the family it leans on is the same every time
+        // this template is numbered, and differs between templates
+        var key = 1125899906842597L
+        for (v in luminance) key = 31L * key + v
+        key = 31L * key + width
+        key = 31L * key + height
+        val keyFamily = CHROMATIC[(((key % CHROMATIC.size) + CHROMATIC.size) % CHROMATIC.size).toInt()]
+
+        val colour = coloursFor(count, areas, shared, sumX, sumY, keyFamily)
+        val neighbours = Array(count + 1) { r ->
+            (1..count).filter { m -> shared[r * side + m] > 0 }.toIntArray()
+        }
+        return Page(width, height, out, count, colour, neighbours)
+    }
+
+    // ---- the colours a page's numbers take ------------------------------------------------------
+
+    /** A colour of [palette] as the rule sees it: where it sits on the ladder, and in its family. */
+    private class Look(val l: Double, val c: Double, val h: Double, val family: Int, val step: Int)
+
+    private val looks: Array<Look> = run {
+        val steps = IntArray(palette.size)
+        val seen = HashMap<Int, Int>()
+        for (i in palette.indices) {
+            val f = FAMILY[i]
+            val n = seen[f] ?: 0
+            steps[i] = n
+            seen[f] = n + 1
+        }
+        Array(palette.size) { i ->
+            val lab = lab(palette[i])
+            val c = Math.hypot(lab[1], lab[2])
+            var h = Math.toDegrees(Math.atan2(lab[2], lab[1]))
+            if (h < 0) h += 360.0
+            Look(lab[0], c, h, FAMILY[i], steps[i])
+        }
+    }
+
+    private val labs: Array<DoubleArray> = Array(palette.size) { lab(palette[it]) }
+
+    /** How far apart every two colours are, by CIE00: the one table the rule reads. */
+    private val apart: Array<DoubleArray> = Array(palette.size) { i ->
+        DoubleArray(palette.size) { j -> if (i == j) 0.0 else deltaE00(labs[i], labs[j]) }
+    }
+
+    /** How many steps each family has. */
+    private val familySize: IntArray = IntArray(10) { f -> FAMILY.count { it == f } }
+
+    /** [argb] as CIELAB under D65. */
+    private fun lab(argb: Int): DoubleArray {
+        fun lin(v: Int): Double {
+            val s = v / 255.0
+            return if (s <= 0.04045) s / 12.92 else Math.pow((s + 0.055) / 1.055, 2.4)
+        }
+        val r = lin((argb shr 16) and 0xFF)
+        val g = lin((argb shr 8) and 0xFF)
+        val b = lin(argb and 0xFF)
+        val x = (0.4124564 * r + 0.3575761 * g + 0.1804375 * b) / 0.95047
+        val y = 0.2126729 * r + 0.7151522 * g + 0.0721750 * b
+        val z = (0.0193339 * r + 0.1191920 * g + 0.9503041 * b) / 1.08883
+        fun f(t: Double) = if (t > 216.0 / 24389.0) Math.cbrt(t) else 841.0 / 108.0 * t + 4.0 / 29.0
+        val fx = f(x)
+        val fy = f(y)
+        val fz = f(z)
+        return doubleArrayOf(116.0 * fy - 16.0, 500.0 * (fx - fy), 200.0 * (fy - fz))
+    }
+
+    /** The CIE00 distance between two Lab colours (Sharma's form of the 2000 formula). */
+    private fun deltaE00(a: DoubleArray, b: DoubleArray): Double {
+        val c1 = Math.hypot(a[1], a[2])
+        val c2 = Math.hypot(b[1], b[2])
+        val cbar = (c1 + c2) / 2.0
+        val c7 = Math.pow(cbar, 7.0)
+        val g = 0.5 * (1.0 - Math.sqrt(c7 / (c7 + Math.pow(25.0, 7.0))))
+        val a1 = (1.0 + g) * a[1]
+        val a2 = (1.0 + g) * b[1]
+        val p1 = Math.hypot(a1, a[2])
+        val p2 = Math.hypot(a2, b[2])
+        fun hue(x: Double, y: Double): Double {
+            if (x == 0.0 && y == 0.0) return 0.0
+            var h = Math.toDegrees(Math.atan2(y, x))
+            if (h < 0.0) h += 360.0
+            return h
+        }
+        val h1 = hue(a1, a[2])
+        val h2 = hue(a2, b[2])
+        val dl = b[0] - a[0]
+        val dc = p2 - p1
+        var dh = 0.0
+        if (p1 * p2 != 0.0) {
+            dh = h2 - h1
+            if (dh > 180.0) dh -= 360.0 else if (dh < -180.0) dh += 360.0
+        }
+        val dH = 2.0 * Math.sqrt(p1 * p2) * Math.sin(Math.toRadians(dh / 2.0))
+        val lbar = (a[0] + b[0]) / 2.0
+        val pbar = (p1 + p2) / 2.0
+        var hbar = h1 + h2
+        if (p1 * p2 != 0.0) {
+            hbar = when {
+                Math.abs(h1 - h2) <= 180.0 -> (h1 + h2) / 2.0
+                h1 + h2 < 360.0 -> (h1 + h2 + 360.0) / 2.0
+                else -> (h1 + h2 - 360.0) / 2.0
+            }
+        }
+        val t = 1.0 - 0.17 * Math.cos(Math.toRadians(hbar - 30.0)) +
+            0.24 * Math.cos(Math.toRadians(2.0 * hbar)) +
+            0.32 * Math.cos(Math.toRadians(3.0 * hbar + 6.0)) -
+            0.20 * Math.cos(Math.toRadians(4.0 * hbar - 63.0))
+        val theta = 30.0 * Math.exp(-Math.pow((hbar - 275.0) / 25.0, 2.0))
+        val p7 = Math.pow(pbar, 7.0)
+        val rc = 2.0 * Math.sqrt(p7 / (p7 + Math.pow(25.0, 7.0)))
+        val sl = 1.0 + 0.015 * Math.pow(lbar - 50.0, 2.0) / Math.sqrt(20.0 + Math.pow(lbar - 50.0, 2.0))
+        val sc = 1.0 + 0.045 * pbar
+        val sh = 1.0 + 0.015 * pbar * t
+        val rt = -Math.sin(Math.toRadians(2.0 * theta)) * rc
+        val l = dl / sl
+        val c = dc / sc
+        val h = dH / sh
+        return Math.sqrt(l * l + c * c + h * h + rt * c * h)
+    }
+
+    /** The middle step of [family], the one its seed region takes. */
+    private fun middleOf(family: Int): Int {
+        val members = palette.indices.filter { FAMILY[it] == family }
+        return members[(members.size - 1) / 2]
+    }
+
+    /**
+     * The palette index each region takes. Numbers are placed by relation, not by difference: a
+     * region wants a colour its neighbours are not, and one that sits beside theirs in the same
+     * family or a step away on the ladder, so the page reads as families with tonal steps rather
+     * than as a scatter of hues. [shared] counts, for every two regions, how much edge they share;
+     * the weights below are those counts as a share of each region's own edge.
+     */
+    private fun coloursFor(
+        count: Int,
+        areas: IntArray,
+        shared: IntArray,
+        sumX: DoubleArray,
+        sumY: DoubleArray,
+        keyFamily: Int,
+    ): IntArray {
+        val side = count + 1
+        val weight = DoubleArray(side * side)
+        for (r in 1..count) {
+            var sum = 0.0
+            for (m in 1..count) sum += shared[r * side + m].toDouble()
+            if (sum > 0.0) for (m in 1..count) weight[r * side + m] = shared[r * side + m] / sum
+        }
+        val totalArea = (1..count).sumOf { areas[it] }.toDouble().coerceAtLeast(1.0)
+        val colour = IntArray(side) { -1 }
+        val use = IntArray(palette.size)
+        val familyUse = IntArray(10)
+        val colourArea = DoubleArray(palette.size)
+        val familyArea = DoubleArray(10)
+
+        fun take(c: Int, r: Int) {
+            colour[r] = c
+            use[c] += 1
+            familyUse[FAMILY[c]] += 1
+            colourArea[c] += areas[r]
+            familyArea[FAMILY[c]] += areas[r]
+        }
+
+        fun release(r: Int) {
+            val c = colour[r]
+            if (c < 0) return
+            use[c] -= 1
+            familyUse[FAMILY[c]] -= 1
+            colourArea[c] -= areas[r]
+            familyArea[FAMILY[c]] -= areas[r]
+            colour[r] = -1
+        }
+
+        fun cost(c: Int, r: Int): Double {
+            val look = looks[c]
+            val family = FAMILY[c]
+            var p = 0.0
+            for (m in 1..count) {
+                val w = weight[r * side + m]
+                if (w <= 0.0) continue
+                val cm = colour[m]
+                if (cm < 0) continue
+                val other = looks[cm]
+                val dl = Math.abs(look.l - other.l)
+                p += w * (
+                    3.0 * Math.max(0.0, (6.0 - apart[c][cm]) / 6.0) +
+                        1.0 * Math.max(0.0, (8.0 - dl) / 8.0) +
+                        hueTerm(look, other, dl) +
+                        0.5 * Math.abs(look.c - other.c) / 80.0 +
+                        0.5 * lightTerm(look, other, r, m, sumX, sumY, areas)
+                    )
+            }
+            val share = (colourArea[c] + areas[r]) / totalArea
+            p += 2.0 * Math.max(0.0, (share - 0.30) / 0.30)
+            val famShare = (familyArea[family] + areas[r]) / totalArea
+            p += 2.0 * Math.max(0.0, (famShare - 0.55) / 0.45)
+            if (familyUse[family] == 0) {
+                val inUse = familyUse.count { it > 0 }
+                if (inUse >= 5) p += 0.60 else if (inUse >= 2) p += 0.15
+            }
+            if (family == keyFamily) p -= 0.12
+            p += 0.10 * Math.max(0, use[c] - 3)
+            return p
+        }
+
+        fun best(r: Int): Int {
+            var pick = 0
+            var low = Double.MAX_VALUE
             for (c in palette.indices) {
-                if (c in taken) continue
-                if (spread[c] < best) {
-                    best = spread[c]
+                val p = cost(c, r)
+                if (p < low - 1e-12) {
+                    low = p
                     pick = c
                 }
             }
-            if (pick < 0) pick = 0
-            colour[r] = pick
-            spread[pick] += 1
+            return pick
         }
 
-        return Page(width, height, out, count, colour, Array(count + 1) { neighbours[it].toIntArray() })
+        // the biggest region opens the page in the middle of its key family
+        if (count >= 1) take(middleOf(keyFamily), 1)
+        for (r in 2..count) take(best(r), r)
+
+        // three passes over the page, taking any colour that is strictly better than the one it
+        // holds, and stopping as soon as a pass changes nothing
+        for (pass in 0 until 3) {
+            var changed = false
+            for (r in 1..count) {
+                val held = colour[r]
+                release(r)
+                val c = best(r)
+                if (c != held && cost(c, r) < cost(held, r) - 1e-12) {
+                    take(c, r)
+                    changed = true
+                } else {
+                    take(held, r)
+                }
+            }
+            if (!changed) break
+        }
+        return colour
+    }
+
+    /** What a neighbour's hue costs: a family beside a family, never a hue across the wheel. */
+    private fun hueTerm(look: Look, other: Look, dl: Double): Double {
+        if (look.c >= 12.0 && other.c >= 12.0) {
+            if (look.family == other.family) return 0.4 * Math.max(0.0, (12.0 - dl) / 12.0)
+            var gap = Math.abs(look.h - other.h)
+            if (gap > 180.0) gap = 360.0 - gap
+            return when {
+                gap <= 45.0 -> 0.0
+                gap <= 100.0 -> 0.8 * (gap - 45.0) / 55.0
+                else -> 1.6
+            }
+        }
+        return 0.5 * Math.max(0.0, (12.0 - dl) / 12.0)
+    }
+
+    /**
+     * The light comes from the upper left: of two regions in one family, the one nearer it should
+     * hold the lighter step. Weighted low on purpose: it breaks a tie inside a family and never
+     * justifies a clash.
+     */
+    private fun lightTerm(
+        look: Look,
+        other: Look,
+        r: Int,
+        m: Int,
+        sumX: DoubleArray,
+        sumY: DoubleArray,
+        areas: IntArray,
+    ): Double {
+        if (look.family != other.family) return 0.0
+        val rx = sumX[r] / areas[r].coerceAtLeast(1)
+        val ry = sumY[r] / areas[r].coerceAtLeast(1)
+        val mx = sumX[m] / areas[m].coerceAtLeast(1)
+        val my = sumY[m] / areas[m].coerceAtLeast(1)
+        // the neighbour is up and to the left of this region: it should be the lighter of the two
+        if (mx + my >= rx + ry) return 0.0
+        return Math.max(0.0, look.l - other.l) / 50.0
     }
 }
