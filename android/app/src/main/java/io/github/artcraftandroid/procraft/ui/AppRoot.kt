@@ -356,9 +356,12 @@ private fun ScreensShown(vm: CanvasViewModel, keptClear: Clearance) {
                 val barTrack = run {
                     val natural = Pc.SideBarHeight - (Pc.SliderHeight - sideBar.track.dp) * 2
                     if (natural <= barRoom) sideBar.track.dp
-                    else (Pc.SliderHeight - (Pc.SideBarHeight - barRoom) / 2).coerceAtLeast(44.dp)
+                    else (Pc.SliderHeight - (Pc.SideBarHeight - barRoom) / 2).coerceAtLeast(28.dp)
                 }
                 val barTall = Pc.SideBarHeight - (Pc.SliderHeight - barTrack) * 2
+                // a window too short for even the shortest tracks (a phone on its side): the whole
+                // rail shrinks to the room it has, so nothing of it is ever left past the bottom edge
+                val barScale = if (barTall > barRoom && barTall > 0.dp) (barRoom / barTall).coerceIn(0.4f, 1f) else 1f
                 // where it stands: centred in that room when it fits, else just under the top bar,
                 // and never lower than the room's own bottom
                 val barTop = run {
@@ -408,7 +411,12 @@ private fun ScreensShown(vm: CanvasViewModel, keptClear: Clearance) {
                             // (a press on its glass never the canvas's, wherever it is and however it is turned)
                             Modifier.then(aside).then(fade)
                                 // slid into its side by its tab: off the screen, its tab the way back
-                                .graphicsLayer { translationX = Pc.SideBarWidth.toPx() * sideAway * if (vm.rightHanded) 1f else -1f }
+                                .graphicsLayer {
+                                    translationX = Pc.SideBarWidth.toPx() * sideAway * if (vm.rightHanded) 1f else -1f
+                                    scaleX = barScale
+                                    scaleY = barScale
+                                    transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0f)
+                                }
                                 .keepsItsTouches()
                                 .onGloballyPositioned {
                                     val b = it.boundsInRoot().translate(-keptClear.corner)
