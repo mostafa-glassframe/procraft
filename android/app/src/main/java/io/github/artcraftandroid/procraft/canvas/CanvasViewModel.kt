@@ -5726,6 +5726,20 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
         return Offset(p.originX + x * p.block * p.scale, p.originY + y * p.block * p.scale)
     }
 
+    /**
+     * The colour picked from the page's strip, or -1 for none: while one is picked the next shape
+     * tapped is filled with it, and tapping the same colour again lets it go.
+     */
+    var numberedPicked by androidx.compose.runtime.mutableIntStateOf(-1)
+        private set
+
+    /** Picks colour [index] in the page's strip, or lets it go when it is the one already picked. */
+    fun pickNumbered(index: Int) {
+        numberedPicked = if (numberedPicked == index) -1 else index
+        message = if (numberedPicked < 0) "Colours let go: each shape fills with its own."
+        else "Colour ${index + 1} picked: tap a shape to fill it with it."
+    }
+
     /** A tap at window point [at] on the page: the region under it, if still to do, filled with its colour. */
     fun numberTap(at: Offset) {
         val page = numbered ?: return
@@ -5739,7 +5753,15 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
         val x = ((c.x - p.originX) / (p.block * p.scale)).toInt()
         val y = ((c.y - p.originY) / (p.block * p.scale)).toInt()
         val region = page.regionAt(x, y)
-        if (region == 0 || page.filled[region]) return
+        // every tap answers: off the shapes, and on a shape already coloured, each says why
+        if (region == 0) {
+            message = "Tap inside one of the shapes to colour it."
+            return
+        }
+        if (page.filled[region]) {
+            message = "That shape is already coloured."
+            return
+        }
         // a recalled page can come back with its locked template as the current layer: the fill goes
         // on the layer above it, as it would have when the page was made
         if (!tapFillAllowed()) {
@@ -5750,7 +5772,12 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
             message = "This page cannot be filled: the layer it would paint on is locked."
             return
         }
-        val colour = page.colourOf(region) ?: return
+        // the picked colour fills it; with none picked the shape keeps its own
+        val colour = Numbering.palette.getOrNull(numberedPicked) ?: page.colourOf(region)
+        if (colour == null) {
+            message = "This shape has no colour of its own to fill it with."
+            return
+        }
         val fill = io.github.artcraftandroid.procraft.core.Fill(
             ((colour shr 16) and 0xFF) / 255f, ((colour shr 8) and 0xFF) / 255f, (colour and 0xFF) / 255f, dropThreshold,
         )
