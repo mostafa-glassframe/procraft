@@ -1,0 +1,369 @@
+package io.github.artcraftandroid.procraft.ui
+
+import android.content.Context
+import android.graphics.BitmapFactory
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+// The five first-run screens, as he approved them: a near-black ground with two red slabs, a
+// white canvas card carrying one picture, a huge count, one row and four previews, then the same
+// system with the rest of what the app does. Everything is measured in his phone's pixels (582
+// wide) and scaled by the window's width, so a wider phone gets the same picture, bigger.
+
+private val OnbGround = Color(0xFF070709)
+private val OnbInk = Color(0xFFF5F5F7)
+private val OnbDim = Color(0xFF96969E)
+private val OnbSub = Color(0xFFA0A0A8)
+private val OnbRed = Color(0xFFEA0F2F)
+private val OnbRowFill = Color(0xFF121215)
+private val OnbRowEdge = Color(0xDC60121E)
+private val OnbDot = Color(0xFF36363C)
+
+/** The design's pixels, as this window's: one base pixel is 1/582 of the width. */
+private class Onb(val width: Dp) {
+    /** A length from the design, in this window. */
+    fun d(px: Float): Dp = width * (px / 582f)
+
+    /** A type size from the design, in this window. */
+    fun t(px: Float): TextUnit = (width.value * px / 582f).sp
+}
+
+private fun asset(context: Context, path: String): ImageBitmap? =
+    runCatching { context.assets.open(path).use { BitmapFactory.decodeStream(it) } }.getOrNull()?.asImageBitmap()
+
+/** The screens' words: the count in red, then the rest of the line, the caption under it. */
+private data class OnbPage(
+    val count: String?,
+    val rest: String,
+    val caption: String,
+    val card: String,
+    val strip: String,
+    val rowTitle: String,
+    val rowSub: String,
+)
+
+private val OnbPages = listOf(
+    OnbPage("615", "Brushes", "38 sets, each with its own touch taper.",
+        "onboarding/card1.webp", "onboarding/strip1.webp", "38 Brush Sets", "615 Brushes"),
+    OnbPage("60", "Templates", "Four shelves, every one ready to colour.",
+        "onboarding/card2.webp", "onboarding/strip2.webp", "4 Shelves", "60 Templates"),
+    OnbPage(null, "Numbered pages", "Tap a number and it fills with its colour.",
+        "onboarding/card3.webp", "onboarding/strip3.webp", "15 Colours", "One palette, numbered"),
+    OnbPage("6", "Formats", "A picture, a layered file, or clean vector lines.",
+        "onboarding/card4.webp", "onboarding/strip4.webp", "PSD, PDF, JPEG", "PNG, TIFF, SVG"),
+)
+
+private enum class OnbGlyph { Scan, Signature, Timelapse, Layers }
+
+private val OnbExtras = listOf(
+    Triple("Scan a page", "A photo of paper becomes a canvas", OnbGlyph.Scan),
+    Triple("Signature", "Sign once, place it anywhere", OnbGlyph.Signature),
+    Triple("Time-lapse", "The whole painting, recorded", OnbGlyph.Timelapse),
+    Triple("Layers and blending", "Masks, groups, blend modes", OnbGlyph.Layers),
+)
+
+/**
+ * The first run: five screens over the app, the last one's button opening the gallery. A tap
+ * anywhere moves on, as the button does.
+ */
+@Composable
+fun Onboarding(onDone: () -> Unit) {
+    val context = LocalContext.current
+    val bold = remember { FontFamily(Font("fonts/Quicksand-Bold.ttf", context.assets, FontWeight.Bold)) }
+    val medium = remember { FontFamily(Font("fonts/Quicksand-Medium.ttf", context.assets, FontWeight.Medium)) }
+    var page by remember { mutableStateOf(0) }
+    val next: () -> Unit = { if (page < OnbPages.size) page += 1 else onDone() }
+    BoxWithConstraints(
+        Modifier
+            .fillMaxSize()
+            .background(OnbGround)
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { next() },
+    ) {
+        val m = Onb(maxWidth)
+        // the ground: his red slabs behind where the card sits, drawn once per screen shape
+        val ground = remember(page) { asset(context, if (page < OnbPages.size) "onboarding/bg.webp" else "onboarding/bg5.webp") }
+        ground?.let { Image(it, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+        Column(Modifier.fillMaxSize()) {
+            if (page < OnbPages.size) {
+                val p = OnbPages[page]
+                Spacer(Modifier.height(m.d(85f)))
+                // the card's turned bounding box, so the space under it is the same on every screen
+                Box(Modifier.fillMaxWidth().height(m.d(406f)), contentAlignment = Alignment.Center) {
+                    val art = remember(p.card) { asset(context, p.card) }
+                    Box(
+                        Modifier
+                            .width(m.d(540f))
+                            .height(m.d(366f))
+                            .graphicsLayer {
+                                rotationZ = -4.5f
+                                shadowElevation = m.d(26f).toPx()
+                                shape = RoundedCornerShape(m.d(26f))
+                                clip = true
+                            }
+                            .background(Color.White),
+                    ) {
+                        art?.let { Image(it, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+                    }
+                }
+                Spacer(Modifier.height(m.d(16f)))
+                Headline(m, bold, p.count, p.rest)
+                Spacer(Modifier.height(m.d(14f)))
+                Text(
+                    p.caption,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = m.d(40f)),
+                    textAlign = TextAlign.Center,
+                    color = OnbDim,
+                    fontFamily = medium,
+                    fontSize = m.t(21f),
+                    lineHeight = m.t(29f),
+                )
+                Spacer(Modifier.height(m.d(36f)))
+                OnbRow(m, bold, medium, icon = remember { asset(context, "onboarding/icon.png") }, glyph = null, title = p.rowTitle, sub = p.rowSub, height = 112f)
+                Spacer(Modifier.height(m.d(36f)))
+                val strip = remember(p.strip) { asset(context, p.strip) }
+                strip?.let {
+                    Image(
+                        it,
+                        contentDescription = null,
+                        modifier = Modifier.width(m.d(508f)).height(m.d(118f)).align(Alignment.CenterHorizontally),
+                        contentScale = ContentScale.FillBounds,
+                    )
+                }
+            } else {
+                Spacer(Modifier.height(m.d(300f)))
+                Text(
+                    "Also inside",
+                    modifier = Modifier.fillMaxWidth(),
+                    textAlign = TextAlign.Center,
+                    color = OnbInk,
+                    fontFamily = bold,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = m.t(58f),
+                    lineHeight = m.t(70f),
+                )
+                Spacer(Modifier.height(m.d(96f)))
+                OnbExtras.forEachIndexed { i, (title, sub, glyph) ->
+                    if (i > 0) Spacer(Modifier.height(m.d(24f)))
+                    OnbRow(m, bold, medium, icon = null, glyph = glyph, title = title, sub = sub, height = 104f)
+                }
+            }
+            Spacer(Modifier.weight(1f))
+            Bottom(m, bold, page, if (page < OnbPages.size) "Next" else "Start drawing", next)
+            Spacer(Modifier.height(m.d(64f)))
+        }
+    }
+}
+
+@Composable
+private fun Headline(m: Onb, bold: FontFamily, count: String?, rest: String) {
+    Text(
+        text = buildAnnotatedString {
+            if (count != null) withStyle(SpanStyle(color = OnbRed)) { append(count) }
+            withStyle(SpanStyle(color = OnbInk)) {
+                if (count != null) append(" ")
+                append(rest)
+            }
+        },
+        modifier = Modifier.fillMaxWidth(),
+        textAlign = TextAlign.Center,
+        color = OnbInk,
+        fontFamily = bold,
+        fontWeight = FontWeight.Bold,
+        fontSize = m.t(62f),
+        lineHeight = m.t(74f),
+    )
+}
+
+/** A row of the app's own: the app's mark in its tile, a title over a subtitle, a chevron. */
+@Composable
+private fun OnbRow(
+    m: Onb,
+    bold: FontFamily,
+    medium: FontFamily,
+    icon: ImageBitmap?,
+    glyph: OnbGlyph?,
+    title: String,
+    sub: String,
+    height: Float,
+) {
+    val shape = RoundedCornerShape(m.d(26f))
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = m.d(40f))
+            .height(m.d(height))
+            .background(OnbRowFill, shape)
+            .border(m.d(2f), OnbRowEdge, shape)
+            .padding(horizontal = m.d(18f)),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (icon != null) {
+            Image(icon, contentDescription = null, modifier = Modifier.size(m.d(76f)), contentScale = ContentScale.Fit)
+        } else if (glyph != null) {
+            Glyph(glyph, m.d(52f))
+        }
+        Spacer(Modifier.width(m.d(26f)))
+        Column(Modifier.weight(1f)) {
+            Text(title, color = OnbInk, fontFamily = bold, fontWeight = FontWeight.Bold, fontSize = m.t(24f), lineHeight = m.t(29f), maxLines = 1)
+            Spacer(Modifier.height(m.d(6f)))
+            Text(sub, color = OnbSub, fontFamily = medium, fontSize = m.t(19f), lineHeight = m.t(24f), maxLines = 1)
+        }
+        Chevron(m.d(22f), OnbDim)
+        Spacer(Modifier.width(m.d(24f)))
+    }
+}
+
+@Composable
+private fun Chevron(size: Dp, colour: Color) {
+    Canvas(Modifier.size(size)) {
+        val w = this.size.width
+        val path = Path().apply {
+            moveTo(w * 0.16f, w * 0.02f)
+            lineTo(w * 0.74f, w * 0.5f)
+            lineTo(w * 0.16f, w * 0.98f)
+        }
+        drawPath(path, colour, style = Stroke(width = w * 0.14f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+    }
+}
+
+/** The four glyphs of the last screen, in white, as the app's own rows have them. */
+@Composable
+private fun Glyph(glyph: OnbGlyph, size: Dp) {
+    Canvas(Modifier.size(size)) {
+        val r = this.size.width / 2f
+        val cx = this.size.width / 2f
+        val cy = this.size.height / 2f
+        val stroke = Stroke(width = maxOf(2f, r * 0.13f), cap = StrokeCap.Round, join = StrokeJoin.Round)
+        when (glyph) {
+            OnbGlyph.Scan -> {
+                val arm = r * 0.62f
+                for (sx in listOf(-1f, 1f)) {
+                    for (sy in listOf(-1f, 1f)) {
+                        val x = cx + sx * arm
+                        val y = cy + sy * arm
+                        drawLine(Color.White, Offset(x, y - sy * r * 0.34f), Offset(x, y), strokeWidth = stroke.width, cap = StrokeCap.Round)
+                        drawLine(Color.White, Offset(x - sx * r * 0.34f, y), Offset(x, y), strokeWidth = stroke.width, cap = StrokeCap.Round)
+                    }
+                }
+                val wave = Path().apply {
+                    moveTo(cx - r * 0.34f, cy + r * 0.06f)
+                    lineTo(cx - r * 0.12f, cy - r * 0.18f)
+                    lineTo(cx + r * 0.08f, cy + r * 0.12f)
+                    lineTo(cx + r * 0.34f, cy - r * 0.16f)
+                }
+                drawPath(wave, Color.White, style = stroke)
+            }
+            OnbGlyph.Signature -> {
+                val line = Path()
+                for (i in 0..40) {
+                    val t = i / 40f
+                    val x = cx - r * 0.66f + r * 1.32f * t
+                    val y = cy + r * 0.24f * kotlin.math.sin(t * 6.4f) - r * 0.16f * kotlin.math.sin(t * 13f) - r * 0.05f
+                    if (i == 0) line.moveTo(x, y) else line.lineTo(x, y)
+                }
+                drawPath(line, Color.White, style = stroke)
+                drawLine(Color.White, Offset(cx - r * 0.66f, cy - r * 0.30f), Offset(cx - r * 0.66f, cy + r * 0.26f), strokeWidth = stroke.width, cap = StrokeCap.Round)
+            }
+            OnbGlyph.Timelapse -> {
+                drawCircle(Color.White, radius = r * 0.66f, center = Offset(cx, cy), style = stroke)
+                val play = Path().apply {
+                    moveTo(cx - r * 0.16f, cy - r * 0.34f)
+                    lineTo(cx + r * 0.36f, cy)
+                    lineTo(cx - r * 0.16f, cy + r * 0.34f)
+                    close()
+                }
+                drawPath(play, Color.White)
+            }
+            OnbGlyph.Layers -> {
+                listOf(r * 0.52f to false, 0f to false, -r * 0.52f to true).forEach { (dy, filled) ->
+                    val path = Path().apply {
+                        moveTo(cx, cy + dy - r * 0.17f)
+                        lineTo(cx + r * 0.60f, cy + dy)
+                        lineTo(cx, cy + dy + r * 0.17f)
+                        lineTo(cx - r * 0.60f, cy + dy)
+                        close()
+                    }
+                    if (filled) drawPath(path, Color.White) else drawPath(path, Color.White, style = stroke)
+                }
+            }
+        }
+    }
+}
+
+/** The page's dots, and the button that opens the next screen or the gallery. */
+@Composable
+private fun Bottom(m: Onb, bold: FontFamily, page: Int, label: String, onNext: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = m.d(40f)).height(m.d(76f)),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Row(Modifier.padding(start = m.d(4f)), verticalAlignment = Alignment.CenterVertically) {
+            for (i in 0 until 5) {
+                Box(Modifier.width(m.d(26f)), contentAlignment = Alignment.Center) {
+                    val r = if (i == page) 7f else 6f
+                    Box(Modifier.size(m.d(r * 2f)).background(if (i == page) OnbRed else OnbDot, CircleShape))
+                }
+            }
+        }
+        Spacer(Modifier.weight(1f))
+        Row(
+            Modifier
+                .height(m.d(76f))
+                .background(OnbRed, RoundedCornerShape(m.d(38f)))
+                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onNext() }
+                .padding(horizontal = m.d(32f)),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(label, color = Color.White, fontFamily = bold, fontWeight = FontWeight.Bold, fontSize = m.t(22f))
+            Spacer(Modifier.width(m.d(18f)))
+            Chevron(m.d(20f), Color.White)
+        }
+    }
+}
