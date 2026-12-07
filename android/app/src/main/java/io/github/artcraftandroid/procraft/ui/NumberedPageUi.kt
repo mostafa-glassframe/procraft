@@ -85,6 +85,15 @@ fun NumberedNumbers(vm: CanvasViewModel) {
         val now = android.os.SystemClock.uptimeMillis() + (tick.value * 0L)
         drawIntoCanvas { c ->
             val native = c.nativeCanvas
+            // the page's own rectangle in the window, so a number is never drawn off the paper
+            val originAt = vm.numberedToCanvas(0f, 0f)
+            val farAt = vm.numberedToCanvas(page.width.toFloat(), page.height.toFloat())
+            val originOn = originAt?.let { vm.canvasToWindow(it) }
+            val farOn = farAt?.let { vm.canvasToWindow(it) }
+            val paperLeft = originOn?.x ?: 0f
+            val paperTop = originOn?.y ?: 0f
+            val paperRight = farOn?.x ?: size.width
+            val paperBottom = farOn?.y ?: size.height
             for (r in 1..page.count) {
                 var alpha = 235
                 // a shape filled with a mixed colour keeps its number: it was not the page's colour
@@ -112,7 +121,17 @@ fun NumberedNumbers(vm: CanvasViewModel) {
                     paint.color = if (light < 140) 0xFFFFFFFF.toInt() else 0xFF1A1A1A.toInt()
                     paint.textSize = numberSize
                     paint.alpha = alpha
-                    native.drawText(label, at.x, at.y + numberSize * 0.36f, paint)
+                    // the glyph box stays inside the page: a region against the edge would otherwise
+                    // put half its number outside the paper
+                    val halfW = paint.measureText(label) / 2f
+                    val halfH = numberSize * 0.5f
+                    val leftEdge = paperLeft + halfW
+                    val rightEdge = paperRight - halfW
+                    val topEdge = paperTop + halfH
+                    val bottomEdge = paperBottom - halfH
+                    val nx = if (leftEdge <= rightEdge) at.x.coerceIn(leftEdge, rightEdge) else (paperLeft + paperRight) / 2f
+                    val ny = if (topEdge <= bottomEdge) at.y.coerceIn(topEdge, bottomEdge) else (paperTop + paperBottom) / 2f
+                    native.drawText(label, nx, ny + numberSize * 0.36f, paint)
                 } else {
                     // no room for a number that reads: the region's colour alone, where its number would
                     // go, so nothing on the page is left unmarked
