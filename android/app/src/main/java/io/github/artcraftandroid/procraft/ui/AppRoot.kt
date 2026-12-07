@@ -350,13 +350,22 @@ private fun ScreensShown(vm: CanvasViewModel, keptClear: Clearance) {
                 // a short window (the phone on its side) takes the bar's tracks shorter, so the whole
                 // bar fits what height there is, and the bar then stands centred in it rather than
                 // running past the bottom edge
-                val barRoom = maxHeight - 12.dp
+                // the room the bar has is what is under the top bar, never the whole window: it was
+                // centred in the whole window and its top reached under the top bar's buttons
+                val barRoom = maxHeight - Pc.barShown - 12.dp
                 val barTrack = run {
                     val natural = Pc.SideBarHeight - (Pc.SliderHeight - sideBar.track.dp) * 2
                     if (natural <= barRoom) sideBar.track.dp
-                    else (Pc.SliderHeight - (Pc.SideBarHeight - barRoom) / 2).coerceAtLeast(48.dp)
+                    else (Pc.SliderHeight - (Pc.SideBarHeight - barRoom) / 2).coerceAtLeast(44.dp)
                 }
                 val barTall = Pc.SideBarHeight - (Pc.SliderHeight - barTrack) * 2
+                // where it stands: centred in that room when it fits, else just under the top bar,
+                // and never lower than the room's own bottom
+                val barTop = run {
+                    val under = Pc.barShown + 6.dp
+                    val centred = maxOf(sideBar.top.dp, under)
+                    if (barTall >= barRoom) under else centred.coerceAtMost((maxHeight - barTall - 6.dp).coerceAtLeast(under))
+                }
                 // the side bar, and the rail an inserted picture's opacity stands beside it: up in the
                 // same places, and away with it
                 val sideBarShown = vm.showSideBar && !sideGone && !vm.transforming && !vm.selecting && !vm.guideEditing && !vm.lightingStudioOpen && vm.cropRect == null && vm.textInfo == null &&
@@ -371,13 +380,11 @@ private fun ScreensShown(vm: CanvasViewModel, keptClear: Clearance) {
                         }
                     } else {
                         Modifier.align(if (vm.rightHanded) Alignment.TopEnd else Alignment.TopStart).offset {
-                            val k = side * density
                             val outward = if (vm.rightHanded) -1f else 1f
                             // (stretched, what is on it moves out with its far side; its glass reaches back to the edge;
                             // beside a cutout, it stands in from the edge clear of it)
                             val shift = Pc.sideBarShift.toPx()
-                            val y = if (barTall < maxHeight) ((maxHeight - barTall) / 2).value * density else sideTop.value * k
-                            androidx.compose.ui.unit.IntOffset(((sideStretch.value * k + shift) * outward).roundToInt(), y.roundToInt())
+                            androidx.compose.ui.unit.IntOffset(((sideStretch.value * side * density + shift) * outward).roundToInt(), (barTop.value * density).roundToInt())
                         }
                     },
                     enter = Motion.sideBarIn(vm.rightHanded),
