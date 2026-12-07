@@ -116,7 +116,7 @@ fun NumberedNumbers(vm: CanvasViewModel) {
                     val numberSize = minOf(fits, biggest)
                     // the digits take their colour from what they sit on: dark on a light fill, light on
                     // a dark one, so the number reads whatever colour the region is given
-                    val under = if (page.filled.getOrElse(r) { false } && vm.numberedIsCustom(r)) Numbering.palette[page.colours[r]] else 0xFFFFFFFF.toInt()
+                    val under = if (page.filled.getOrElse(r) { false } && vm.numberedIsCustom(r)) (page.colourOf(r) ?: 0xFFFFFFFF.toInt()) else 0xFFFFFFFF.toInt()
                     val light = ((under shr 16 and 0xFF) * 299 + (under shr 8 and 0xFF) * 587 + (under and 0xFF) * 114) / 1000
                     paint.color = if (light < 140) 0xFFFFFFFF.toInt() else 0xFF1A1A1A.toInt()
                     paint.textSize = numberSize
@@ -135,7 +135,7 @@ fun NumberedNumbers(vm: CanvasViewModel) {
                 } else {
                     // no room for a number that reads: the region's colour alone, where its number would
                     // go, so nothing on the page is left unmarked
-                    dotPaint.color = Numbering.palette[page.colours[r]]
+                    dotPaint.color = page.colourOf(r) ?: Numbering.palette.getOrElse(page.colours[r]) { 0 }
                     dotPaint.alpha = alpha
                     native.drawCircle(at.x, at.y, dotRadius, dotPaint)
                     rimPaint.color = ink
@@ -193,7 +193,7 @@ fun NumberedLegend(vm: CanvasViewModel, modifier: Modifier = Modifier) {
                             Modifier.size(14.dp)
                                 .then(if (picked) Modifier.border(2.dp, ink, RoundedCornerShape(4.dp)) else Modifier)
                                 .clip(RoundedCornerShape(4.dp))
-                                .background(Color(Numbering.palette[i])),
+                                .background(Color(page.colourOfNumber(i) ?: Numbering.palette[i])),
                         )
                         Text("${i + 1}", color = ink, fontSize = 8.sp, maxLines = 1, fontWeight = if (picked) FontWeight.Bold else FontWeight.Normal)
                     }
@@ -213,6 +213,7 @@ fun NumberedLegend(vm: CanvasViewModel, modifier: Modifier = Modifier) {
 private fun NumberedBall(vm: CanvasViewModel, ink: Color) {
     // read so a filled shape redraws the ball: the revision changes with every fill
     val rev = vm.numberedRev
+    val page = vm.numbered
     val left = (0 until Numbering.palette.size).filter { i -> rev >= 0 && vm.numberedLeft(i) > 0 }
     Box(
         Modifier.size(34.dp).clip(RoundedCornerShape(17.dp)).clickable { vm.openNumberedBall() },
@@ -228,7 +229,7 @@ private fun NumberedBall(vm: CanvasViewModel, ink: Color) {
                 val shown = left.take(6)
                 val sweep = 360f / shown.size
                 for ((k, i) in shown.withIndex()) {
-                    drawArc(Color(Numbering.palette[i]), k * sweep - 90f, sweep + 0.6f, true)
+                    drawArc(Color(page?.colourOfNumber(i) ?: Numbering.palette[i]), k * sweep - 90f, sweep + 0.6f, true)
                 }
                 drawArc(ink.copy(alpha = 0.55f), 0f, 360f, false, style = androidx.compose.ui.graphics.drawscope.Stroke(width = size.minDimension * 0.06f))
             }
@@ -282,7 +283,7 @@ private fun NumberedColourGrid(vm: CanvasViewModel) {
                         // what is left of it, read through the revision so a fill updates the cell
                         val left = vm.numberedLeft(i)
                         val done = left == 0
-                        val face = if (done) Color(Numbering.palette[i]).copy(alpha = 0.32f) else Color(Numbering.palette[i])
+                        val face = if (done) Color(page.colourOfNumber(i) ?: Numbering.palette[i]).copy(alpha = 0.32f) else Color(page.colourOfNumber(i) ?: Numbering.palette[i])
                         Column(
                             Modifier.padding(end = 5.dp, bottom = 5.dp).size(72.dp, 60.dp)
                                 .clip(RoundedCornerShape(14.dp)).background(face)
