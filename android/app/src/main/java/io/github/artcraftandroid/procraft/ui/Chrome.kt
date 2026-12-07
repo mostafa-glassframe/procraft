@@ -210,36 +210,43 @@ fun TopBar(vm: CanvasViewModel, modifier: Modifier = Modifier, drop: Dp = 0.dp) 
             ) {
                 ActionButtons(vm, fit, upright = false)
             }
-            // the slot: half of it is empty, which puts the divide on the bar's own centre, then 9dp,
-            // then the arrow, so its centre is 24dp right of the divide (the sheet measures 25.5dp)
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                // the + in the slot the T left: it brings something in from the bar itself, not
-                // from inside the Actions panel, and it is now out of the way of his thumb.
-                ActionButton(
-                    MaterialSymbols.Add,
-                    "Insert",
-                    fit.button,
-                    upright = false,
-                    selected = InsertAsk.open.value,
-                    onHold = { ToolHelp.showing.value = "Insert" to toolWhat("Insert") },
-                ) { InsertAsk.open.value = !InsertAsk.open.value }
-                // the divide sits in the middle of its own gap: the same space either side of it as
-                // between any two buttons
-                Spacer(Modifier.width(fit.gap / 2f))
-                Box(Modifier.size(1.dp, 20.dp).background(Pc.BarGlassEdge))
-                Spacer(Modifier.width(fit.gap / 2f))
-                // the small arrow in the middle: the bar's other buttons come out under it, and go again
-                Box(
-                    Modifier.size(30.dp).clip(CircleShape).tap { BarMore.open.value = !more },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    BarTile(lit = if (more) 1f else 0f, k = 0.82f, width = 30.dp) {
-                        Icon(
-                            MaterialSymbols.ExpandMore,
-                            contentDescription = if (more) "Hide the other tools" else "Show the other tools",
-                            tint = Pc.BarTileGlyph,
-                            modifier = Modifier.requiredSize(17.dp).graphicsLayer { rotationZ = if (more) 180f else 0f },
-                        )
+            // the slot: it takes whatever the two halves leave, so the row fills the window it is in
+            // (a portrait phone's row is exactly its own width; a landscape window's leaves a wide
+            // gap, which the row used to leave piled at the far end, with the colour dot left
+            // standing in the middle of the bar). What is in the slot - the +, the divide and the
+            // arrow - stays on the bar's own centre, as the sheet has it.
+            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                // then 9dp, then the arrow, so its centre is 24dp right of the divide (the sheet
+                // measures 25.5dp)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    // the + in the slot the T left: it brings something in from the bar itself, not
+                    // from inside the Actions panel, and it is now out of the way of his thumb.
+                    ActionButton(
+                        MaterialSymbols.Add,
+                        "Insert",
+                        fit.button,
+                        upright = false,
+                        selected = InsertAsk.open.value,
+                        onHold = { ToolHelp.showing.value = "Insert" to toolWhat("Insert") },
+                    ) { InsertAsk.open.value = !InsertAsk.open.value }
+                    // the divide sits in the middle of its own gap: the same space either side of it
+                    // as between any two buttons
+                    Spacer(Modifier.width(fit.gap / 2f))
+                    Box(Modifier.size(1.dp, 20.dp).background(Pc.BarGlassEdge))
+                    Spacer(Modifier.width(fit.gap / 2f))
+                    // the small arrow in the middle: the bar's other buttons come out under it, and go again
+                    Box(
+                        Modifier.size(30.dp).clip(CircleShape).tap { BarMore.open.value = !more },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        BarTile(lit = if (more) 1f else 0f, k = 0.82f, width = 30.dp) {
+                            Icon(
+                                MaterialSymbols.ExpandMore,
+                                contentDescription = if (more) "Hide the other tools" else "Show the other tools",
+                                tint = Pc.BarTileGlyph,
+                                modifier = Modifier.requiredSize(17.dp).graphicsLayer { rotationZ = if (more) 180f else 0f },
+                            )
+                        }
                     }
                 }
             }
