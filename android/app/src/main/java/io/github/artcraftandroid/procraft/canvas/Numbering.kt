@@ -10,12 +10,20 @@ package io.github.artcraftandroid.procraft.canvas
  */
 object Numbering {
 
-    /** Sixteen colours, the same for every template, in the order the palette legend reads. */
+    /**
+     * The colours every page numbers from, the same for every template, in the order the palette
+     * legend reads. The first sixteen are the ones the app shipped with: a page saved then keeps
+     * its numbers and its colours, so colours are only ever added after them, never moved.
+     */
     val palette = intArrayOf(
         0xFFD64550.toInt(), 0xFFE8892B.toInt(), 0xFFF2C14E.toInt(), 0xFF8FBF5A.toInt(),
         0xFF3FA796.toInt(), 0xFF4A90D9.toInt(), 0xFF7B6FD0.toInt(), 0xFFC86FC9.toInt(),
         0xFFB07C5A.toInt(), 0xFF9AA5B1.toInt(), 0xFFF2A0B5.toInt(), 0xFF5C6B73.toInt(),
         0xFF2F6B4F.toInt(), 0xFFE0D24A.toInt(), 0xFF8E5BA6.toInt(), 0xFF3B7D8C.toInt(),
+        // the twelve added after them: deep and pale against the sixteen's middle tones
+        0xFF8C2F39.toInt(), 0xFFF7DCC0.toInt(), 0xFF25406B.toInt(), 0xFFA8D8F0.toInt(),
+        0xFF6B4A2F.toInt(), 0xFFC9E07A.toInt(), 0xFF5A2E52.toInt(), 0xFFF2B49B.toInt(),
+        0xFF9BE0C8.toInt(), 0xFF4B5A2F.toInt(), 0xFFD0A8F0.toInt(), 0xFF2A2F3A.toInt(),
     )
 
     /** How far apart two regions can be, in pixels, and still count as touching across the ink. */
