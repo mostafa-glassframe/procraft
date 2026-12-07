@@ -5729,13 +5729,27 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
     /** A tap at window point [at] on the page: the region under it, if still to do, filled with its colour. */
     fun numberTap(at: Offset) {
         val page = numbered ?: return
-        val p = numberedPlace ?: return
+        val p = numberedPlace
+        if (p == null) {
+            // the page is here but where it sits on the canvas was not kept: said, not left silent
+            message = "This page was saved without its place on the canvas, so a tap cannot fill it. Insert the template again to colour it."
+            return
+        }
         val c = windowToCanvas(at) ?: return
         val x = ((c.x - p.originX) / (p.block * p.scale)).toInt()
         val y = ((c.y - p.originY) / (p.block * p.scale)).toInt()
         val region = page.regionAt(x, y)
         if (region == 0 || page.filled[region]) return
-        if (!tapFillAllowed()) return
+        // a recalled page can come back with its locked template as the current layer: the fill goes
+        // on the layer above it, as it would have when the page was made
+        if (!tapFillAllowed()) {
+            val free = layers.firstOrNull { !it.locked && it.kind == LayerType.PAINT }
+            if (free != null) selectLayer(free.id)
+        }
+        if (!tapFillAllowed()) {
+            message = "This page cannot be filled: the layer it would paint on is locked."
+            return
+        }
         val colour = page.colourOf(region) ?: return
         val fill = io.github.artcraftandroid.procraft.core.Fill(
             ((colour shr 16) and 0xFF) / 255f, ((colour shr 8) and 0xFF) / 255f, (colour and 0xFF) / 255f, dropThreshold,
@@ -5758,10 +5772,15 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch(Dispatchers.IO) {
             runCatching {
                 val tmp = File(dir, "numbered.json.tmp")
-                tmp.writeText(page.toJson())
-                tmp.renameTo(File(dir, "numbered.json"))
-                // (where the picture sits on the page's grid, so a reopened page lines up)
                 val p = numberedPlace
+                // where the picture sits on the page's grid goes in the same file as the page, so a
+                // reopened page cannot find one of the two without the other
+                tmp.writeText(
+                    if (p == null) page.toJson()
+                    else "{\"place\":[${p.block},${p.scale},${p.originX},${p.originY}],\"page\":" + page.toJson() + "}"
+                )
+                tmp.renameTo(File(dir, "numbered.json"))
+                // (the older file is still written: an older build reads the page back by it)
                 if (p != null) File(dir, "numbered-place.json").writeText("${p.block},${p.scale},${p.originX},${p.originY}")
             }
         }
@@ -5774,16 +5793,33 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
         numberedPlace = null
         val file = File(dir, "numbered.json")
         val place = File(dir, "numbered-place.json")
-        if (!file.isFile || !place.isFile) return
+        if (!file.isFile) return
         viewModelScope.launch {
             val loaded = withContext(Dispatchers.IO) {
                 runCatching {
-                    val page = NumberedPage.fromJson(file.readText())
-                    val v = place.readText().split(',')
-                    if (page == null || v.size != 4) null else page to NumberedPlace(v[0].toInt(), v[1].toFloat(), v[2].toFloat(), v[3].toFloat())
+                    val text = file.readText()
+                    // the page's own file carries its placement; a page written by an older build
+                    // keeps it beside it, and one written before that has none at all
+                    var json = text
+                    var held: NumberedPlace? = null
+                    if (text.startsWith("{\"place\":[")) {
+                        val cut = text.indexOf("],\"page\":")
+                        if (cut > 0) {
+                            val v = text.substring(9, cut).split(',')
+                            if (v.size == 4) held = NumberedPlace(v[0].toInt(), v[1].toFloat(), v[2].toFloat(), v[3].toFloat())
+                            json = text.substring(cut + 9)
+                        }
+                    }
+                    val page = NumberedPage.fromJson(json) ?: return@runCatching null
+                    val at = held ?: runCatching {
+                        val v = place.readText().split(',')
+                        if (v.size == 4) NumberedPlace(v[0].toInt(), v[1].toFloat(), v[2].toFloat(), v[3].toFloat()) else null
+                    }.getOrNull()
+                    page to at
                 }.getOrNull()
             }
             if (loaded != null && artworkDir == dir) {
+                // a page whose placement is missing still opens, and says so when a tap comes
                 numberedPlace = loaded.second
                 numbered = loaded.first
                 markNumberedShown()
