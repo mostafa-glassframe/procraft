@@ -347,6 +347,16 @@ private fun ScreensShown(vm: CanvasViewModel, keptClear: Clearance) {
                         vm.tellBar(maxWidth.value, maxHeight.value, io.github.artcraftandroid.procraft.core.LayoutBar.SIDE_BAR, io.github.artcraftandroid.procraft.core.BarPlace(b.left / d, b.top / d, true), b.height / d, b.width / d)
                     }
                 }
+                // a short window (the phone on its side) takes the bar's tracks shorter, so the whole
+                // bar fits what height there is, and the bar then stands centred in it rather than
+                // running past the bottom edge
+                val barRoom = maxHeight - 12.dp
+                val barTrack = run {
+                    val natural = Pc.SideBarHeight - (Pc.SliderHeight - sideBar.track.dp) * 2
+                    if (natural <= barRoom) sideBar.track.dp
+                    else (Pc.SliderHeight - (Pc.SideBarHeight - barRoom) / 2).coerceAtLeast(48.dp)
+                }
+                val barTall = Pc.SideBarHeight - (Pc.SliderHeight - barTrack) * 2
                 // the side bar, and the rail an inserted picture's opacity stands beside it: up in the
                 // same places, and away with it
                 val sideBarShown = vm.showSideBar && !sideGone && !vm.transforming && !vm.selecting && !vm.guideEditing && !vm.lightingStudioOpen && vm.cropRect == null && vm.textInfo == null &&
@@ -366,7 +376,8 @@ private fun ScreensShown(vm: CanvasViewModel, keptClear: Clearance) {
                             // (stretched, what is on it moves out with its far side; its glass reaches back to the edge;
                             // beside a cutout, it stands in from the edge clear of it)
                             val shift = Pc.sideBarShift.toPx()
-                            androidx.compose.ui.unit.IntOffset(((sideStretch.value * k + shift) * outward).roundToInt(), (sideTop.value * k).roundToInt())
+                            val y = if (barTall < maxHeight) ((maxHeight - barTall) / 2).value * density else sideTop.value * k
+                            androidx.compose.ui.unit.IntOffset(((sideStretch.value * k + shift) * outward).roundToInt(), y.roundToInt())
                         }
                     },
                     enter = Motion.sideBarIn(vm.rightHanded),
@@ -407,7 +418,7 @@ private fun ScreensShown(vm: CanvasViewModel, keptClear: Clearance) {
                                 .then(lying),
                             // standing against a side Edit layout took it to: mirrored to that side
                             right = sideMoved?.takeIf { it.vertical }?.let { vm.barTouching(io.github.artcraftandroid.procraft.core.LayoutBar.SIDE_BAR)?.right } ?: vm.rightHanded,
-                            trackHeight = sideBar.track.dp,
+                            trackHeight = barTrack,
                             shown = barsShown,
                             // slid into its side by its tab: its glass goes with it and fades, or a strip of its
                             // frost is left standing over the canvas where it used to be
