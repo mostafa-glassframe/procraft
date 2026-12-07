@@ -163,12 +163,12 @@ private const val FadeMs = 450L
  * taller than the panel, so the colours scroll while the swatches keep the size they are.
  */
 @Composable
-fun NumberedLegend(vm: CanvasViewModel, modifier: Modifier = Modifier) {
+fun NumberedLegend(vm: CanvasViewModel, modifier: Modifier = Modifier, tall: androidx.compose.ui.unit.Dp = 470.dp) {
     val page = vm.numbered ?: return
     val fill = if (Pc.light) Color(0xF2E7E7E7) else Color(0xE63E3E3E)
     val ink = if (Pc.light) Color(0xFF393939) else Color(0xFFFFFFFF)
     Column(
-        modifier.size(56.dp, 470.dp).keepsItsTouches()
+        modifier.size(56.dp, tall).keepsItsTouches()
             .clip(RoundedCornerShape(Pc.SliderCorner))
             .background(fill)
             .padding(top = 8.dp, bottom = 8.dp),
@@ -339,11 +339,16 @@ private fun NumberedColourGrid(vm: CanvasViewModel) {
 fun NumberedLegendAt(vm: CanvasViewModel) {
     val page = vm.numbered ?: return
     if (page.count == 0) return
-    Box(Modifier.fillMaxSize()) {
+    // the strip fits what height the window has: the phone on its side leaves less than its 470dp,
+    // so it takes the room there is and its colours scroll inside it
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+        val top = 96.dp
+        val room = (maxHeight - top - 12.dp).coerceAtLeast(200.dp)
         NumberedLegend(
             vm,
             Modifier.align(if (vm.rightHanded) Alignment.TopStart else Alignment.TopEnd)
-                .padding(top = 96.dp, start = 12.dp, end = 12.dp),
+                .padding(top = top, start = 12.dp, end = 12.dp),
+            tall = if (room < 470.dp) room else 470.dp,
         )
         // the ball's grid, over the page while he picks from the whole palette
         if (vm.numberedBallOpen) NumberedColourGrid(vm)
