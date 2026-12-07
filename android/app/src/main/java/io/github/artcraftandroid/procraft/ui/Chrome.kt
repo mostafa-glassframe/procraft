@@ -213,18 +213,16 @@ fun TopBar(vm: CanvasViewModel, modifier: Modifier = Modifier, drop: Dp = 0.dp) 
             // the slot: half of it is empty, which puts the divide on the bar's own centre, then 9dp,
             // then the arrow, so its centre is 24dp right of the divide (the sheet measures 25.5dp)
             Row(verticalAlignment = Alignment.CenterVertically) {
-                // the empty stretch he pointed at: one control fits there at the size the buttons
-                // are now, and text is the tool the app is most obviously missing. It takes 28 of
-                // the slot's empty 40dp, so the divide still stands on the bar's own centre.
+                // the + in the slot the T left: it brings something in from the bar itself, not
+                // from inside the Actions panel, and it is now out of the way of his thumb.
                 ActionButton(
-                    PcIcons.TextOutline,
-                    "Text",
+                    MaterialSymbols.Add,
+                    "Insert",
                     fit.button,
                     upright = false,
-                    // a plain T: the tool adds text, and the glyph says so at a glance
-                    glyphText = "T",
-                    onHold = { ToolHelp.showing.value = "Text" to toolWhat("Text") },
-                ) { vm.addText() }
+                    selected = InsertAsk.open.value,
+                    onHold = { ToolHelp.showing.value = "Insert" to toolWhat("Insert") },
+                ) { InsertAsk.open.value = !InsertAsk.open.value }
                 // the divide sits in the middle of its own gap: the same space either side of it as
                 // between any two buttons
                 Spacer(Modifier.width(fit.gap / 2f))
@@ -284,15 +282,17 @@ private fun ActionButtons(vm: CanvasViewModel, fit: Pc.BarFit, upright: Boolean)
         enabled = vm.canRedo,
         onHold = { ToolHelp.showing.value = "Redo" to toolWhat("Redo") },
     ) { vm.redo() }
-    // +: brings something in from the bar itself, not from inside the Actions panel
+    // text, where the + used to be: the tool he reaches for all the time, no longer under the same
+    // thumb as the + he kept hitting by accident
     ActionButton(
-        MaterialSymbols.Add,
-        "Insert",
+        PcIcons.TextOutline,
+        "Text",
         fit.button,
         upright = upright,
-        selected = InsertAsk.open.value,
-        onHold = { ToolHelp.showing.value = "Insert" to toolWhat("Insert") },
-    ) { InsertAsk.open.value = !InsertAsk.open.value }
+        // a plain T: the tool adds text, and the glyph says so at a glance
+        glyphText = "T",
+        onHold = { ToolHelp.showing.value = "Text" to toolWhat("Text") },
+    ) { vm.addText() }
 }
 
 /** The bar's other buttons, out under it while its arrow says so: the panels and the two tools' modes. */
