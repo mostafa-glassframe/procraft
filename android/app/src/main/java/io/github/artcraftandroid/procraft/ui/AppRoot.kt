@@ -636,8 +636,8 @@ private fun ScreensShown(vm: CanvasViewModel, keptClear: Clearance) {
             Alert(
                 if (leaveAsking) true else null,
                 title = { "Leave the drawing?" },
-                message = { "You go back to the gallery. The drawing is saved as it is." },
-                action = "Leave",
+                message = { "It is saved, then you go back to the gallery. If it can't be saved, you stay here with the drawing." },
+                action = "Leave & Save",
                 cancel = "Stay",
                 destructive = false,
                 onCancel = { leaveAsking = false },
