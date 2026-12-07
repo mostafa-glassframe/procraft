@@ -166,7 +166,7 @@ fun ScanResult(vm: CanvasViewModel) {
             runCatching { context.startActivity(SaveToGalleryActivity.intent(context, listOf(written.first), asFormat.mime)) }
             runCatching {
                 val uri = FileProvider.getUriForFile(context, context.packageName + ".files", written.second)
-                if (outcome.newProject) vm.newFromPicture(uri) else vm.insertPicture(uri, outcome.privately)
+                if (outcome.newProject) vm.newFromPicture(uri, scan = true) else vm.insertPicture(uri, outcome.privately)
             }
             ScanResultAsk.showing.value = null
         }
