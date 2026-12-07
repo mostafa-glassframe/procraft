@@ -145,6 +145,8 @@ private val NewCanvasHead = 112.dp
 
 /** The gap between the New canvas list and the card it hangs from. */
 private val NewCanvasGap = 8.dp
+/** The air the new-canvas list keeps under its last row, over the bar: its rows are never cut off and never crowd the tabs. */
+private val NewCanvasBarRoom = 18.dp
 
 /** How long an artwork can take to open before the gallery says it is opening. */
 private const val SLOW_OPENING_MS = 500L
@@ -729,8 +731,9 @@ fun GalleryScreen(vm: CanvasViewModel) {
         val contentTop = 56.5.dp + headerDrop
         val belowY = if (card != null) cardBottom + NewCanvasGap else contentTop
         val aboveY = cardTop - NewCanvasGap - newHeight
-        // the bar under the pages: the list ends above it, so no row of it is ever cut off under the tabs
-        val bottomLimit = maxHeight - StudioBarRoom
+        // the bar under the pages: the list ends above it, with a little air, so no row of it is cut
+        // off under the tabs and the last one does not crowd them
+        val bottomLimit = maxHeight - StudioBarRoom - NewCanvasBarRoom
         // under the card where it fits, over it where that fits and the header stays clear, else under
         val flip = card != null && newHeight > 0.dp && belowY + newHeight > bottomLimit - 6.dp && aboveY >= contentTop
         val newY = if (flip) aboveY else belowY
@@ -979,8 +982,11 @@ fun GalleryScreen(vm: CanvasViewModel) {
                     .clip(RoundedCornerShape(10.dp)).background(Pc.Panel).padding(horizontal = 14.dp, vertical = 10.dp),
             )
         }
-        // above the bar, at the far end: a shot into a new project
-        Box(
+        // above the bar, at the far end: a shot into a new project. It stands aside while something is
+        // open over the corner it sits in - the new-canvas list, the custom canvas sheet, the paper
+        // question, the artwork preview - so it can never land on the last row of what is open
+        val overTheButton = newCanvas || vm.customCanvasOpen || paperFor != null || previewing != null
+        if (!overTheButton) Box(
             Modifier.align(Alignment.BottomEnd).padding(end = 20.dp, bottom = StudioBarRoom + 6.dp)
                 .shadow(10.dp, CircleShape)
                 .size(56.dp).clip(CircleShape).background(HomeAccent)
