@@ -1250,6 +1250,21 @@ fun StrengthPanel(vm: CanvasViewModel, hint: String? = null, modifier: Modifier 
     }
 }
 
+/**
+ * Motion blur: its strength, and its direction as an angle, so it can run the way he wants without
+ * dragging on the page. A drag on the page still sets both.
+ */
+@Composable
+fun MotionBlurPanel(vm: CanvasViewModel, modifier: Modifier = Modifier) {
+    OptionsPanel(532.dp, 170.dp, modifier, 10.dp) {
+        StrengthRow(vm, 500.dp)
+        Spacer(Modifier.height(4.dp))
+        OptionSlider("Angle", vm.motionAngle / 360f, "${vm.motionAngle.roundToInt()}\u00B0", 500.dp) {
+            vm.setMotionAngle(it * 360f)
+        }
+    }
+}
+
 /** A slider's value as shown: None at nothing, Max at all ([max]), else a percentage. */
 internal fun shown(v: Float, max: Boolean = false) = when {
     v <= 0f -> "None"
