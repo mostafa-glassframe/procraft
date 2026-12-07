@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -82,7 +83,8 @@ fun NumberedNumbers(vm: CanvasViewModel) {
             val native = c.nativeCanvas
             for (r in 1..page.count) {
                 var alpha = 235
-                if (page.filled.getOrElse(r) { false }) {
+                // a shape filled with a mixed colour keeps its number: it was not the page's colour
+                if (page.filled.getOrElse(r) { false } && !vm.numberedIsCustom(r)) {
                     val t = vm.numberedFill[r] ?: continue
                     val k = (now - t) / FadeMs.toFloat()
                     if (k >= 1f) continue
@@ -133,7 +135,11 @@ fun NumberedLegend(vm: CanvasViewModel, modifier: Modifier = Modifier) {
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text("${vm.numberedRev.let { page.done() }} of ${page.count}", color = ink, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(5.dp))
+        // the ball: the page's colours still to do, and the way to all of them at once
+        NumberedBall(vm, ink)
+        if (vm.numberedCustom) Text("custom", color = ink, fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+        Spacer(Modifier.height(7.dp))
         // every colour is a button: he picks one, it shows as picked, and the next shape he taps is
         // filled with it; tapping the same colour again lets it go and the shapes go back to their own
         for (i in 0 until Numbering.palette.size) {
@@ -156,6 +162,110 @@ fun NumberedLegend(vm: CanvasViewModel, modifier: Modifier = Modifier) {
     }
 }
 
+/**
+ * The strip's ball: a small circle made of the colours still needing work - a tick once the page is
+ * done - which opens the page's whole palette. Tapping it is the only way to the grid; the colours
+ * themselves stay in the strip below it.
+ */
+@Composable
+private fun NumberedBall(vm: CanvasViewModel, ink: Color) {
+    // read so a filled shape redraws the ball: the revision changes with every fill
+    val rev = vm.numberedRev
+    val left = (0 until Numbering.palette.size).filter { i -> rev >= 0 && vm.numberedLeft(i) > 0 }
+    Box(
+        Modifier.size(34.dp).clip(RoundedCornerShape(17.dp)).clickable { vm.openNumberedBall() },
+        contentAlignment = Alignment.Center,
+    ) {
+        Canvas(Modifier.size(28.dp)) {
+            if (left.isEmpty()) {
+                // nothing left: a tick rather than a wheel, so the strip itself says the page is done
+                val w = size.minDimension * 0.13f
+                drawLine(ink, Offset(size.width * 0.20f, size.height * 0.52f), Offset(size.width * 0.42f, size.height * 0.74f), w, androidx.compose.ui.graphics.StrokeCap.Round)
+                drawLine(ink, Offset(size.width * 0.42f, size.height * 0.74f), Offset(size.width * 0.80f, size.height * 0.26f), w, androidx.compose.ui.graphics.StrokeCap.Round)
+            } else {
+                val shown = left.take(6)
+                val sweep = 360f / shown.size
+                for ((k, i) in shown.withIndex()) {
+                    drawArc(Color(Numbering.palette[i]), k * sweep - 90f, sweep + 0.6f, true)
+                }
+                drawArc(ink.copy(alpha = 0.55f), 0f, 360f, false, style = androidx.compose.ui.graphics.drawscope.Stroke(width = size.minDimension * 0.06f))
+            }
+        }
+    }
+}
+
+/**
+ * The page's whole palette, opened from the ball: one large cell per colour it uses, with its number
+ * and how many of its shapes are still to do - a finished colour reads done and carries a tick. The
+ * colours are the page's own, never arbitrary: a shape's number means one colour.
+ */
+@Composable
+private fun NumberedColourGrid(vm: CanvasViewModel) {
+    val page = vm.numbered ?: return
+    // read so a filled shape updates the cells: the revision changes with every fill
+    val rev = vm.numberedRev
+    val ink = if (Pc.light) Color(0xFF262626) else Color(0xFFFFFFFF)
+    val panel = if (Pc.light) Color(0xFFF2F2F2) else Color(0xFF333333)
+    val dim = if (Pc.light) Color(0xFF6A6A6A) else Color(0xFFB4B4B4)
+    Box(
+        Modifier.fillMaxSize().background(Color(0x66000000)).clickable { vm.closeNumberedBall() },
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
+            Modifier.width(344.dp).clip(RoundedCornerShape(24.dp)).background(panel).padding(16.dp).clickable { },
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Page colours", color = ink, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                    Text(
+                        "${vm.numberedRev.let { page.done() }} of ${page.count} done",
+                        color = dim, fontSize = 12.sp, maxLines = 1,
+                    )
+                }
+                Box(
+                    Modifier.size(30.dp).clip(RoundedCornerShape(15.dp)).background(Color(0x22000000)).clickable { vm.closeNumberedBall() },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text("✕", color = ink, fontSize = 15.sp, maxLines = 1)
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            for (row in 0 until 4) {
+                Row {
+                    for (col in 0 until 4) {
+                        val i = row * 4 + col
+                        // what is left of it, read through the revision so a fill updates the cell
+                        val left = vm.numberedLeft(i)
+                        val done = left == 0
+                        val face = if (done) Color(Numbering.palette[i]).copy(alpha = 0.32f) else Color(Numbering.palette[i])
+                        Column(
+                            Modifier.padding(end = 5.dp, bottom = 5.dp).size(72.dp, 60.dp)
+                                .clip(RoundedCornerShape(14.dp)).background(face)
+                                .clickable { vm.pickNumbered(i) }.padding(start = 8.dp, top = 6.dp),
+                        ) {
+                            Text("${i + 1}", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                            Spacer(Modifier.weight(1f))
+                            Text(if (done) "done" else "$left left", color = Color.White.copy(alpha = 0.92f), fontSize = 11.sp, maxLines = 1)
+                            Spacer(Modifier.height(6.dp))
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.height(2.dp))
+            // the way out of the page's colours: a colour he mixes himself
+            Row(
+                Modifier.fillMaxWidth().height(42.dp).clip(RoundedCornerShape(12.dp)).background(Color(0x22000000))
+                    .clickable { vm.pickNumberedCustom() }.padding(horizontal = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("Custom colour", color = ink, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                Spacer(Modifier.weight(1f))
+                Text("mix one", color = dim, fontSize = 12.sp, maxLines = 1)
+            }
+        }
+    }
+}
+
 /** The legend's place: against the side the side bar is not on, level with the top of the page. */
 @Composable
 fun NumberedLegendAt(vm: CanvasViewModel) {
@@ -167,5 +277,7 @@ fun NumberedLegendAt(vm: CanvasViewModel) {
             Modifier.align(if (vm.rightHanded) Alignment.TopStart else Alignment.TopEnd)
                 .padding(top = 96.dp, start = 12.dp, end = 12.dp),
         )
+        // the ball's grid, over the page while he picks from the whole palette
+        if (vm.numberedBallOpen) NumberedColourGrid(vm)
     }
 }
