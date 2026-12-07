@@ -226,14 +226,13 @@ fun ScanResult(vm: CanvasViewModel) {
                                     .offset(x = left + drawnW * sigAt.x - sigW / 2, y = top + drawnH * sigAt.y - sigH / 2)
                                     .size(sigW, sigH)
                                     .pointerInput(Unit) {
-                                        androidx.compose.foundation.gestures.detectTransformGestures { _, pan, zoom, _ ->
-                                            val dx = pan.x.toDp().value / drawnW.value
-                                            val dy = pan.y.toDp().value / drawnH.value
+                                        detectDragGestures { _, drag ->
+                                            val dx = drag.x.toDp().value / drawnW.value
+                                            val dy = drag.y.toDp().value / drawnH.value
                                             sigAt = androidx.compose.ui.geometry.Offset(
                                                 (sigAt.x + dx).coerceIn(0.02f, 0.98f),
                                                 (sigAt.y + dy).coerceIn(0.02f, 0.98f),
                                             )
-                                            sigScale = (sigScale * zoom).coerceIn(0.12f, 0.95f)
                                         }
                                     },
                             )
