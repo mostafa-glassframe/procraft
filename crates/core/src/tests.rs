@@ -11137,8 +11137,8 @@ fn text_is_edited_as_one_step_and_rasterized() {
     s.stroke_begin(PointerKind::Finger, vec![sample(5.0, 5.0, 0.0)]);
     s.stroke_end(vec![]);
     assert_eq!(pixel(&s, 5, 5), [255, 0, 0, 255]);
-    // the step undo would undo next is that text's, so the app edits it again first
-    assert_eq!(s.text_undo_layer(), Some(id));
+    // the step undo would undo next made that text, so undo takes it away rather than editing it again
+    assert_eq!(s.text_undo_layer(), None);
     // edited again without a change, ending it makes no step: the text step is still next
     assert_eq!(s.text_begin(Some(id), s.layer_text(id).unwrap()), Some(id));
     assert_eq!(s.text_undo_layer(), None);
