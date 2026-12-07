@@ -39,9 +39,9 @@ import kotlin.math.hypot
  * the screen however the drawing is sized (12sp at the zoom the page opened at, growing as it is zoomed
  * in), fading away over a moment once the region is filled.
  *
- * A region too small to hold its number at that size keeps a dot in its own palette colour instead, at
- * the same place, so it is still found and the legend still names its colour: nothing on the page is left
- * unmarked.
+ * Every region says its number, whatever its size: one too small to hold the full size gets a smaller
+ * one, shrunk to fit, with the dot of its palette colour kept behind it so the colour still reads at a
+ * glance. Nothing on the page is left marked with a colour alone.
  */
 @Composable
 fun NumberedNumbers(vm: CanvasViewModel) {
@@ -103,14 +103,16 @@ fun NumberedNumbers(vm: CanvasViewModel) {
                 rimPaint.alpha = (alpha * 0.55f).toInt()
                 rimPaint.strokeWidth = rimWidth
                 native.drawCircle(at.x, at.y, dotRadius, rimPaint)
-                // the number goes on only where the region is wide enough on the screen to hold it
+                // every region says its number: one too small for the full size gets a smaller one,
+                // shrunk to the room it has (never under half), with the dot still behind it so the
+                // colour the region needs reads at a glance
                 val room = page.radii.getOrElse(r) { 0f } * 2f * screen
-                val need = textSize * 0.62f * label.length + dotRadius * 2f
-                if (room < need) continue
-                paint.textSize = textSize
+                val wide = 0.62f * label.length
+                val numberSize = if (wide > 0f) (room / wide).coerceIn(textSize * 0.5f, textSize) else textSize
+                paint.textSize = numberSize
                 paint.color = ink
                 paint.alpha = alpha
-                native.drawText(label, at.x, at.y + textSize * 0.36f, paint)
+                native.drawText(label, at.x, at.y + numberSize * 0.36f, paint)
             }
         }
     }
