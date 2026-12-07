@@ -6,6 +6,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -157,8 +159,8 @@ private const val FadeMs = 450L
 
 /**
  * The page's palette beside the canvas: every colour it numbers from, in the palette's own order,
- * and how many regions are done. The whole palette stands in the strip, three to a row, so all of
- * it is one tap away however many colours it holds.
+ * and how many regions are done. The whole palette stands in the strip, two to a row; 34 colours are
+ * taller than the panel, so the colours scroll while the swatches keep the size they are.
  */
 @Composable
 fun NumberedLegend(vm: CanvasViewModel, modifier: Modifier = Modifier) {
@@ -166,7 +168,7 @@ fun NumberedLegend(vm: CanvasViewModel, modifier: Modifier = Modifier) {
     val fill = if (Pc.light) Color(0xF2E7E7E7) else Color(0xE63E3E3E)
     val ink = if (Pc.light) Color(0xFF393939) else Color(0xFFFFFFFF)
     Column(
-        modifier.size(78.dp, 470.dp).keepsItsTouches()
+        modifier.size(56.dp, 470.dp).keepsItsTouches()
             .clip(RoundedCornerShape(Pc.SliderCorner))
             .background(fill)
             .padding(top = 8.dp, bottom = 8.dp),
@@ -180,33 +182,39 @@ fun NumberedLegend(vm: CanvasViewModel, modifier: Modifier = Modifier) {
         Spacer(Modifier.height(7.dp))
         // every colour is a button: he picks one, it shows as picked, and the next shape he taps is
         // filled with it; tapping the same colour again lets it go and the shapes go back to their own.
-        // Three to a row: the palette holds 34 and the strip holds all of them without scrolling
-        val columns = 3
+        // Two to a row, as he wants them. 34 colours are 17 rows, taller than the panel: the colours
+        // scroll rather than the swatches shrinking into targets hard to hit
+        val columns = 2
         val rows = (Numbering.palette.size + columns - 1) / columns
-        for (r in 0 until rows) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.Top) {
-                for (k in 0 until columns) {
-                    val i = r + k * rows
-                    if (i >= Numbering.palette.size) {
-                        Spacer(Modifier.width(23.dp))
-                        continue
-                    }
-                    val picked = vm.numberedPicked == i
-                    Column(
-                        Modifier.width(23.dp).clip(RoundedCornerShape(6.dp)).clickable { vm.pickNumbered(i) },
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        Box(
-                            Modifier.size(14.dp)
-                                .then(if (picked) Modifier.border(2.dp, ink, RoundedCornerShape(4.dp)) else Modifier)
-                                .clip(RoundedCornerShape(4.dp))
-                                .background(Color(page.colourOfNumber(i) ?: Numbering.palette[i])),
-                        )
-                        Text("${i + 1}", color = ink, fontSize = 8.sp, maxLines = 1, fontWeight = if (picked) FontWeight.Bold else FontWeight.Normal)
+        Column(
+            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            for (r in 0 until rows) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.Top) {
+                    for (k in 0 until columns) {
+                        val i = r + k * rows
+                        if (i >= Numbering.palette.size) {
+                            Spacer(Modifier.width(23.dp))
+                            continue
+                        }
+                        val picked = vm.numberedPicked == i
+                        Column(
+                            Modifier.width(23.dp).clip(RoundedCornerShape(6.dp)).clickable { vm.pickNumbered(i) },
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            Box(
+                                Modifier.size(14.dp)
+                                    .then(if (picked) Modifier.border(2.dp, ink, RoundedCornerShape(4.dp)) else Modifier)
+                                    .clip(RoundedCornerShape(4.dp))
+                                    .background(Color(page.colourOfNumber(i) ?: Numbering.palette[i])),
+                            )
+                            Text("${i + 1}", color = ink, fontSize = 8.sp, maxLines = 1, fontWeight = if (picked) FontWeight.Bold else FontWeight.Normal)
+                        }
                     }
                 }
+                Spacer(Modifier.height(1.dp))
             }
-            Spacer(Modifier.height(1.dp))
         }
     }
 }
