@@ -4,6 +4,8 @@ import android.graphics.Paint
 import android.graphics.Typeface
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -132,11 +134,22 @@ fun NumberedLegend(vm: CanvasViewModel, modifier: Modifier = Modifier) {
     ) {
         Text("${vm.numberedRev.let { page.done() }} of ${page.count}", color = ink, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1)
         Spacer(Modifier.height(6.dp))
+        // every colour is a button: he picks one, it shows as picked, and the next shape he taps is
+        // filled with it; tapping the same colour again lets it go and the shapes go back to their own
         for (i in 0 until Numbering.palette.size) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(18.dp).clip(RoundedCornerShape(4.dp)).background(Color(Numbering.palette[i])))
+            val picked = vm.numberedPicked == i
+            Row(
+                Modifier.clip(RoundedCornerShape(6.dp)).clickable { vm.pickNumbered(i) }.padding(2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    Modifier.size(18.dp)
+                        .then(if (picked) Modifier.border(2.dp, ink, RoundedCornerShape(4.dp)) else Modifier)
+                        .clip(RoundedCornerShape(4.dp))
+                        .background(Color(Numbering.palette[i])),
+                )
                 Spacer(Modifier.width(4.dp))
-                Text("${i + 1}", color = ink, fontSize = 10.sp, maxLines = 1)
+                Text("${i + 1}", color = ink, fontSize = 10.sp, maxLines = 1, fontWeight = if (picked) FontWeight.Bold else FontWeight.Normal)
             }
             Spacer(Modifier.height(4.dp))
         }
