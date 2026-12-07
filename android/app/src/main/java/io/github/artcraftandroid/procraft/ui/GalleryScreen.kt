@@ -284,7 +284,8 @@ fun GalleryScreen(vm: CanvasViewModel) {
             label = "blur",
         )
         // the shared core's columns: by the way the screen is turned, or in a narrow window by its width
-        val columns = io.github.artcraftandroid.procraft.core.galleryColumns(screenWidth.value, screenWidth > screenHeight).toInt()
+        val columns = if (screenWidth.value >= 1000f && screenWidth > screenHeight) 5
+            else io.github.artcraftandroid.procraft.core.galleryColumns(screenWidth.value, screenWidth > screenHeight).toInt()
         val dropCell = cellSize(screenWidth, columns)
         // the title row laid out for the window (the shared core's rules): the buttons that fit,
         // the rest under More, and the title on one line, shrunk to fit beside them
@@ -2529,6 +2530,9 @@ private val HomeRecess get() = if (Pc.light) Color(0xFFE4E4EA) else Color(0xFF23
 
 /** The bar under the pages: how tall it is, how far it stands off the bottom, and what a page keeps clear for it. */
 private val StudioBarHeight = 74.dp
+
+/** The most the bar is across: past it (a tablet) it stays a width a hand reaches across. */
+private val StudioBarWidest = 560.dp
 private val StudioBarGap = 14.dp
 private val StudioBarRoom = StudioBarHeight + StudioBarGap + 14.dp
 
@@ -3015,8 +3019,11 @@ internal fun HomeGlyph(kind: String, tint: Color, box: Dp) {
 /** The bar under the pages: four tabs, the one showing in red with a line under it, as his reference has it. */
 @Composable
 private fun StudioBar(tab: Int, onTab: (Int) -> Unit, modifier: Modifier = Modifier) {
+    // a phone's width and under it fills the screen; wider than that (a tablet) it keeps a width a
+    // hand can cross and stays in the middle, rather than stretching four tabs to the far corners
+    Box(modifier.fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
     Row(
-        modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = StudioBarGap).height(StudioBarHeight)
+        Modifier.widthIn(max = StudioBarWidest).fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = StudioBarGap).height(StudioBarHeight)
             .clip(RoundedCornerShape(StudioBarHeight / 2f)).background(HomeBarFill)
             .border(1.dp, HomeEdge, RoundedCornerShape(StudioBarHeight / 2f)),
         verticalAlignment = Alignment.CenterVertically,
@@ -3025,6 +3032,7 @@ private fun StudioBar(tab: Int, onTab: (Int) -> Unit, modifier: Modifier = Modif
         StudioTabItem("Projects", "projects", tab == TAB_PROJECTS, Modifier.weight(1f)) { onTab(TAB_PROJECTS) }
         StudioTabItem("Templates", "templates", tab == TAB_TEMPLATES, Modifier.weight(1f)) { onTab(TAB_TEMPLATES) }
         StudioTabItem("Profile", "profile", tab == TAB_PROFILE, Modifier.weight(1f)) { onTab(TAB_PROFILE) }
+    }
     }
 }
 
@@ -3086,8 +3094,15 @@ private fun TemplatesPage(vm: CanvasViewModel) {
                 }
             }
             val shown = if (shelf == "All") templates else templates.filter { it.category == shelf }
+            // two cells on a phone, more across a tablet, so the pages stay a size he can read
+            val cells = when {
+                androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 1000 -> 5
+                androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 760 -> 4
+                androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 600 -> 3
+                else -> 2
+            }
             LazyVerticalGrid(
-                columns = GridCells.Fixed(2),
+                columns = GridCells.Fixed(cells),
                 modifier = Modifier.fillMaxWidth().weight(1f),
                 contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 16.dp, bottom = StudioBarRoom),
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
