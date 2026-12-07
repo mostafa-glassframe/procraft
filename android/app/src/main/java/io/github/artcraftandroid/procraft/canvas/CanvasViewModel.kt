@@ -5824,7 +5824,7 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
         }
         // the mixed colour fills it while custom is on; else the picked one; else the shape keeps its own
         val custom = numberedCustom
-        val colour = if (custom) colorRgb() else Numbering.palette.getOrNull(numberedPicked) ?: page.colourOf(region)
+        val colour = if (custom) colorRgb() else page.colourOfNumber(numberedPicked) ?: page.colourOf(region)
         if (colour == null) {
             message = "This shape has no colour of its own to fill it with."
             return
