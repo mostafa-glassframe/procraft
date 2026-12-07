@@ -157,7 +157,8 @@ private const val FadeMs = 450L
 
 /**
  * The page's palette beside the canvas: every colour it numbers from, in the palette's own order,
- * and how many regions are done.
+ * and how many regions are done. The whole palette stands in the strip, three to a row, so all of
+ * it is one tap away however many colours it holds.
  */
 @Composable
 fun NumberedLegend(vm: CanvasViewModel, modifier: Modifier = Modifier) {
@@ -165,7 +166,7 @@ fun NumberedLegend(vm: CanvasViewModel, modifier: Modifier = Modifier) {
     val fill = if (Pc.light) Color(0xF2E7E7E7) else Color(0xE63E3E3E)
     val ink = if (Pc.light) Color(0xFF393939) else Color(0xFFFFFFFF)
     Column(
-        modifier.size(56.dp, 470.dp).keepsItsTouches()
+        modifier.size(78.dp, 470.dp).keepsItsTouches()
             .clip(RoundedCornerShape(Pc.SliderCorner))
             .background(fill)
             .padding(top = 8.dp, bottom = 8.dp),
@@ -178,12 +179,13 @@ fun NumberedLegend(vm: CanvasViewModel, modifier: Modifier = Modifier) {
         if (vm.numberedCustom) Text("custom", color = ink, fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1)
         Spacer(Modifier.height(7.dp))
         // every colour is a button: he picks one, it shows as picked, and the next shape he taps is
-        // filled with it; tapping the same colour again lets it go and the shapes go back to their own
-        // two to a row, so the whole palette stands in the strip at once however many colours it holds
-        val rows = (Numbering.palette.size + 1) / 2
+        // filled with it; tapping the same colour again lets it go and the shapes go back to their own.
+        // Three to a row: the palette holds 34 and the strip holds all of them without scrolling
+        val columns = 3
+        val rows = (Numbering.palette.size + columns - 1) / columns
         for (r in 0 until rows) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.Top) {
-                for (k in 0 until 2) {
+                for (k in 0 until columns) {
                     val i = r + k * rows
                     if (i >= Numbering.palette.size) {
                         Spacer(Modifier.width(23.dp))
@@ -243,9 +245,10 @@ private fun NumberedBall(vm: CanvasViewModel, ink: Color) {
 }
 
 /**
- * The page's whole palette, opened from the ball: one large cell per colour it uses, with its number
- * and how many of its shapes are still to do - a finished colour reads done and carries a tick. The
- * colours are the page's own, never arbitrary: a shape's number means one colour.
+ * The page's whole palette, opened from the ball: one large cell per colour, with its number and how
+ * many of its shapes are still to do. The colours the page leans on are the ones it suggests, and a
+ * finished one reads done; a colour the page does not suggest is still there to pick, so nothing in
+ * the palette is closed off to a page.
  */
 @Composable
 private fun NumberedColourGrid(vm: CanvasViewModel) {
@@ -266,7 +269,7 @@ private fun NumberedColourGrid(vm: CanvasViewModel) {
                 Column(Modifier.weight(1f)) {
                     Text("Page colours", color = ink, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                     Text(
-                        "${vm.numberedRev.let { page.done() }} of ${page.count} done",
+                        "${vm.numberedRev.let { page.done() }} of ${page.count} done · ${Numbering.palette.size} colours",
                         color = dim, fontSize = 12.sp, maxLines = 1,
                     )
                 }
@@ -287,7 +290,10 @@ private fun NumberedColourGrid(vm: CanvasViewModel) {
                         if (i >= Numbering.palette.size) continue
                         // what is left of it, read through the revision so a fill updates the cell
                         val left = vm.numberedLeft(i)
-                        val done = left == 0
+                        // the page suggests the colours its numbers name; the rest are still his to
+                        // pick, so a colour it does not use is never shown as done or greyed out
+                        val suggested = vm.numberedTotal(i) > 0
+                        val done = suggested && left == 0
                         val face = if (done) Color(page.colourOfNumber(i) ?: Numbering.palette[i]).copy(alpha = 0.32f) else Color(page.colourOfNumber(i) ?: Numbering.palette[i])
                         Column(
                             Modifier.padding(end = 5.dp, bottom = 5.dp).size(72.dp, 60.dp)
@@ -296,7 +302,10 @@ private fun NumberedColourGrid(vm: CanvasViewModel) {
                         ) {
                             Text("${i + 1}", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                             Spacer(Modifier.weight(1f))
-                            Text(if (done) "done" else "$left left", color = Color.White.copy(alpha = 0.92f), fontSize = 11.sp, maxLines = 1)
+                            Text(
+                                if (!suggested) "" else if (done) "done" else "$left left",
+                                color = Color.White.copy(alpha = 0.92f), fontSize = 11.sp, maxLines = 1,
+                            )
                             Spacer(Modifier.height(6.dp))
                         }
                     }
