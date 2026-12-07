@@ -7148,6 +7148,24 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /**
+     * Ends the text being edited as its own undo step, then runs [then] - the undo or redo that
+     * follows it, which needs the edit closed in the core to reach the layer it made or changed.
+     */
+    private fun endTextThen(then: () -> Unit) {
+        val s = session ?: return
+        val job = textJob
+        textInfo = null
+        textStyleOpen = false
+        viewModelScope.launch {
+            job?.join()
+            s.textEnd(true)
+            refresh()
+            if (layersShown) refreshThumbnails()
+            then()
+        }
+    }
+
     /** Moves the text being edited by a drag from window point [from] to [to]. */
     fun moveText(from: Offset, to: Offset) {
         val a = windowToCanvas(from) ?: return
@@ -9280,15 +9298,13 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
         // a dropped colour's fill still being made is undone once it is (the main thread not held)
         if (drops.pending > 0) return drops.afterFills { undo() }
         feedback()
-        // a finished text's step goes back to editing that text first, as a step of its own
-        if (textInfo == null && !transforming) session?.textUndoLayer()?.let { if (resumeText(it)) return }
         // editing text, a change to its box's width goes back a step at a time, still editing
         if (textInfo != null && stepTextBox(undo = true)) return
-        // undoing while editing text otherwise undoes the whole edit
-        if (textInfo != null) {
-            textInfo = null
-            textStyleOpen = false
-        }
+        // a text still being edited is ended as its own step first, so the undo takes back the text
+        // it made or changed instead of closing the editor on a layer the core still holds open
+        if (textInfo != null) return endTextThen { undo() }
+        // a finished text's step goes back to editing that text first, as a step of its own
+        if (!transforming) session?.textUndoLayer()?.let { if (resumeText(it)) return }
         if (transforming) {
             transformBox = session?.transformApply(TransformAction.UNDO) ?: transformBox
             return
@@ -9365,13 +9381,11 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
         feedback()
         if (transforming) return
         if (textInfo != null && stepTextBox(undo = false)) return
-        // text being edited is kept first
-        val editing = textInfo != null
-        textInfo = null
-        textStyleOpen = false
+        // a text still being edited is ended as its own step first, then the redo runs
+        if (textInfo != null) return endTextThen { redo() }
         val could = canRedo
         // a text edit redone is edited again
-        val text = if (!editing) session?.textRedoLayer() else null
+        val text = session?.textRedoLayer()
         // recoloring, the core steps the open fill aside and makes it again over what comes back
         val name = session?.let { s -> if (recoloring) pourNow { s.redo() } else s.redo() }
         if (could) session?.stepNotice(false, name)?.let { showNotice(it) }
