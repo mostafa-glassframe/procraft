@@ -53,10 +53,13 @@ fun NumberedNumbers(vm: CanvasViewModel) {
     val screen = hypot(m[2], m[3]) * vm.numberedStep
     val ink = if (Pc.light) 0xFF2B2B2B.toInt() else 0xFFEDEDED.toInt()
     val density = androidx.compose.ui.platform.LocalDensity.current
-    // one size on the screen at the zoom the page opened at, and larger as the page is zoomed into
-    val base = with(density) { 12.sp.toPx() }
-    val zoom = vm.numberedZoom(screen)
-    val textSize = (base * zoom).coerceIn(base, base * 5f)
+    // the numbers keep one size on the screen whatever the zoom, a legible one taken from how wide the
+    // page is drawn: zooming in then lets more regions carry a number rather than making them bigger
+    val pageWidth = page.width * screen
+    val base = maxOf(with(density) { 12.sp.toPx() }, pageWidth * 0.038f)
+    val legible = base * 0.85f
+    val biggest = base * 1.45f
+    val textSize = base
     val dotRadius = with(density) { 2.dp.toPx() }
     val rimWidth = with(density) { 1.dp.toPx() }
     val paint = remember {
@@ -94,25 +97,32 @@ fun NumberedNumbers(vm: CanvasViewModel) {
                 val at = vm.canvasToWindow(onCanvas)
                 if (at.x < -80f || at.y < -80f || at.x > size.width + 80f || at.y > size.height + 80f) continue
                 val label = (page.colours[r] + 1).toString()
-                // the region's own colour, a dot where its number goes: always drawn, so a region too
-                // small to carry a number is still seen and its colour still read from the legend
-                dotPaint.color = Numbering.palette[page.colours[r]]
-                dotPaint.alpha = alpha
-                native.drawCircle(at.x, at.y, dotRadius, dotPaint)
-                rimPaint.color = ink
-                rimPaint.alpha = (alpha * 0.55f).toInt()
-                rimPaint.strokeWidth = rimWidth
-                native.drawCircle(at.x, at.y, dotRadius, rimPaint)
-                // every region says its number: one too small for the full size gets a smaller one,
-                // shrunk to the room it has (never under half), with the dot still behind it so the
-                // colour the region needs reads at a glance
-                val room = page.radii.getOrElse(r) { 0f } * 2f * screen
+                // the room the region has, in screen pixels: its widest circle, less a margin off the line
+                val room = page.radii.getOrElse(r) { 0f } * 2f * screen - 4f * density.density
                 val wide = 0.62f * label.length
-                val numberSize = if (wide > 0f) (room / wide).coerceIn(textSize * 0.5f, textSize) else textSize
-                paint.textSize = numberSize
-                paint.color = ink
-                paint.alpha = alpha
-                native.drawText(label, at.x, at.y + numberSize * 0.36f, paint)
+                val fits = if (wide > 0f) minOf(room / wide, room / 0.80f) else 0f
+                if (fits >= legible) {
+                    // a number at a size that reads, at the region's widest point inside its lines
+                    val numberSize = minOf(fits, biggest)
+                    // the digits take their colour from what they sit on: dark on a light fill, light on
+                    // a dark one, so the number reads whatever colour the region is given
+                    val under = if (page.filled.getOrElse(r) { false } && vm.numberedIsCustom(r)) Numbering.palette[page.colours[r]] else 0xFFFFFFFF.toInt()
+                    val light = ((under shr 16 and 0xFF) * 299 + (under shr 8 and 0xFF) * 587 + (under and 0xFF) * 114) / 1000
+                    paint.color = if (light < 140) 0xFFFFFFFF.toInt() else 0xFF1A1A1A.toInt()
+                    paint.textSize = numberSize
+                    paint.alpha = alpha
+                    native.drawText(label, at.x, at.y + numberSize * 0.36f, paint)
+                } else {
+                    // no room for a number that reads: the region's colour alone, where its number would
+                    // go, so nothing on the page is left unmarked
+                    dotPaint.color = Numbering.palette[page.colours[r]]
+                    dotPaint.alpha = alpha
+                    native.drawCircle(at.x, at.y, dotRadius, dotPaint)
+                    rimPaint.color = ink
+                    rimPaint.alpha = (alpha * 0.55f).toInt()
+                    rimPaint.strokeWidth = rimWidth
+                    native.drawCircle(at.x, at.y, dotRadius, rimPaint)
+                }
             }
         }
     }
