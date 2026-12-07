@@ -18,12 +18,12 @@ object Numbering {
      * violet, pink.
      */
     val palette = intArrayOf(
-        0xFFECE8E0.toInt(), 0xFFA4A09B.toInt(), 0xFF524A44.toInt(), // neutral: paper, stone, ink
-        0xFFEAD1AB.toInt(), 0xFFCC9D6D.toInt(), 0xFF8F5C41.toInt(), // earth: sand, clay, bark
-        0xFFFCADA5.toInt(), 0xFFD65E52.toInt(), 0xFF8C3A41.toInt(), // red: blush, red, wine
-        0xFFFFC9A6.toInt(), 0xFFF18249.toInt(), // orange: peach, orange
+        0xFFECE8E0.toInt(), 0xFFC8C0B6.toInt(), 0xFFA4A09B.toInt(), 0xFF524A44.toInt(), // neutral: paper, linen, stone, ink
+        0xFFEAD1AB.toInt(), 0xFFCC9D6D.toInt(), 0xFF8F5C41.toInt(), 0xFF5F311C.toInt(), // earth: sand, clay, bark, loam
+        0xFFFCADA5.toInt(), 0xFFFF8170.toInt(), 0xFFD65E52.toInt(), 0xFF8C3A41.toInt(), // red: blush, coral, red, wine
+        0xFFFFC9A6.toInt(), 0xFFE7C4BD.toInt(), 0xFFF18249.toInt(), 0xFFB7826E.toInt(), // orange: peach, shell, orange, terracotta
         0xFFF5E78F.toInt(), 0xFFE3B62D.toInt(), // yellow: butter, gold
-        0xFFC1D6A7.toInt(), 0xFF7EB674.toInt(), 0xFF3E8B5B.toInt(), 0xFF18604B.toInt(), // green: sage, leaf, forest, pine
+        0xFFC1D6A7.toInt(), 0xFF7EB674.toInt(), 0xFF928E54.toInt(), 0xFF3E8B5B.toInt(), 0xFF18604B.toInt(), // green: sage, leaf, olive, forest, pine
         0xFFA3E6E5.toInt(), 0xFF3DB0B8.toInt(), 0xFF007381.toInt(), // teal: aqua, teal, deep teal
         0xFF8DC8ED.toInt(), 0xFF508FD1.toInt(), 0xFF3A4F81.toInt(), // blue: sky, azure, navy
         0xFFDEBAEA.toInt(), 0xFF9379C6.toInt(), 0xFF744A7C.toInt(), // violet: lilac, violet, plum
@@ -48,7 +48,7 @@ object Numbering {
 
     /** Which family each colour in [palette] belongs to, in its order; 0 is the neutral. */
     private val FAMILY = intArrayOf(
-        0, 0, 0, 1, 1, 1, 2, 2, 2, 3, 3, 4, 4, 5, 5, 5, 5, 6, 6, 6, 7, 7, 7, 8, 8, 8, 9, 9,
+        0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 5, 5, 5, 5, 5, 6, 6, 6, 7, 7, 7, 8, 8, 8, 9, 9,
     )
 
     /** The families that have a hue, which the page's key family is picked from. */
@@ -465,15 +465,19 @@ object Numbering {
                         0.5 * lightTerm(look, other, r, m, sumX, sumY, areas)
                     )
             }
+            // The suggested set is a hint, never a cap: these four are nudges a colour that fits the
+            // page better outweighs, so no colour in the palette is closed off to a page and he can
+            // fill any shape with any of them. They used to be ten times this, which held a page to
+            // about five families and left most of the palette unused on it.
             val share = (colourArea[c] + areas[r]) / totalArea
-            p += 2.0 * Math.max(0.0, (share - 0.30) / 0.30)
+            p += 0.20 * Math.max(0.0, (share - 0.30) / 0.30)
             val famShare = (familyArea[family] + areas[r]) / totalArea
-            p += 2.0 * Math.max(0.0, (famShare - 0.55) / 0.45)
+            p += 0.20 * Math.max(0.0, (famShare - 0.55) / 0.45)
             if (familyUse[family] == 0) {
                 val inUse = familyUse.count { it > 0 }
-                if (inUse >= 5) p += 0.60 else if (inUse >= 2) p += 0.15
+                if (inUse >= 5) p += 0.06 else if (inUse >= 2) p += 0.015
             }
-            if (family == keyFamily) p -= 0.12
+            if (family == keyFamily) p -= 0.012
             p += 0.10 * Math.max(0, use[c] - 3)
             return p
         }
