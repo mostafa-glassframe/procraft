@@ -58,6 +58,13 @@ private val Ink get() = if (Pc.light) Color(0xFF3E3E3E) else Color(0xFFAAAAAA)
 private val IdleInk get() = if (Pc.light) Color(0xFF3E3E3E) else Color(0xFF797979)
 private val Editing = Color(0xFF436BF0)
 private val KeypadFill get() = if (Pc.light) Color(0xFFD1D3D8) else Color(0xFF1A1A1A)
+
+/**
+ * What the keypad keeps clear under it: the bottom bar's height and gap and a little air, and the
+ * button that floats over it - the same room the gallery leaves for the bar. The keys sit above
+ * both instead of under them.
+ */
+private val KeypadBarRoom = 114.dp
 private val DigitFill get() = if (Pc.light) Color(0xFFFFFFFF) else Color(0xFF525252)
 private val KeyFill get() = if (Pc.light) Color(0xFFABB2BB) else Color(0xFF2B2B2B)
 private val UnitChosen get() = if (Pc.light) Color(0xFF818C96) else Color(0xFFA1A1A1)
@@ -366,8 +373,8 @@ fun CustomCanvasScreen(vm: CanvasViewModel, onMade: () -> Unit) {
         // the keypad, while a size is typed
         if (section == 0 && field != null) {
             Keypad(
-                Modifier.align(Alignment.BottomCenter),
-                KeypadFit(maxWidth, wide, maxHeight - TypedBottom),
+                Modifier.align(Alignment.BottomCenter).padding(bottom = KeypadBarRoom),
+                KeypadFit(maxWidth, wide, maxHeight - TypedBottom - KeypadBarRoom),
                 unit,
                 onUnit = {
                     commit()
