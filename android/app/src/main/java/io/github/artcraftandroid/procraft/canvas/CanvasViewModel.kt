@@ -5673,7 +5673,7 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
     /** How a template's picture sits on the page's grid: its pixels per page pixel, and where the canvas holds it. */
 
 
-    private var numberedPlace: NumberedPlace? = null
+    private class NumberedPlace(val block: Int, val scale: Float, val originX: Float, val originY: Float) { fun refit(page: NumberedPage, w: Int, h: Int): NumberedPlace { val iw = page.width * block; val ih = page.height * block; if (iw <= 0 || ih <= 0 || w <= 0 || h <= 0) return this; val sc = minOf(w.toFloat() / iw, h.toFloat() / ih, 1f); val sw = (iw * sc).roundToInt().coerceAtLeast(1); val sh = (ih * sc).roundToInt().coerceAtLeast(1); return NumberedPlace(block, sc, ((w - sw) / 2).toFloat(), ((h - sh) / 2).toFloat()) } }; private var numberedPlace: NumberedPlace? = null; fun refitNumbered(s: CanvasSession) { val p = numberedPlace ?: return; val pg = numbered ?: return; val i = s.info(); numberedPlace = p.refit(pg, i.width.toInt(), i.height.toInt()); numberedRev += 1 }
 
     /**
      * The page of [picture] as it sits on [s]'s canvas (centred and shrunk to fit, as the core
