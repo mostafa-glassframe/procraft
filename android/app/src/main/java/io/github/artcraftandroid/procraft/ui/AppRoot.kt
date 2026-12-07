@@ -58,8 +58,23 @@ fun AppRoot(vm: CanvasViewModel) {
     val interfaceSize = fittedInterfaceSize(vm.plugins, vm.pluginList, keptClear)
     androidx.compose.runtime.SideEffect { vm.interfaceShownAt(interfaceSize) }
     ProCraftTheme(interfaceSize, keptClear) {
-        // layers lifted out of the panel stay held across the gallery and into another artwork
-        HoldingLayers(vm) { Screens(vm, keptClear) }
+        // the first run's five screens, before the gallery, once
+        val context = androidx.compose.ui.platform.LocalContext.current
+        val prefs = androidx.compose.runtime.remember(context) {
+            context.getSharedPreferences("onboarding", android.content.Context.MODE_PRIVATE)
+        }
+        var onboarded by androidx.compose.runtime.remember {
+            androidx.compose.runtime.mutableStateOf(prefs.getBoolean("seen", false))
+        }
+        if (!onboarded) {
+            Onboarding {
+                prefs.edit().putBoolean("seen", true).apply()
+                onboarded = true
+            }
+        } else {
+            // layers lifted out of the panel stay held across the gallery and into another artwork
+            HoldingLayers(vm) { Screens(vm, keptClear) }
+        }
     }
 }
 
