@@ -955,6 +955,9 @@ pub(crate) struct State {
     /// The colour round the canvas a plugin gives (sRGB 0..1), and the picture shown there in place
     /// of the grid (interface 11), as they said then.
     pub(crate) plugin_surround: Option<[f32; 3]>,
+    /// The colour round the canvas the app's own background gives (sRGB 0..1): the workspace follows
+    /// the interface's background rather than a colour fixed here.
+    pub(crate) app_surround: Option<[f32; 3]>,
     pub(crate) surround_picture: Option<std::sync::Arc<surround::SurroundPicture>>,
     /// The values of plugins' controls kept with the artwork, by their keys, saved with it.
     pub(crate) plugin_values: std::collections::BTreeMap<String, f32>,
@@ -1242,7 +1245,9 @@ impl State {
     /// interface's own.
     #[cfg_attr(not(target_os = "android"), allow(dead_code))]
     pub(crate) fn surround(&self) -> [f32; 3] {
-        self.plugin_surround.unwrap_or(if self.light { SURROUND_LIGHT } else { SURROUND })
+        self.app_surround
+            .or(self.plugin_surround)
+            .unwrap_or(if self.light { SURROUND_LIGHT } else { SURROUND })
     }
 
     /// Places the canvas in the window the first time: fitted, turned as the gallery shows it (its
@@ -2885,6 +2890,7 @@ impl CanvasSession {
             brushes_dir: None,
             paper_picture: None,
             plugin_surround: None,
+            app_surround: None,
             surround_picture: None,
             plugin_values: std::collections::BTreeMap::new(),
             more_references: Vec::new(),
@@ -3714,6 +3720,17 @@ impl CanvasSession {
         if x.is_finite() && y.is_finite() {
             let mut st = self.shared.lock();
             st.grid_origin = Some([x, y]);
+            self.shared.frame(&mut st);
+        }
+    }
+
+    /// The colour around the canvas: the app's own background (sRGB, 0..1 each), so the workspace
+    /// follows the interface's background instead of the colour fixed here. None puts it back.
+    pub fn set_surround_colour(&self, red: f32, green: f32, blue: f32) {
+        let mut st = self.shared.lock();
+        let colour = [red, green, blue].map(|v| if v.is_finite() { v.clamp(0.0, 1.0) } else { 0.0 });
+        if st.app_surround != Some(colour) {
+            st.app_surround = Some(colour);
             self.shared.frame(&mut st);
         }
     }
