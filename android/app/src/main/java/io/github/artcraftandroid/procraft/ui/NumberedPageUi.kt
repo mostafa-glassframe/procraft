@@ -6,6 +6,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -131,8 +132,8 @@ fun NumberedNumbers(vm: CanvasViewModel) {
 private const val FadeMs = 450L
 
 /**
- * The page's palette beside the canvas: its sixteen colours in the order the page's numbers use
- * them, and how many regions are done.
+ * The page's palette beside the canvas: every colour it numbers from, in the palette's own order,
+ * and how many regions are done.
  */
 @Composable
 fun NumberedLegend(vm: CanvasViewModel, modifier: Modifier = Modifier) {
@@ -154,22 +155,32 @@ fun NumberedLegend(vm: CanvasViewModel, modifier: Modifier = Modifier) {
         Spacer(Modifier.height(7.dp))
         // every colour is a button: he picks one, it shows as picked, and the next shape he taps is
         // filled with it; tapping the same colour again lets it go and the shapes go back to their own
-        for (i in 0 until Numbering.palette.size) {
-            val picked = vm.numberedPicked == i
-            Row(
-                Modifier.clip(RoundedCornerShape(6.dp)).clickable { vm.pickNumbered(i) }.padding(2.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(
-                    Modifier.size(18.dp)
-                        .then(if (picked) Modifier.border(2.dp, ink, RoundedCornerShape(4.dp)) else Modifier)
-                        .clip(RoundedCornerShape(4.dp))
-                        .background(Color(Numbering.palette[i])),
-                )
-                Spacer(Modifier.width(4.dp))
-                Text("${i + 1}", color = ink, fontSize = 10.sp, maxLines = 1, fontWeight = if (picked) FontWeight.Bold else FontWeight.Normal)
+        // two to a row, so the whole palette stands in the strip at once however many colours it holds
+        val rows = (Numbering.palette.size + 1) / 2
+        for (r in 0 until rows) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.Top) {
+                for (k in 0 until 2) {
+                    val i = r + k * rows
+                    if (i >= Numbering.palette.size) {
+                        Spacer(Modifier.width(23.dp))
+                        continue
+                    }
+                    val picked = vm.numberedPicked == i
+                    Column(
+                        Modifier.width(23.dp).clip(RoundedCornerShape(6.dp)).clickable { vm.pickNumbered(i) },
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Box(
+                            Modifier.size(14.dp)
+                                .then(if (picked) Modifier.border(2.dp, ink, RoundedCornerShape(4.dp)) else Modifier)
+                                .clip(RoundedCornerShape(4.dp))
+                                .background(Color(Numbering.palette[i])),
+                        )
+                        Text("${i + 1}", color = ink, fontSize = 8.sp, maxLines = 1, fontWeight = if (picked) FontWeight.Bold else FontWeight.Normal)
+                    }
+                }
             }
-            Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.height(1.dp))
         }
     }
 }
@@ -242,10 +253,13 @@ private fun NumberedColourGrid(vm: CanvasViewModel) {
                 }
             }
             Spacer(Modifier.height(12.dp))
-            for (row in 0 until 4) {
+            val perRow = 4
+            val gridRows = (Numbering.palette.size + perRow - 1) / perRow
+            for (row in 0 until gridRows) {
                 Row {
-                    for (col in 0 until 4) {
-                        val i = row * 4 + col
+                    for (col in 0 until perRow) {
+                        val i = row * perRow + col
+                        if (i >= Numbering.palette.size) continue
                         // what is left of it, read through the revision so a fill updates the cell
                         val left = vm.numberedLeft(i)
                         val done = left == 0
