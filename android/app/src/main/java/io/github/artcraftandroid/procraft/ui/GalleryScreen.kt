@@ -2823,14 +2823,20 @@ private fun HomeSection(title: String, onSeeAll: () -> Unit) {
     }
 }
 
-/** His mark: the app icon's own picture, the same drawing the launcher uses. */
+/**
+ * His mark: the app icon's own picture, the same drawing the launcher uses. The picture carries the
+ * launcher's safe-zone margin around the drawing, so it is drawn larger than it shows: the mark
+ * itself stands about as tall as the name beside it, in the same row as the two round buttons.
+ */
 @Composable
 private fun HomeLogo() {
-    androidx.compose.foundation.Image(
-        androidx.compose.ui.res.painterResource(io.github.artcraftandroid.procraft.R.drawable.icon_art_foreground),
-        contentDescription = null,
-        modifier = Modifier.size(34.dp),
-    )
+    Box(Modifier.size(27.dp), contentAlignment = Alignment.Center) {
+        androidx.compose.foundation.Image(
+            androidx.compose.ui.res.painterResource(io.github.artcraftandroid.procraft.R.drawable.icon_art_foreground),
+            contentDescription = null,
+            modifier = Modifier.requiredSize(58.dp),
+        )
+    }
 }
 
 /** The small marks the reference uses that the app's own set has no glyph for: drawn here, in its weight. */
