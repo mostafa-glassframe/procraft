@@ -114,6 +114,10 @@ fun ScanResult(vm: CanvasViewModel) {
     var busy by remember(outcome) { mutableStateOf(false) }
     var signed by remember(outcome) { mutableStateOf<Bitmap?>(null) }
     var signing by remember(outcome) { mutableStateOf(false) }
+    // where the signature sits on the page, as a share of its width and height, and how wide it is:
+    // he drags and pinches it into place, and the saved file puts it exactly there
+    var sigAt by remember(outcome) { mutableStateOf(androidx.compose.ui.geometry.Offset(0.74f, 0.88f)) }
+    var sigScale by remember(outcome) { mutableStateOf(0.42f) }
     val dir = remember { File(context.cacheDir, "exports").apply { mkdirs() } }
     // the camera writes its picture to a file of ours, as it does on the way in
     var shot by remember(outcome) { mutableStateOf<File?>(null) }
@@ -151,7 +155,9 @@ fun ScanResult(vm: CanvasViewModel) {
         val dest = File(dir, "$name.${asFormat.ext}")
         val goingIn = File(dir, "scan-page.jpg")
         scope.launch {
-            val written = withContext(Dispatchers.IO) { writeScan(picture, signature, asFormat, dest, goingIn) }
+            val at = sigAt
+            val wide = sigScale
+            val written = withContext(Dispatchers.IO) { writeScan(picture, signature, at, wide, asFormat, dest, goingIn) }
             busy = false
             if (written == null) {
                 vm.showNotice("Couldn't save the scan", warning = true)
@@ -201,13 +207,37 @@ fun ScanResult(vm: CanvasViewModel) {
                         )
                     }
                     signed?.let { signature ->
-                        Image(
-                            signature.asImageBitmap(),
-                            contentDescription = null,
-                            contentScale = ContentScale.Fit,
-                            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 14.dp, bottom = 20.dp).fillMaxWidth(0.42f)
-                                .aspectRatio(signature.width.toFloat() / signature.height.coerceAtLeast(1).toFloat()),
-                        )
+                        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+                            // the page as this box draws it (ContentScale.Fit), so the signature sits
+                            // where the saved file will put it, not where the box happens to end
+                            val pageRatio = (page?.width ?: 1).toFloat() / (page?.height ?: 1).coerceAtLeast(1).toFloat()
+                            val boxRatio = maxWidth.value / maxHeight.value.coerceAtLeast(0.001f)
+                            val drawnW = if (boxRatio > pageRatio) maxHeight * pageRatio else maxWidth
+                            val drawnH = if (boxRatio > pageRatio) maxHeight else maxWidth / pageRatio
+                            val left = (maxWidth - drawnW) / 2
+                            val top = (maxHeight - drawnH) / 2
+                            val sigW = drawnW * sigScale
+                            val sigH = sigW / (signature.width.toFloat() / signature.height.coerceAtLeast(1).toFloat())
+                            Image(
+                                signature.asImageBitmap(),
+                                contentDescription = "Your signature: drag it where you want it",
+                                contentScale = ContentScale.Fit,
+                                modifier = Modifier
+                                    .offset(x = left + drawnW * sigAt.x - sigW / 2, y = top + drawnH * sigAt.y - sigH / 2)
+                                    .size(sigW, sigH)
+                                    .pointerInput(Unit) {
+                                        androidx.compose.foundation.gestures.detectTransformGestures { _, pan, zoom, _ ->
+                                            val dx = pan.x.toDp().value / drawnW.value
+                                            val dy = pan.y.toDp().value / drawnH.value
+                                            sigAt = androidx.compose.ui.geometry.Offset(
+                                                (sigAt.x + dx).coerceIn(0.02f, 0.98f),
+                                                (sigAt.y + dy).coerceIn(0.02f, 0.98f),
+                                            )
+                                            sigScale = (sigScale * zoom).coerceIn(0.12f, 0.95f)
+                                        }
+                                    },
+                            )
+                        }
                     }
                 }
             }
@@ -409,16 +439,19 @@ private fun drawnSignature(strokes: List<List<Offset>>, width: Int, height: Int)
     return bitmap
 }
 
-/** [signature] put on [page] where the sheet shows it: across the bottom right, clear of its edge. */
-private fun withSignature(page: Bitmap, signature: Bitmap): Bitmap {
+/** [signature] put on [page] where the sheet showed it: its middle at [at] (a share of the page) and
+ * [wide] of the page across. */
+private fun withSignature(page: Bitmap, signature: Bitmap, at: androidx.compose.ui.geometry.Offset, wide: Float): Bitmap {
     val out = runCatching { page.copy(Bitmap.Config.ARGB_8888, true) }.getOrNull() ?: return page
-    val across = out.width * 0.42f
-    val scale = across / signature.width.coerceAtLeast(1)
-    val w = (signature.width * scale).toInt().coerceAtLeast(1)
-    val h = (signature.height * scale).toInt().coerceAtLeast(1)
-    val left = out.width - w - (out.width * 0.05f).toInt()
-    val top = out.height - h - (out.height * 0.07f).toInt()
-    android.graphics.Canvas(out).drawBitmap(signature, null, Rect(left, top, left + w, top + h), Paint(Paint.FILTER_BITMAP_FLAG))
+    val w = (out.width * wide).coerceAtLeast(1f)
+    val h = (w / (signature.width.toFloat() / signature.height.coerceAtLeast(1))).coerceAtLeast(1f)
+    val cx = out.width * at.x
+    val cy = out.height * at.y
+    android.graphics.Canvas(out).drawBitmap(
+        signature, null,
+        android.graphics.RectF(cx - w / 2f, cy - h / 2f, cx + w / 2f, cy + h / 2f),
+        Paint(Paint.FILTER_BITMAP_FLAG),
+    )
     return out
 }
 
@@ -427,8 +460,8 @@ private fun withSignature(page: Bitmap, signature: Bitmap): Bitmap {
  * a JPEG into [goingIn] for the artwork to take. The file saved and the page that goes in; null when
  * it could not be written.
  */
-private fun writeScan(page: Bitmap, signature: Bitmap?, format: ScanFormat, dest: File, goingIn: File): Pair<File, File>? = runCatching {
-    val sheet = if (signature == null) page else withSignature(page, signature)
+private fun writeScan(page: Bitmap, signature: Bitmap?, at: androidx.compose.ui.geometry.Offset, wide: Float, format: ScanFormat, dest: File, goingIn: File): Pair<File, File>? = runCatching {
+    val sheet = if (signature == null) page else withSignature(page, signature, at, wide)
     FileOutputStream(goingIn).use { sheet.compress(Bitmap.CompressFormat.JPEG, 92, it) }
     when (format) {
         ScanFormat.JPG -> goingIn.copyTo(dest, overwrite = true)
