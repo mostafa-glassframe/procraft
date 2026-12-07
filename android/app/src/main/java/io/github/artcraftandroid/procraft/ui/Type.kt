@@ -196,8 +196,28 @@ fun fittedInterfaceSize(plugins: Plugins, changes: Any? = null, clear: Clearance
     val screen = LocalConfiguration.current
     val density = LocalDensity.current.density
     return remember(plugins, changes, screen.screenWidthDp, screen.screenHeightDp, clear, density) {
-        plugins.interfaceScale(screen.screenWidthDp - (clear.left + clear.right) / density, screen.screenHeightDp - (clear.top + clear.bottom) / density)
+        val across = screen.screenWidthDp - (clear.left + clear.right) / density
+        val down = screen.screenHeightDp - (clear.top + clear.bottom) / density
+        val said = plugins.interfaceScale(across, down)
+        // a plugin's own size stands; otherwise a tablet's interface grows from its shorter side, so a
+        // ten-inch screen is not a phone's interface in a bigger frame
+        if (said != 1f) said else byWindow(across, down)
     }
+}
+
+/**
+ * The interface's size on a window [across] by [down]: 1 on a phone, more on a tablet, and never past
+ * what keeps every panel in reach (the core's own 640 x 480, as [Plugins.interfaceScale] caps it).
+ */
+private fun byWindow(across: Float, down: Float): Float {
+    val short = minOf(across, down)
+    val asked = when {
+        short >= 1000f -> 1.3f
+        short >= 820f -> 1.25f
+        short >= 700f -> 1.15f
+        else -> 1f
+    }
+    return asked.coerceAtMost(minOf(across / 640f, down / 480f).coerceAtLeast(1f))
 }
 
 /**
