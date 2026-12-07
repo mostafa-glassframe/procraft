@@ -1260,7 +1260,7 @@ fun MotionBlurPanel(vm: CanvasViewModel, modifier: Modifier = Modifier) {
         StrengthRow(vm, 500.dp)
         Spacer(Modifier.height(4.dp))
         OptionSlider("Angle", vm.motionAngle / 360f, "${vm.motionAngle.roundToInt()}\u00B0", 500.dp) {
-            vm.setMotionAngle(it * 360f)
+            vm.setMotionBlurAngle(it * 360f)
         }
     }
 }
