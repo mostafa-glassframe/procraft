@@ -156,6 +156,37 @@ private const val SLOW_OPENING_MS = 500L
 @Composable
 fun GalleryScreen(vm: CanvasViewModel) {
     var newCanvas by remember { mutableStateOf(false) }
+    // the camera: a shot straight into a new project. The permission is asked for on the tap, never
+    // at start; refused, the button says so in place and stays where it is
+    val cameraContext = androidx.compose.ui.platform.LocalContext.current
+    var cameraRefused by remember { mutableStateOf(false) }
+    val shotDir = remember { java.io.File(cameraContext.cacheDir, "exports").apply { mkdirs() } }
+    val shotFile = remember { java.io.File(shotDir, "scan.jpg") }
+    val shotUri = remember {
+        androidx.core.content.FileProvider.getUriForFile(cameraContext, cameraContext.packageName + ".files", shotFile)
+    }
+    // the shot is lined up on its corners before it opens, as a page scanned into a new project:
+    // the same scanner Insert > Scan a page uses, and the same squared-up page at the end of it
+    val scanPage = remember { java.io.File(shotDir, "scan-page.jpg") }
+    val shoot = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.TakePicture(),
+    ) { taken -> if (taken) ScanAsk.start(shotFile, scanPage, false, newProject = true) }
+    val askCamera = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        if (granted) runCatching { shoot.launch(shotUri) } else cameraRefused = true
+    }
+    // a scan of a page into a new project, from the button in the corner or the empty Scan tab
+    val startScan: () -> Unit = {
+        val allowed = androidx.core.content.ContextCompat.checkSelfPermission(
+            cameraContext, android.Manifest.permission.CAMERA,
+        ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        if (allowed) {
+            runCatching { shoot.launch(shotUri) }
+        } else {
+            askCamera.launch(android.Manifest.permission.CAMERA)
+        }
+    }
     // the New canvas list: whether the home's card opened it (else the title row's +), that card's
     // frame in the window, and how tall the list laid out (to know whether it fits under the card)
     var newFromCard by remember { mutableStateOf(false) }
@@ -366,6 +397,7 @@ fun GalleryScreen(vm: CanvasViewModel) {
                     onDelete = { deleting = it },
                     onShare = { sharing = GalleryShare(listOf(it), null, it.name) },
                     onSeeAll = { tab = TAB_PROJECTS },
+                    onScan = startScan,
                     onAbout = { about = true },
                 )
             }
@@ -980,26 +1012,6 @@ fun GalleryScreen(vm: CanvasViewModel) {
                     .background(Pc.Panel).padding(horizontal = 18.dp, vertical = 12.dp),
             )
         }
-        // the camera: a shot straight into a new project. The permission is asked for on the tap, never
-        // at start; refused, the button says so in place and stays where it is
-        val cameraContext = androidx.compose.ui.platform.LocalContext.current
-        var cameraRefused by remember { mutableStateOf(false) }
-        val shotDir = remember { java.io.File(cameraContext.cacheDir, "exports").apply { mkdirs() } }
-        val shotFile = remember { java.io.File(shotDir, "scan.jpg") }
-        val shotUri = remember {
-            androidx.core.content.FileProvider.getUriForFile(cameraContext, cameraContext.packageName + ".files", shotFile)
-        }
-        // the shot is lined up on its corners before it opens, as a page scanned into a new project:
-        // the same scanner Insert > Scan a page uses, and the same squared-up page at the end of it
-        val scanPage = remember { java.io.File(shotDir, "scan-page.jpg") }
-        val shoot = androidx.activity.compose.rememberLauncherForActivityResult(
-            androidx.activity.result.contract.ActivityResultContracts.TakePicture(),
-        ) { taken -> if (taken) ScanAsk.start(shotFile, scanPage, false, newProject = true) }
-        val askCamera = androidx.activity.compose.rememberLauncherForActivityResult(
-            androidx.activity.result.contract.ActivityResultContracts.RequestPermission(),
-        ) { granted ->
-            if (granted) runCatching { shoot.launch(shotUri) } else cameraRefused = true
-        }
         if (cameraRefused) {
             androidx.compose.runtime.LaunchedEffect(cameraRefused) {
                 kotlinx.coroutines.delay(5000)
@@ -1022,12 +1034,7 @@ fun GalleryScreen(vm: CanvasViewModel) {
             Modifier.align(Alignment.BottomEnd).padding(end = 20.dp, bottom = StudioBarRoom + 6.dp)
                 .shadow(10.dp, CircleShape)
                 .size(56.dp).clip(CircleShape).background(HomeAccent)
-                .clickable {
-                    val allowed = androidx.core.content.ContextCompat.checkSelfPermission(
-                        cameraContext, android.Manifest.permission.CAMERA,
-                    ) == android.content.pm.PackageManager.PERMISSION_GRANTED
-                    if (allowed) runCatching { shoot.launch(shotUri) } else askCamera.launch(android.Manifest.permission.CAMERA)
-                },
+                .clickable { startScan() },
             contentAlignment = Alignment.Center,
         ) {
             HomeGlyph("scan", Color.White, 26.dp)
@@ -2552,6 +2559,7 @@ private const val CHIP_ALL = "all"
 private const val CHIP_DESIGN = "design"
 private const val CHIP_PHOTO = "photo"
 private const val CHIP_DRAWING = "drawing"
+private const val CHIP_SCAN = "scan"
 
 /** What a stack is, as its first artwork is. */
 private fun kindOf(vm: CanvasViewModel, e: GalleryEntry): String = when (e) {
@@ -2582,11 +2590,12 @@ private fun StudioPage(
     onShare: (Artwork) -> Unit,
     onSeeAll: () -> Unit,
     onAbout: () -> Unit,
+    onScan: () -> Unit,
 ) {
     when (tab) {
         TAB_HOME -> HomePage(
             vm, entries, version, query, onQuery, byName, onSort, chip, onChip, onCreate, onCardAt, onOpen, onOpenStack,
-            onRename, onDuplicate, onDelete, onShare, onSeeAll, onAbout,
+            onRename, onDuplicate, onDelete, onShare, onSeeAll, onAbout, onScan,
         )
         TAB_TEMPLATES -> TemplatesPage(vm)
         TAB_PROFILE -> ProfilePage(vm, onAbout)
@@ -2616,6 +2625,7 @@ private fun HomePage(
     onShare: (Artwork) -> Unit,
     onSeeAll: () -> Unit,
     onAbout: () -> Unit,
+    onScan: () -> Unit,
 ) {
     // what the search and the chip leave, in the order picked
     val shown = remember(entries, query, byName, chip) {
@@ -2662,8 +2672,15 @@ private fun HomePage(
             item(span = { GridItemSpan(maxLineSpan) }) {
                 HomeChips(chip, onChip)
             }
-            item {
-                CreateProjectCard(Modifier.onGloballyPositioned { onCardAt(it.boundsInRoot()) }) { onCreate() }
+            // the Scan tab with nothing in it yet: what it will hold, and the way to make the first
+            if (chip == CHIP_SCAN && shown.isEmpty()) {
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    ScanEmpty(onScan)
+                }
+            } else {
+                item {
+                    CreateProjectCard(Modifier.onGloballyPositioned { onCardAt(it.boundsInRoot()) }) { onCreate() }
+                }
             }
             if (newest != null) {
                 item(key = "first-" + newest.dir.name) {
@@ -2719,7 +2736,7 @@ private fun HomeSearchRow(query: String, onQuery: (String) -> Unit, byName: Bool
     }
 }
 
-/** The chips: everything, and the three kinds of project the app makes. */
+/** The chips: everything, and the four kinds of project the app makes. */
 @Composable
 private fun HomeChips(chip: String, onChip: (String) -> Unit) {
     Row(
@@ -2727,23 +2744,54 @@ private fun HomeChips(chip: String, onChip: (String) -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        HomeChip("All", PcIcons.MenuGrid, chip == CHIP_ALL) { onChip(CHIP_ALL) }
-        HomeChip("Design", MaterialSymbols.Palette, chip == CHIP_DESIGN) { onChip(CHIP_DESIGN) }
-        HomeChip("Photo", MaterialSymbols.Photo, chip == CHIP_PHOTO) { onChip(CHIP_PHOTO) }
-        HomeChip("Drawing", MaterialSymbols.Pencil, chip == CHIP_DRAWING) { onChip(CHIP_DRAWING) }
+        HomeChip("All", chip == CHIP_ALL) { onChip(CHIP_ALL) }
+        HomeChip("Design", chip == CHIP_DESIGN) { onChip(CHIP_DESIGN) }
+        HomeChip("Photo", chip == CHIP_PHOTO) { onChip(CHIP_PHOTO) }
+        HomeChip("Drawing", chip == CHIP_DRAWING) { onChip(CHIP_DRAWING) }
+        HomeChip("Scan", chip == CHIP_SCAN) { onChip(CHIP_SCAN) }
     }
 }
 
 @Composable
-private fun HomeChip(label: String, glyph: androidx.compose.ui.graphics.vector.ImageVector, on: Boolean, onClick: () -> Unit) {
+private fun HomeChip(label: String, on: Boolean, onClick: () -> Unit) {
     Row(
         Modifier.height(40.dp).clip(CircleShape).background(if (on) HomeAccent else HomeField).clickable(onClick = onClick)
-            .padding(start = 13.dp, end = 15.dp),
+            .padding(horizontal = 15.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(glyph, contentDescription = null, tint = if (on) Color.White else HomeDim, modifier = Modifier.size(17.dp))
-        Spacer(Modifier.width(7.dp))
         Text(label, color = if (on) Color.White else HomeInk, fontSize = 14.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1)
+    }
+}
+
+/**
+ * The Scan tab with nothing in it yet: the mark, what the tab will hold, and the one way to fill it.
+ * Its button goes where the camera button in the corner goes, so the permission is asked for on the
+ * tap either way.
+ */
+@Composable
+private fun ScanEmpty(onScan: () -> Unit) {
+    Column(
+        Modifier.fillMaxWidth().padding(top = 84.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(Modifier.size(92.dp).clip(CircleShape).background(HomeField), contentAlignment = Alignment.Center) {
+            HomeGlyph("scan", HomeDim, 42.dp)
+        }
+        Spacer(Modifier.height(26.dp))
+        Text("No scans yet", color = HomeInk, fontSize = 23.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+        Spacer(Modifier.height(10.dp))
+        Text(
+            "Anything you scan from now on appears here.",
+            color = HomeDim, fontSize = 15.sp, maxLines = 2,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+        )
+        Spacer(Modifier.height(24.dp))
+        Box(
+            Modifier.height(48.dp).clip(CircleShape).background(HomeAccent).clickable { onScan() }.padding(horizontal = 26.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text("Scan a page", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+        }
     }
 }
 
