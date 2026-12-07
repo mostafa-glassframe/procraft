@@ -84,7 +84,7 @@ fun ScanAdjust(vm: CanvasViewModel) {
             ScanAsk.job.value = null
             runCatching {
                 val uri = FileProvider.getUriForFile(context, context.packageName + ".files", job.shot)
-                if (job.newProject) vm.newFromPicture(uri) else vm.insertPicture(uri, job.privately)
+                if (job.newProject) vm.newFromPicture(uri, scan = true) else vm.insertPicture(uri, job.privately)
             }
         }
         return
