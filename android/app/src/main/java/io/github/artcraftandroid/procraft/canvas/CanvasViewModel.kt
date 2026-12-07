@@ -104,6 +104,7 @@ private const val TAG = "ProCraft"
 const val KIND_DESIGN = "design"
 const val KIND_PHOTO = "photo"
 const val KIND_DRAWING = "drawing"
+const val KIND_SCAN = "scan"
 private const val KIND_PREFIX = "artwork-kind:"
 
 /** [CanvasViewModel.shownSet] while the library shows the Recent set. */
@@ -706,6 +707,16 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
         liquifyRingAt = p
     }
 
+    /**
+     * The app's own background, as the workspace round the canvas takes it: the same colour the
+     * gallery and the panels sit on, so the room round the page is the interface's own rather than a
+     * dark fixed here.
+     */
+    private fun appBackground(s: CanvasSession) {
+        if (lightInterface) s.setSurroundColour(0xF3 / 255f, 0xF3 / 255f, 0xF5 / 255f)
+        else s.setSurroundColour(0x0B / 255f, 0x0B / 255f, 0x0C / 255f)
+    }
+
     /** The light interface: light grey panels and bars with dark text. */
     var lightInterface by mutableStateOf(interfacePrefs.getBoolean(LIGHT_INTERFACE, false).also { io.github.artcraftandroid.procraft.ui.Pc.light = it })
         private set
@@ -714,6 +725,7 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
         lightInterface = on
         io.github.artcraftandroid.procraft.ui.Pc.light = on
         session?.setLightInterface(on)
+        session?.let { appBackground(it) }
         interfacePrefs.edit().putBoolean(LIGHT_INTERFACE, on).apply()
     }
 
@@ -3011,13 +3023,13 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** A new artwork from a photo or picture file, its size, the picture as its one layer. */
-    fun newFromPicture(uri: android.net.Uri) {
+    fun newFromPicture(uri: android.net.Uri, scan: Boolean = false) {
 
-        viewModelScope.launch { pictureArtwork(uri) }
+        viewModelScope.launch { pictureArtwork(uri, scan = scan) }
     }
 
     /** [newFromPicture], the artwork called [title] (an imported file's name). */
-    private suspend fun pictureArtwork(uri: android.net.Uri, title: String = "Untitled Artwork") {
+    private suspend fun pictureArtwork(uri: android.net.Uri, title: String = "Untitled Artwork", scan: Boolean = false) {
         // in Display P3 if the picture is, else in sRGB
         val p3 = withContext(Dispatchers.IO) { pictureIsP3(uri) }
         val image = withContext(Dispatchers.IO) { decodePicture(uri, p3) }
@@ -3032,7 +3044,7 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
         val folder = store.newFolder(galleryDir)
-        keepKind(folder.path, KIND_PHOTO)
+        keepKind(folder.path, if (scan) KIND_SCAN else KIND_PHOTO)
         start(s, folder, brushesLoaded = true)
         startedNew()
     }
@@ -4703,6 +4715,7 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
         s.setSelectionVisibility(selectionVisibility)
         s.setBrushScaling(brushOnScreen)
         s.setLightInterface(lightInterface)
+        appBackground(s)
         s.setInterfaceSize(interfaceShown)
         // the system's animations off: a dropped colour's fill shows at once
         s.setReduceMotion(!android.animation.ValueAnimator.areAnimatorsEnabled())
