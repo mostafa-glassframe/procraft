@@ -764,9 +764,10 @@ pub(crate) struct State {
     /// Where the edit last drew its text into the layer (none: not yet, on a layer already there,
     /// so the next draw takes the whole layer).
     text_drawn: Option<procraft_engine::geom::IRect>,
-    /// The steps finished text edits made (by [`Canvas::undo_step`]'s numbering) and their layers:
-    /// undo and redo of one go back to editing that text.
-    pub(crate) text_steps: Vec<(u64, procraft_engine::document::LayerId)>,
+    /// The steps finished text edits made (by [`Canvas::undo_step`]'s numbering), their layers,
+    /// and whether the step made the layer: undo and redo of an edit of a text already there go
+    /// back to editing it, and undoing the step that made one takes it away.
+    pub(crate) text_steps: Vec<(u64, procraft_engine::document::LayerId, bool)>,
     /// The stroke being drawn on a plugin's layer, recorded as it goes.
     pub(crate) recording: Option<plugin_layers::Recording>,
     /// The changes strokes made to plugins' layers' data, by the step each made, for undo and redo;
