@@ -9797,6 +9797,17 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
     fun setAdjustStrength(amount: Float) {
         val s = session ?: return
         s.adjustmentAmount(amount.coerceIn(0f, 1f))
+        // a motion blur's strength runs along its angle, not along the canvas, once one is set
+        if (adjustment == Adjustment.MOTION_BLUR) s.adjustmentMotionAngle(motionAngle)
+        readAdjust()
+    }
+
+    /** A motion blur's direction in degrees (0 to the right, clockwise), as its angle row sets it. */
+    var motionAngle by mutableStateOf(0f)
+
+    fun setMotionAngle(degrees: Float) {
+        motionAngle = ((degrees % 360f) + 360f) % 360f
+        session?.adjustmentMotionAngle(motionAngle)
         readAdjust()
     }
 
