@@ -71,6 +71,25 @@ jobs:
             test -s "android/app/src/main/res/drawable-nodpi/icon_art_$n.png"
           done
 
+      # The onboarding art and its two fonts ride in as text too (tools/onboarding-art/*.b64),
+      # for the same reason as the icon art, and are decoded into the assets the screens load.
+      - name: Onboarding art and fonts
+        run: |
+          mkdir -p android/app/src/main/assets/onboarding android/app/src/main/assets/fonts
+          for f in tools/onboarding-art/*.b64; do
+            case "$f" in
+              *quicksand*) dst=android/app/src/main/assets/fonts ;;
+              *) dst=android/app/src/main/assets/onboarding ;;
+            esac
+            for n in $(awk '/^# /{print $2}' "$f"); do
+              out="$dst/$n"
+              if [ "$n" = icon ]; then out="$dst/icon.png"; fi
+              awk -v want="$n" '/^# /{cur=$2; next} cur==want && NF {print}' "$f" | base64 -d > "$out"
+              test -s "$out"
+            done
+          done
+          ls -l android/app/src/main/assets/onboarding android/app/src/main/assets/fonts
+
       - id: v
         name: Resolve version
         run: |
@@ -250,4 +269,3 @@ jobs:
       - name: Remove the release key
         if: always()
         run: rm -f "$RUNNER_TEMP/release.p12"
-
