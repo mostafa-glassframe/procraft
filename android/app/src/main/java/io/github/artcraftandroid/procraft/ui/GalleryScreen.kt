@@ -2323,7 +2323,7 @@ private fun AboutApp(onRecover: () -> Unit, onShareLog: () -> Unit, onClose: () 
             // the launcher icon: its field, and its picture drawn at the adaptive icon's full size
             Box(Modifier.size(300.dp).clip(RoundedCornerShape(67.dp)).background(AboutIconField), contentAlignment = Alignment.Center) {
                 androidx.compose.foundation.Image(
-                    androidx.compose.ui.res.painterResource(io.github.artcraftandroid.procraft.R.drawable.procraft_mark),
+                    androidx.compose.ui.res.painterResource(io.github.artcraftandroid.procraft.R.drawable.icon_art_foreground),
                     contentDescription = null,
                     modifier = Modifier.requiredSize(450.dp),
                 )
@@ -2823,24 +2823,14 @@ private fun HomeSection(title: String, onSeeAll: () -> Unit) {
     }
 }
 
-/** His mark: two red slashes, leaning the way his logo leans. */
+/** His mark: the app icon's own picture, the same drawing the launcher uses. */
 @Composable
 private fun HomeLogo() {
-    androidx.compose.foundation.Canvas(Modifier.size(26.dp, 26.dp)) {
-        val w = this.size.width / 26f
-        val h = this.size.height / 26f
-        for (i in 0 until 2) {
-            val left = (3f + i * 9f) * w
-            val slash = Path().apply {
-                moveTo(left, 3f * h)
-                lineTo(left + 6f * w, 3f * h)
-                lineTo(left + 2.5f * w, 23f * h)
-                lineTo(left - 3.5f * w, 23f * h)
-                close()
-            }
-            drawPath(slash, HomeAccent)
-        }
-    }
+    androidx.compose.foundation.Image(
+        androidx.compose.ui.res.painterResource(io.github.artcraftandroid.procraft.R.drawable.icon_art_foreground),
+        contentDescription = null,
+        modifier = Modifier.size(34.dp),
+    )
 }
 
 /** The small marks the reference uses that the app's own set has no glyph for: drawn here, in its weight. */
