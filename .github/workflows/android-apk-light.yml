@@ -59,6 +59,18 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # The icon art is kept in the repository as text (tools/app-icon/art/icon-art.b64): the
+      # web upload cannot carry a PNG. It is decoded here, before the app is built, into the
+      # drawable the adaptive icon names.
+      - name: App icon art
+        run: |
+          mkdir -p android/app/src/main/res/drawable-nodpi
+          for n in foreground background monochrome; do
+            awk -v want="$n" '/^# /{cur=$2; next} cur==want && NF {print}' tools/app-icon/art/icon-art.b64 \
+              | base64 -d > "android/app/src/main/res/drawable-nodpi/icon_art_$n.png"
+            test -s "android/app/src/main/res/drawable-nodpi/icon_art_$n.png"
+          done
+
       - id: v
         name: Resolve version
         run: |
