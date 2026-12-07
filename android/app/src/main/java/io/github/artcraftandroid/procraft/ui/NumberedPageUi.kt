@@ -58,7 +58,12 @@ fun NumberedNumbers(vm: CanvasViewModel) {
     // page is drawn: zooming in then lets more regions carry a number rather than making them bigger
     val pageWidth = page.width * screen
     val base = maxOf(with(density) { 12.sp.toPx() }, pageWidth * 0.038f)
-    val legible = base * 0.85f
+    // the smallest a number is drawn and still read: under this the region takes a dot instead. A
+    // region's room is its widest circle, so the floor is what decides how many of a page's shapes
+    // carry a number at all: at 0.85 most pages showed a handful and dotted the rest, which is the
+    // "the numbers are short" he reported. 0.45 of the base, about 5.4dp, is the lowest that still
+    // reads on a phone and the highest that gets the most templates to his 28 numbers
+    val legible = base * 0.45f
     val biggest = base * 1.45f
     val textSize = base
     val dotRadius = with(density) { 2.dp.toPx() }
