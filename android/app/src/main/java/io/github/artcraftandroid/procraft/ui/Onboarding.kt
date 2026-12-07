@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.artcraftandroid.procraft.canvas.Numbering
 
 // The five first-run screens, as he approved them: a near-black ground with two red slabs, a
 // white canvas card carrying one picture, a huge count, one row and four previews, then the same
@@ -95,7 +96,7 @@ private val OnbPages = listOf(
     OnbPage("60", "Templates", "Four shelves, every one ready to colour.",
         "onboarding/card2.webp", "onboarding/strip2.webp", "4 Shelves", "60 Templates"),
     OnbPage(null, "Numbered pages", "Tap a number and it fills with its colour.",
-        "onboarding/card3.webp", "onboarding/strip3.webp", "15 Colours", "One palette, numbered"),
+        "onboarding/card3.webp", "onboarding/strip3.webp", "${Numbering.palette.size} Colours", "One palette, numbered"),
     OnbPage("6", "Formats", "A picture, a layered file, or clean vector lines.",
         "onboarding/card4.webp", "onboarding/strip4.webp", "PSD, PDF, JPEG", "PNG, TIFF, SVG"),
 )
