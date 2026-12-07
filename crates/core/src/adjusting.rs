@@ -728,6 +728,19 @@ impl CanvasSession {
         }
     }
 
+    /// A motion blur's direction set from its panel's angle (degrees, 0 pointing right, clockwise),
+    /// its length kept from the amount it already has.
+    pub fn adjustment_motion_angle(&self, degrees: f32) {
+        if !self.adjusting(|a, _| a.open == Some(Adjustment::MotionBlur)) {
+            return;
+        }
+        let amount = self.adjusting(|a, _| a.amount);
+        let scale = self.shared.lock().display_scale;
+        let length = amount * MOTION_DRAG_PT * scale;
+        let angle = degrees.to_radians();
+        self.adjustment_motion(length * angle.cos(), length * angle.sin());
+    }
+
     pub fn adjustment_hsb(&self, hue: f32, saturation: f32, brightness: f32) {
         self.change_adjustment(|a, _| a.hsb = [hue, saturation, brightness].map(|v| v.clamp(0.0, 1.0)));
     }
