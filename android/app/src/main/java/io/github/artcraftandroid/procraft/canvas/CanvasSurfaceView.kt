@@ -71,7 +71,14 @@ class CanvasSurfaceView(context: Context, private val vm: CanvasViewModel) : Sur
         val rotation = display?.rotation ?: Surface.ROTATION_0
         if (attached && session === s) {
             if (rotation != windowRotation) followTurn(s, windowRotation, rotation)
+            // the window turned or changed shape: the canvas fits it again, and a numbered page with
+            // it, rather than staying at the size it had and being cropped at the sides
+            val reshaped = width != windowWidth || height != windowHeight
             s.resizeWindow(width.toUInt(), height.toUInt())
+            if (reshaped) {
+                runCatching { s.fitView() }
+                vm.refitNumbered(s)
+            }
             vm.refreshView()
             remember(width, height, rotation)
             return
