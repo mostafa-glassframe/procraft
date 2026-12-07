@@ -234,12 +234,41 @@ fun GalleryScreen(vm: CanvasViewModel) {
     val photo = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia()) { uri ->
         uri?.let(vm::newFromPicture)
     }
-    // back: out of Select, out of a stack; on the gallery's own page it asks before the app closes
+    // everything the gallery can have open over itself, closed together: leaving a destination
+    // leaves nothing of it behind, and back closes one of these before it moves anywhere
+    fun closeSurfaces(): Boolean {
+        var closed = false
+        if (newCanvas) { newCanvas = false; closed = true }
+        if (paperFor != null) { paperFor = null; closed = true }
+        if (previewing != null) { previewing = null; closed = true }
+        if (about) { about = false; closed = true }
+        if (renaming != null) { renaming = null; closed = true }
+        if (renamingStack != null) { renamingStack = null; closed = true }
+        if (cardMenu != null) { cardMenu = null; closed = true }
+        if (deleting != null) { deleting = null; closed = true }
+        if (deletingStack != null) { deletingStack = null; closed = true }
+        if (deletingSelected != null) { deletingSelected = null; closed = true }
+        if (sharing != null) { sharing = null; closed = true }
+        if (pdfFor != null) { pdfFor = null; closed = true }
+        if (recovery != null) { recovery = null; closed = true }
+        if (moreOpen) { moreOpen = false; closed = true }
+        if (vm.customCanvasOpen) { vm.closeCustomCanvas(); closed = true }
+        if (vm.openStack != null) { vm.showStack(null); closed = true }
+        if (selecting) { endSelecting(); closed = true }
+        return closed
+    }
+    // a destination opens clean: whatever was open on the one he left goes with it, and tapping the
+    // destination he is already on closes what is open over it
+    fun goTab(t: Int) {
+        closeSurfaces()
+        tab = t
+    }
+    // back: what is open first, then the home destination; on the gallery's own page it asks before
+    // the app closes
     BackHandler {
         when {
+            closeSurfaces() -> {}
             tab != TAB_HOME -> tab = TAB_HOME
-            selecting -> endSelecting()
-            vm.openStack != null -> vm.showStack(null)
             else -> leavingApp = true
         }
     }
@@ -1001,7 +1030,7 @@ fun GalleryScreen(vm: CanvasViewModel) {
             HomeGlyph("scan", Color.White, 26.dp)
         }
         // the bar under every page, with its own room kept clear under them: nothing scrolls behind it
-        StudioBar(tab, { tab = it }, Modifier.align(Alignment.BottomCenter))
+        StudioBar(tab, { goTab(it) }, Modifier.align(Alignment.BottomCenter))
         androidx.compose.animation.AnimatedVisibility(
             about,
             enter = androidx.compose.animation.fadeIn(tween(300)),
