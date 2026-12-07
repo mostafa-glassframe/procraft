@@ -18,7 +18,6 @@ import io.github.artcraftandroid.procraft.core.PointerKind
 import io.github.artcraftandroid.procraft.core.TouchCommand
 import io.github.artcraftandroid.procraft.core.TouchMove
 import io.github.artcraftandroid.procraft.core.TransformHandle
-import kotlin.math.atan2
 import io.github.artcraftandroid.procraft.core.Adjustment
 
 /**
@@ -70,20 +69,16 @@ class CanvasSurfaceView(context: Context, private val vm: CanvasViewModel) : Sur
         val s = vm.session ?: return
         val rotation = display?.rotation ?: Surface.ROTATION_0
         if (attached && session === s) {
-            // the window turned or changed shape: the canvas fits it again, and a numbered page with
-            // it, rather than staying at the size it had and being cropped at the sides
-            val turned = rotation != windowRotation
+            // the window turned or changed shape: the canvas is fitted into the window it now has,
+            // keeping its own quarter turns, so the drawing reads upright in the same window the
+            // bars are laid out in. It used to be turned the other way here, to stay put on the
+            // glass: that kept it where it was while the window turned under it, so the page came
+            // out lying on its side against bars that had turned upright with the window.
             val reshaped = width != windowWidth || height != windowHeight
             s.resizeWindow(width.toUInt(), height.toUInt())
             if (reshaped) {
                 runCatching { s.fitView() }
-                // the turn comes after the fit: fitting takes the view's own quarter turns, and a fit
-                // put on after the turn would straighten the artwork again (it lay on its side in a
-                // landscape window, fitted but not turned)
-                if (turned) followTurn(s, windowRotation, rotation)
                 vm.refitNumbered(s)
-            } else if (turned) {
-                followTurn(s, windowRotation, rotation)
             }
             vm.refreshView()
             remember(width, height, rotation)
@@ -98,8 +93,11 @@ class CanvasSurfaceView(context: Context, private val vm: CanvasViewModel) : Sur
             s.attachWindow(id.toULong(), width.toUInt(), height.toUInt())
             s.setDisplayScale(resources.displayMetrics.density)
             // the display turned while there was no window (the app away, the upright lock screen):
-            // the view follows now, as it would have then, so the canvas stays put on the glass
-            if (session === s && windowWidth > 0 && rotation != windowRotation) followTurn(s, windowRotation, rotation)
+            // the canvas is fitted into the window it comes back to, so it reads upright with the bars
+            if (session === s && windowWidth > 0 && rotation != windowRotation) {
+                runCatching { s.fitView() }
+                vm.refitNumbered(s)
+            }
             session = s
             attached = true
             vm.refreshView()
@@ -147,32 +145,6 @@ class CanvasSurfaceView(context: Context, private val vm: CanvasViewModel) : Sur
         val (x, y) = wx - at[0] to wy - at[1]
         s.setGridOrigin(x, y)
         vm.gridOrigin = Offset(x, y)
-    }
-
-    /**
-     * The display turned from rotation [from] to [to]: the view turns the other way, so the canvas
-     * stays where it was on the glass while the bars turn upright.
-     */
-    private fun followTurn(s: CanvasSession, from: Int, to: Int) {
-        // the panel's own size, in its natural orientation
-        val (nw, nh) = if (from % 2 == 0) windowWidth.toFloat() to windowHeight.toFloat() else windowHeight.toFloat() to windowWidth.toFloat()
-        fun toPanel(r: Int, x: Float, y: Float) = when (r) {
-            Surface.ROTATION_90 -> nw - y to x
-            Surface.ROTATION_180 -> nw - x to nh - y
-            Surface.ROTATION_270 -> y to nh - x
-            else -> x to y
-        }
-        fun fromPanel(r: Int, x: Float, y: Float) = when (r) {
-            Surface.ROTATION_90 -> y to nw - x
-            Surface.ROTATION_180 -> nw - x to nh - y
-            Surface.ROTATION_270 -> nh - y to x
-            else -> x to y
-        }
-        fun map(x: Float, y: Float) = toPanel(from, x, y).let { (px, py) -> fromPanel(to, px, py) }
-        val (ox, oy) = map(0f, 0f)
-        val (ux, uy) = map(1f, 0f)
-        // (told apart from a turn of the fingers: the artwork's gallery turn counts only those)
-        s.followScreenTurn(ox, oy, atan2(uy - oy, ux - ox))
     }
 
     override fun surfaceDestroyed(holder: SurfaceHolder) {
