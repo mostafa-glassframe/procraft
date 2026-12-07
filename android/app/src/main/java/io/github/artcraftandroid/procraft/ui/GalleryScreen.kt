@@ -3190,7 +3190,7 @@ private fun TemplatesPage(vm: CanvasViewModel) {
                         }
                     }
                     Spacer(Modifier.height(10.dp))
-                    TemplateChoice("Numbered", "Colour by numbers: sixteen colours, numbered areas to fill.", true) {
+                    TemplateChoice("Numbered", "Colour by numbers: ${io.github.artcraftandroid.procraft.canvas.Numbering.palette.size} colours, numbered areas to fill.", true) {
                         choosing = null
                         making = t.file
                         scope.launch {
