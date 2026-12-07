@@ -71,22 +71,30 @@ jobs:
             test -s "android/app/src/main/res/drawable-nodpi/icon_art_$n.png"
           done
 
-      # The onboarding art and its two fonts ride in as text too (tools/onboarding-art/*.b64),
-      # for the same reason as the icon art, and are decoded into the assets the screens load.
+      # The onboarding art and its two fonts ride in as text too (tools/onboarding-art/*.b64 and
+      # android/app/src/main/assets/fonts/*.b64), for the same reason as the icon art, and are
+      # decoded into the assets the screens load. The art sections are named without their
+      # extension: all but the icon are WebP, and the icon is the PNG the row draws.
       - name: Onboarding art and fonts
         run: |
           mkdir -p android/app/src/main/assets/onboarding android/app/src/main/assets/fonts
+          decode() {
+            awk -v want="$2" '/^# /{cur=$2; next} cur==want && NF {print}' "$1" | base64 -d > "$3"
+            test -s "$3"
+          }
           for f in tools/onboarding-art/*.b64; do
-            case "$f" in
-              *quicksand*) dst=android/app/src/main/assets/fonts ;;
-              *) dst=android/app/src/main/assets/onboarding ;;
-            esac
             for n in $(awk '/^# /{print $2}' "$f"); do
-              out="$dst/$n"
-              if [ "$n" = icon ]; then out="$dst/icon.png"; fi
-              awk -v want="$n" '/^# /{cur=$2; next} cur==want && NF {print}' "$f" | base64 -d > "$out"
-              test -s "$out"
+              case "$n" in
+                icon) decode "$f" "$n" android/app/src/main/assets/onboarding/icon.png ;;
+                *) decode "$f" "$n" "android/app/src/main/assets/onboarding/$n.webp" ;;
+              esac
             done
+          done
+          for f in android/app/src/main/assets/fonts/*.b64; do
+            for n in $(awk '/^# /{print $2}' "$f"); do
+              decode "$f" "$n" "android/app/src/main/assets/fonts/$n"
+            done
+            rm -f "$f"
           done
           ls -l android/app/src/main/assets/onboarding android/app/src/main/assets/fonts
 
