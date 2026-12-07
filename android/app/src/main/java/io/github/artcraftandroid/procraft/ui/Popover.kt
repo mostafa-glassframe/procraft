@@ -283,9 +283,13 @@ private fun PopoverBody(
     Box(
         modifier.width(if (sideways) width + Pc.ArrowHeight else width).then(frost).drawBehind {
             val arrowH = Pc.ArrowHeight.toPx()
-            val at = arrowX.toPx()
             val half = arrowH
             val tip = 2.dp.toPx()
+            // the arrow stays on the body's edge: a panel pushed to the screen's edge points from its
+            // own edge rather than hanging a triangle off its corner
+            val lo = half + tip
+            val hi = ((if (sideways) size.height else size.width) - half - tip).coerceAtLeast(lo)
+            val at = arrowX.toPx().coerceIn(lo, hi)
             val radius = CornerRadius(corner.toPx())
             // a corner the arrow comes near is rounded less, so that the arrow rises from a
             // straight edge rather than hanging over the curve (at a small interface size, or a
