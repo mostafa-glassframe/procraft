@@ -9805,7 +9805,7 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
     /** A motion blur's direction in degrees (0 to the right, clockwise), as its angle row sets it. */
     var motionAngle by mutableStateOf(0f)
 
-    fun setMotionAngle(degrees: Float) {
+    fun setMotionBlurAngle(degrees: Float) {
         motionAngle = ((degrees % 360f) + 360f) % 360f
         session?.adjustmentMotionAngle(motionAngle)
         readAdjust()
