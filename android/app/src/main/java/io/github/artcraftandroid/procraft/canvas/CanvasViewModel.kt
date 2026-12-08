@@ -114,6 +114,16 @@ const val RECENT_SET = -1
 /** How near (dp) a bar moved by Edit layout snaps, at least: to an edge, to turn against it. */
 private const val EDIT_SNAP = 16f
 
+/**
+ * How far a numbered page's fill may stray from the tone it started on: enough to take an uneven
+ * paper, far short of any line drawn on it. The colour drop's own tolerance is for a freehand fill
+ * and is far too wide for a shape, which must stop at its own ink.
+ */
+private const val NUMBERED_FILL_THRESHOLD = 0.05f
+
+/** The name the core gives a fill's undo step (see crates/core/src/pour.rs): a numbered shape's fill is one. */
+private const val FILL_STEP_NAME = "ColorDrop"
+
 internal fun placeAfterSetMove(set: Int, from: Int, to: Int): Int = when (set) {
     from -> to
     in (from + 1)..to -> set - 1
@@ -3021,6 +3031,8 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
                 numbered = page
                 numberedFill.clear()
                 numberedCustomRegions.clear()
+                numberedFilled.clear()
+                numberedUnfilled.clear()
                 markNumberedShown()
                 numberedRev += 1
                 keepNumbered()
@@ -5647,6 +5659,8 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
                 numbered = page
                 numberedFill.clear()
                 numberedCustomRegions.clear()
+                numberedFilled.clear()
+                numberedUnfilled.clear()
                 markNumberedShown()
                 numberedRev += 1
                 keepNumbered()
@@ -5763,6 +5777,36 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
     /** The shapes filled with a mixed colour, which keep their number: it was not the page's colour. */
     private val numberedCustomRegions = mutableSetOf<Int>()
 
+    /** The numbered shapes filled, in the order they were filled, so an undo takes the count back with it. */
+    private val numberedFilled = ArrayDeque<Int>()
+
+    /** The numbered fills an undo took back, in the order they went, so a redo puts them back. */
+    private val numberedUnfilled = ArrayDeque<Int>()
+
+    /**
+     * An undo or a redo went by ([undone], the name of the step it moved): where that step took
+     * back or put back a numbered shape's fill, the page's own record of the shape follows, so the
+     * count on the strip is the page as it now is, a shape taken back shows its number again, and
+     * it can be filled again. Any other step changes nothing here.
+     */
+    private fun followNumberedStep(undone: Boolean, name: String?) {
+        val page = numbered ?: return
+        if (name != FILL_STEP_NAME) return
+        if (undone) {
+            val region = numberedFilled.removeLastOrNull() ?: return
+            page.filled[region] = false
+            numberedFill.remove(region)
+            numberedUnfilled.addLast(region)
+        } else {
+            val region = numberedUnfilled.removeLastOrNull() ?: return
+            page.filled[region] = true
+            if (region !in numberedCustomRegions) numberedFill[region] = android.os.SystemClock.uptimeMillis()
+            numberedFilled.addLast(region)
+        }
+        numberedRev += 1
+        keepNumbered()
+    }
+
     /** Whether shape [region] was filled with a mixed colour rather than the one the page asked for. */
     fun numberedIsCustom(region: Int): Boolean = region in numberedCustomRegions
 
@@ -5850,14 +5894,20 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
             message = "This shape has no colour of its own to fill it with."
             return
         }
+        // a shape fills to its own ink and no further: the colour drop's tolerance is for a
+        // freehand fill, and at its saved default (half the colour range) the flood walks through
+        // a thin or light line into the shape beside it, colouring that one with this one's colour
+        // and leaving its own number on the page. 0.05 takes the paper's own tone and stops short
+        // of any line drawn on it.
         val fill = io.github.artcraftandroid.procraft.core.Fill(
-            ((colour shr 16) and 0xFF) / 255f, ((colour shr 8) and 0xFF) / 255f, (colour and 0xFF) / 255f, dropThreshold,
+            ((colour shr 16) and 0xFF) / 255f, ((colour shr 8) and 0xFF) / 255f, (colour and 0xFF) / 255f, NUMBERED_FILL_THRESHOLD,
         )
         assertTemplateReference()
         tapFill(at, fill)
         tapFillEnd(true)
         filled()
         if (page.markFilled(region)) {
+            numberedFilled.addLast(region)
             // a mixed colour keeps the shape's number on the page; the page's own colour fades it away
             if (custom) numberedCustomRegions.add(region) else numberedFill[region] = android.os.SystemClock.uptimeMillis()
             numberedRev += 1
@@ -5891,6 +5941,8 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
         numbered = null
         numberedFill.clear()
         numberedCustomRegions.clear()
+        numberedFilled.clear()
+        numberedUnfilled.clear()
         numberedPlace = null
         val file = File(dir, "numbered.json")
         val place = File(dir, "numbered-place.json")
@@ -9414,6 +9466,7 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
         val could = canUndo
         val name = session?.let { s -> if (recoloring) pourNow { s.undo() } else s.undo() }
         if (could || name != null) session?.stepNotice(true, name)?.let { showNotice(it) }
+        followNumberedStep(undone = true, name)
         // a freehand selection being drawn: the core took its last stretch or point back; a kept
         // selection deleted comes back
         if (selecting) freehandChanged()
@@ -9490,6 +9543,7 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
         // recoloring, the core steps the open fill aside and makes it again over what comes back
         val name = session?.let { s -> if (recoloring) pourNow { s.redo() } else s.redo() }
         if (could) session?.stepNotice(false, name)?.let { showNotice(it) }
+        followNumberedStep(undone = false, name)
         if (selecting) freehandChanged()
         followSavedSelections()
         followQuickShape()
