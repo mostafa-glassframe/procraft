@@ -294,6 +294,71 @@
    "file": "plants/plants-tulip-daisy-vase.png",
    "name": "Tulips and daisies in a vase",
    "category": "plants"
+  },
+  {
+   "file": "epic/epic-mandala-sun.png",
+   "name": "Mandala sun",
+   "category": "epic"
+  },
+  {
+   "file": "epic/epic-tree-of-life.png",
+   "name": "Tree of life",
+   "category": "epic"
+  },
+  {
+   "file": "epic/epic-bear-head.png",
+   "name": "Bear head",
+   "category": "epic"
+  },
+  {
+   "file": "epic/epic-crescent-moon.png",
+   "name": "Crescent moon",
+   "category": "epic"
+  },
+  {
+   "file": "epic/epic-octopus.png",
+   "name": "Octopus",
+   "category": "epic"
+  },
+  {
+   "file": "epic/epic-cat.png",
+   "name": "Cat",
+   "category": "epic"
+  },
+  {
+   "file": "epic/epic-butterfly.png",
+   "name": "Butterfly",
+   "category": "epic"
+  },
+  {
+   "file": "epic/epic-owl.png",
+   "name": "Owl",
+   "category": "epic"
+  },
+  {
+   "file": "epic/epic-lion-head.png",
+   "name": "Lion head",
+   "category": "epic"
+  },
+  {
+   "file": "epic/epic-mandala-lotus.png",
+   "name": "Mandala lotus",
+   "category": "epic"
+  },
+  {
+   "file": "epic/epic-wolf-head.png",
+   "name": "Wolf head",
+   "category": "epic"
+  },
+  {
+   "file": "epic/epic-elephant-head.png",
+   "name": "Elephant head",
+   "category": "epic"
+  },
+  {
+   "file": "epic/epic-peacock.png",
+   "name": "Peacock",
+   "category": "epic"
   }
  ]
 }

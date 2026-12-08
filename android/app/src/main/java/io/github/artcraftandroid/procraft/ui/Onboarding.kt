@@ -102,11 +102,11 @@ private data class OnbPage(
     val rowSub: String,
 )
 
-private val OnbPages = listOf(
+private fun onbPages(templates: Int, shelves: Int) = listOf(
     OnbPage("615", "Brushes", "38 sets, each with its own touch taper.",
         "onboarding/card1.webp", "onboarding/strip1.webp", "38 Brush Sets", "615 Brushes"),
-    OnbPage("60", "Templates", "Four shelves, every one ready to colour.",
-        "onboarding/card2.webp", "onboarding/strip2.webp", "4 Shelves", "60 Templates"),
+    OnbPage(templates.toString(), "Templates", "$shelves shelves, every one ready to colour.",
+        "onboarding/card2.webp", "onboarding/strip2.webp", "$shelves Shelves", "$templates Templates"),
     OnbPage(null, "Numbered pages", "Tap a number and it fills with its colour.",
         "onboarding/card3.webp", "onboarding/strip3.webp", "${Numbering.palette.size} Colours", "One palette, numbered"),
     OnbPage("6", "Formats", "A picture, a layered file, or clean vector lines.",
@@ -132,7 +132,14 @@ fun Onboarding(onDone: () -> Unit) {
     val bold = remember { FontFamily(Font("fonts/Quicksand-Bold.ttf", context.assets, FontWeight.Bold)) }
     val medium = remember { FontFamily(Font("fonts/Quicksand-Medium.ttf", context.assets, FontWeight.Medium)) }
     var page by remember { mutableStateOf(0) }
-    val next: () -> Unit = { if (page <= OnbPages.size) page += 1 else onDone() }
+    // the pack itself decides the numbers on these screens: a design added is a file and a line in the
+    // manifest, and the epic screen counts what is there rather than a number written here
+    val library = remember { TemplateLibrary.all(context) }
+    val epic = remember(library) { library.filter { it.category == "epic" } }
+    val pages = remember(library) { onbPages(library.size, TemplateLibrary.shelves(library).size - 1) }
+    val first = if (epic.isEmpty()) 0 else 1
+    val screens = pages.size + first
+    val next: () -> Unit = { if (page < screens) page += 1 else onDone() }
     BoxWithConstraints(
         Modifier
             .fillMaxSize()
@@ -154,13 +161,13 @@ fun Onboarding(onDone: () -> Unit) {
             fontSize = m.t(21f),
         )
         // the ground: his red slabs behind where the card sits, drawn once per screen shape
-        val ground = remember(page) { asset(context, if (page <= OnbPages.size) "onboarding/bg.webp" else "onboarding/bg5.webp") }
+        val ground = remember(page) { asset(context, if (page < screens) "onboarding/bg.webp" else "onboarding/bg5.webp") }
         ground?.let { Image(it, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
         Column(Modifier.fillMaxSize()) {
-            if (page == 0) {
-                EpicIntro(m, bold, medium)
-            } else if (page <= OnbPages.size) {
-                val p = OnbPages[page - 1]
+            if (page < first) {
+                EpicIntro(m, bold, medium, epic)
+            } else if (page - first < pages.size) {
+                val p = pages[page - first]
                 Spacer(Modifier.height(m.d(85f)))
                 // the card's turned bounding box, so the space under it is the same on every screen
                 Box(Modifier.fillMaxWidth().height(m.d(406f)), contentAlignment = Alignment.Center) {
@@ -226,7 +233,7 @@ fun Onboarding(onDone: () -> Unit) {
                 }
             }
             Spacer(Modifier.weight(1f))
-            Bottom(m, bold, page, if (page <= OnbPages.size) "Next" else "Start drawing", next)
+            Bottom(m, bold, page, if (page < screens) "Next" else "Start drawing", next, screens)
             Spacer(Modifier.height(m.d(64f)))
         }
     }
@@ -238,11 +245,11 @@ fun Onboarding(onDone: () -> Unit) {
  * a design redrawn is a file replaced, not a change here.
  */
 @Composable
-private fun EpicIntro(m: Onb, bold: FontFamily, medium: FontFamily) {
+private fun EpicIntro(m: Onb, bold: FontFamily, medium: FontFamily, epic: List<StudioTemplate>) {
     val context = LocalContext.current
     Spacer(Modifier.height(m.d(85f)))
     Box(Modifier.fillMaxWidth().height(m.d(406f)), contentAlignment = Alignment.Center) {
-        val art = remember { asset(context, "templates/epic/epic-mandala-sun.png") }
+        val art = remember(epic) { epic.firstOrNull()?.let { asset(context, "templates/" + it.file) } }
         Box(
             Modifier
                 .width(m.d(540f))
@@ -259,7 +266,7 @@ private fun EpicIntro(m: Onb, bold: FontFamily, medium: FontFamily) {
         }
     }
     Spacer(Modifier.height(m.d(16f)))
-    Headline(m, bold, "7", "Epic designs")
+    Headline(m, bold, epic.size.toString(), "Epic designs")
     Spacer(Modifier.height(m.d(14f)))
     Text(
         "Dense line art made to be coloured, in a shelf of its own.",
@@ -272,7 +279,14 @@ private fun EpicIntro(m: Onb, bold: FontFamily, medium: FontFamily) {
     )
     Spacer(Modifier.height(m.d(28f)))
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-        for (name in listOf("epic-cat", "epic-octopus", "epic-butterfly")) {
+        // the three on the card: the ones drawn for this screen when the pack has them, so a shelf
+        // that grows or is reordered still shows its best three
+        val picked = remember(epic) {
+            val slugs = epic.map { it.file.substringAfterLast('/').removeSuffix(".png") }
+            val shown = listOf("epic-cat", "epic-octopus", "epic-butterfly").filter { it in slugs }
+            (shown + slugs.filter { it !in shown }).take(3)
+        }
+        for (name in picked) {
             val thumb = remember(name) { asset(context, "templates/epic/$name-thumb.png") }
             Box(
                 Modifier
@@ -286,7 +300,7 @@ private fun EpicIntro(m: Onb, bold: FontFamily, medium: FontFamily) {
         }
     }
     Spacer(Modifier.height(m.d(26f)))
-    OnbRow(m, bold, medium, icon = true, glyph = null, title = "Epic Shelf", sub = "7 Designs", height = 112f)
+    OnbRow(m, bold, medium, icon = true, glyph = null, title = "Epic Shelf", sub = "${epic.size} Designs", height = 112f)
 }
 
 @Composable
@@ -481,7 +495,7 @@ private fun Glyph(glyph: OnbGlyph, size: Dp) {
 
 /** The page's dots, and the button that opens the next screen or the gallery. */
 @Composable
-private fun Bottom(m: Onb, bold: FontFamily, page: Int, label: String, onNext: () -> Unit) {
+private fun Bottom(m: Onb, bold: FontFamily, page: Int, label: String, onNext: () -> Unit, screens: Int) {
     Row(
         Modifier.fillMaxWidth().padding(horizontal = m.d(40f)).height(m.d(76f)),
         verticalAlignment = Alignment.CenterVertically,
@@ -493,7 +507,7 @@ private fun Bottom(m: Onb, bold: FontFamily, page: Int, label: String, onNext: (
                 .padding(horizontal = m.d(14f), vertical = m.d(9f)),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            for (i in 0 until 6) {
+            for (i in 0 until screens) {
                 Box(Modifier.width(m.d(26f)), contentAlignment = Alignment.Center) {
                     val r = if (i == page) 7f else 6f
                     Box(Modifier.size(m.d(r * 2f)).background(if (i == page) OnbRed else OnbDot, CircleShape))
