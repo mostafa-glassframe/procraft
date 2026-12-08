@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
@@ -29,7 +30,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
@@ -37,6 +41,8 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -65,7 +71,12 @@ private val OnbSub = Color(0xFFA0A0A8)
 private val OnbRed = Color(0xFFEA0F2F)
 private val OnbRowFill = Color(0xFF121215)
 private val OnbRowEdge = Color(0xDC60121E)
-private val OnbDot = Color(0xFF36363C)
+private val OnbDot = Color(0xFF5A5A63)
+// the dots sit on the red band, so they carry their own dark pill: a grey dot on red was
+// unreadable and the current one, red on red, was invisible
+private val OnbDotPill = Color(0xCC0B0B0C)
+// the icon's own field, the colour the launcher's adaptive icon uses behind its picture
+private val OnbIconField = Color(0xFF0B0B0C)
 
 /** The design's pixels, as this window's: one base pixel is 1/582 of the width. */
 private class Onb(val width: Dp) {
@@ -151,6 +162,9 @@ fun Onboarding(onDone: () -> Unit) {
                             .background(Color.White),
                     ) {
                         art?.let { Image(it, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+                        // the numbered page's legend is drawn here, from the palette itself, so the
+                        // count in the row and the numbers on this card cannot drift apart
+                        if (p.card.endsWith("card3.webp")) PaletteColumn()
                     }
                 }
                 Spacer(Modifier.height(m.d(16f)))
@@ -166,7 +180,7 @@ fun Onboarding(onDone: () -> Unit) {
                     lineHeight = m.t(29f),
                 )
                 Spacer(Modifier.height(m.d(36f)))
-                OnbRow(m, bold, medium, icon = remember { asset(context, "onboarding/icon.png") }, glyph = null, title = p.rowTitle, sub = p.rowSub, height = 112f)
+                OnbRow(m, bold, medium, icon = true, glyph = null, title = p.rowTitle, sub = p.rowSub, height = 112f)
                 Spacer(Modifier.height(m.d(36f)))
                 val strip = remember(p.strip) { asset(context, p.strip) }
                 strip?.let {
@@ -192,7 +206,7 @@ fun Onboarding(onDone: () -> Unit) {
                 Spacer(Modifier.height(m.d(96f)))
                 OnbExtras.forEachIndexed { i, (title, sub, glyph) ->
                     if (i > 0) Spacer(Modifier.height(m.d(24f)))
-                    OnbRow(m, bold, medium, icon = null, glyph = glyph, title = title, sub = sub, height = 104f)
+                    OnbRow(m, bold, medium, icon = false, glyph = glyph, title = title, sub = sub, height = 104f)
                 }
             }
             Spacer(Modifier.weight(1f))
@@ -222,13 +236,55 @@ private fun Headline(m: Onb, bold: FontFamily, count: String?, rest: String) {
     )
 }
 
+/**
+ * The numbered page's legend, over the card art where the art's own column used to be.
+ *
+ * The art is 1040x720 drawn into this card with Crop, so the column's place is the art's own
+ * measurements scaled by that crop, taken from the file rather than eyeballed: swatch 42 by 25
+ * art pixels with a 5 pixel radius, rows 29.5 apart, the digit 13 pixels from its swatch and 13
+ * pixels tall, columns 86 apart, the column's top at 195 and its bottom at 667. The numbers are
+ * the palette's own order, so the card shows exactly what the app's strip shows.
+ */
+@Composable
+private fun PaletteColumn() {
+    Canvas(Modifier.fillMaxSize()) {
+        val scale = maxOf(size.width / 1040f, size.height / 720f)
+        val left = (size.width - 1040f * scale) / 2f
+        val top = (size.height - 720f * scale) / 2f
+        val sw = 42f * scale
+        val sh = 25f * scale
+        val rad = 5f * scale
+        val pitch = 29.5f * scale
+        val digit = 18.6f * scale
+        val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0xFF3E3E40.toInt()
+            textSize = digit
+        }
+        val rim = Color(0x463E3E40)
+        val palette = io.github.artcraftandroid.procraft.canvas.Numbering.palette
+        for (i in palette.indices) {
+            val column = if (i < 17) 0 else 1
+            val row = if (column == 0) i else i - 17
+            val x = left + (635f + column * 86f) * scale
+            val y = top + (195f + row * 29.5f) * scale
+            val colour = Color(palette[i])
+            drawRoundRect(colour, Offset(x, y), Size(sw, sh), CornerRadius(rad, rad))
+            // a near-white swatch on the white card reads as a hole without a hairline; the
+            // saturated ones are left alone so their edge stays as clean as the art's
+            val light = ((palette[i] shr 16 and 0xFF) * 299 + (palette[i] shr 8 and 0xFF) * 587 + (palette[i] and 0xFF) * 114) / 1000
+            if (light > 175) drawRoundRect(rim, Offset(x, y), Size(sw, sh), CornerRadius(rad, rad), style = Stroke(maxOf(1f, scale)))
+            drawIntoCanvas { c -> c.nativeCanvas.drawText((i + 1).toString(), x + 55f * scale, y + sh / 2f + digit * 0.36f, paint) }
+        }
+    }
+}
+
 /** A row of the app's own: the app's mark in its tile, a title over a subtitle, a chevron. */
 @Composable
 private fun OnbRow(
     m: Onb,
     bold: FontFamily,
     medium: FontFamily,
-    icon: ImageBitmap?,
+    icon: Boolean,
     glyph: OnbGlyph?,
     title: String,
     sub: String,
@@ -245,8 +301,20 @@ private fun OnbRow(
             .padding(horizontal = m.d(18f)),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (icon != null) {
-            Image(icon, contentDescription = null, modifier = Modifier.size(m.d(76f)), contentScale = ContentScale.Fit)
+        if (icon) {
+            // the launcher icon itself, drawn the way the About card draws it: the icon's own field
+            // and its picture at the adaptive icon's full size, so the row shows the icon he taps
+            // rather than a copy with a white plate baked behind it
+            Box(
+                Modifier.size(m.d(76f)).clip(RoundedCornerShape(m.d(17f))).background(OnbIconField),
+                contentAlignment = Alignment.Center,
+            ) {
+                androidx.compose.foundation.Image(
+                    androidx.compose.ui.res.painterResource(io.github.artcraftandroid.procraft.R.drawable.icon_art_foreground),
+                    contentDescription = null,
+                    modifier = Modifier.requiredSize(m.d(114f)),
+                )
+            }
         } else if (glyph != null) {
             Glyph(glyph, m.d(52f))
         }
@@ -345,7 +413,13 @@ private fun Bottom(m: Onb, bold: FontFamily, page: Int, label: String, onNext: (
         Modifier.fillMaxWidth().padding(horizontal = m.d(40f)).height(m.d(76f)),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(Modifier.padding(start = m.d(4f)), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            Modifier
+                .padding(start = m.d(4f))
+                .background(OnbDotPill, RoundedCornerShape(m.d(17f)))
+                .padding(horizontal = m.d(14f), vertical = m.d(9f)),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             for (i in 0 until 5) {
                 Box(Modifier.width(m.d(26f)), contentAlignment = Alignment.Center) {
                     val r = if (i == page) 7f else 6f
