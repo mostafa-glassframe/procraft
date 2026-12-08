@@ -2541,6 +2541,17 @@ private fun androidx.compose.foundation.layout.RowScope.PaperChoice(name: String
 // toggle on Profile changes every page at once: the ground, the cards, the fields, the words, the
 // edges and the bar under them.
 private val HomeBackground get() = if (Pc.light) Color(0xFFF3F3F5) else Color(0xFF0B0B0C)
+
+/**
+ * What a page of the gallery paints behind its content: the light interface's paper, and in the
+ * theme nothing at all. The picture is drawn once, filling the window, and every page used to lay
+ * its own dark fill over it from the band down; with that fill gone the picture runs behind the
+ * header, the search row, the chips and the cards. The page is still readable because the picture
+ * is dark where the text sits (its brightest pixel in those rows is 85 of 255) and because the
+ * rows of text that are not white on the picture sit on a card, a pill or the capsule of the bar,
+ * each with its own fill.
+ */
+private val PageGround get() = if (Pc.light) HomeBackground else Color.Transparent
 private val HomeCard get() = if (Pc.light) Color(0xFFFFFFFF) else Color(0xFF141416)
 private val HomeField get() = if (Pc.light) Color(0xFFE9E9EE) else Color(0xFF17171A)
 private val HomeAccent = Color(0xFFE8102F)
@@ -2650,7 +2661,7 @@ private fun HomePage(
     }
     val newest = shown.firstOrNull()
     val rest = if (shown.size > 1) shown.drop(1) else emptyList()
-    Column(Modifier.fillMaxSize().background(HomeBackground)) {
+    Column(Modifier.fillMaxSize().background(PageGround)) {
         // the row that stays: the mark, the name, and the two round buttons at the far end
         Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 10.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             HomeLogo()
@@ -3141,7 +3152,7 @@ private fun TemplatesPage(vm: CanvasViewModel) {
     var choosing by remember { mutableStateOf<StudioTemplate?>(null) }
     var making by remember { mutableStateOf<String?>(null) }
     Box(Modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxSize().background(HomeBackground)) {
+        Column(Modifier.fillMaxSize().background(PageGround)) {
             Text("Templates", color = HomeInk, fontSize = 26.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 10.dp))
             Text(
                 if (templates.isEmpty()) "The template pack is not in this build yet."
@@ -3290,7 +3301,7 @@ private fun TemplateChoice(title: String, note: String, ready: Boolean, onClick:
 @Composable
 private fun ProfilePage(vm: CanvasViewModel, onAbout: () -> Unit) {
     Column(
-        Modifier.fillMaxSize().background(HomeBackground).padding(horizontal = 20.dp)
+        Modifier.fillMaxSize().background(PageGround).padding(horizontal = 20.dp)
             .verticalScroll(rememberScrollState()),
     ) {
         Text("Profile", color = HomeInk, fontSize = 26.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 10.dp))
