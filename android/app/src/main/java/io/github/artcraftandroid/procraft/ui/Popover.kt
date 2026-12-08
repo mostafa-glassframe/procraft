@@ -202,6 +202,9 @@ class FloatWindow(val width: Dp, val height: Dp, val frame: FloatingFrame, val s
 /** The window the panel showing now floats in, if it does. */
 val LocalFloat = staticCompositionLocalOf<FloatWindow?> { null }
 
+/** Whether a panel is docked against an edge: it is drawn as a plain card, with no arrow at a button. */
+val LocalDock = staticCompositionLocalOf { false }
+
 /**
  * A panel hanging from the top bar, with an arrow pointing up at its button: [arrowX] is the tip's
  * distance from the panel's left edge (from its top, for an arrow on the [side]). [popoverPlace]
@@ -232,7 +235,17 @@ fun Popover(
                 if (float.sizable) FloatingBottom(float.frame)
             }
         } else {
-            PopoverBody(width, hang?.arrow ?: arrowX, modifier, fill, corner, hang?.side ?: side, content = content)
+            // docked, it is a card against the edge: no arrow, since there is no button it hangs from
+            val docked = LocalDock.current
+            PopoverBody(
+                width,
+                if (docked) 0.dp else hang?.arrow ?: arrowX,
+                modifier,
+                fill,
+                corner,
+                if (docked) ArrowSide.NONE else hang?.side ?: side,
+                content = content,
+            )
         }
     }
 }
