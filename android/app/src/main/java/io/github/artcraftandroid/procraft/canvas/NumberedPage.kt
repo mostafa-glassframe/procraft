@@ -203,12 +203,18 @@ class NumberedPage(
             // as big as the region is wide there
             val poles = FloatArray((count + 1) * 2)
             val radii = FloatArray(count + 1)
+            // [d] counts in tenths of a page pixel and [radii] holds page pixels, so the search keeps
+            // its own tenths: comparing d against radii made every pixel beat the one before it (ten
+            // beats one), so the last pixel of the region won and the number went to the outline with
+            // a radius of one pixel, which is why every region took a dot instead of its digit
+            val farthest = IntArray(count + 1)
             for (y in 0 until height) {
                 for (x in 0 until width) {
                     val i = y * width + x
                     val r = labels[i]
                     if (r == 0) continue
-                    if (d[i] > radii[r]) {
+                    if (d[i] > farthest[r]) {
+                        farthest[r] = d[i]
                         radii[r] = d[i] / 10f
                         poles[r * 2] = x.toFloat()
                         poles[r * 2 + 1] = y.toFloat()
