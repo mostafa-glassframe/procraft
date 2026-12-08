@@ -20,6 +20,9 @@ import androidx.lifecycle.viewModelScope
 import io.github.artcraftandroid.procraft.gallery.Artwork
 import io.github.artcraftandroid.procraft.gallery.ArtworkStore
 import io.github.artcraftandroid.procraft.gallery.CanvasPreset
+import io.github.artcraftandroid.procraft.gallery.UpscalePreview
+import io.github.artcraftandroid.procraft.gallery.upscale
+import io.github.artcraftandroid.procraft.gallery.upscaleSampleSize
 import io.github.artcraftandroid.procraft.gallery.SubjectModel
 import io.github.artcraftandroid.procraft.gallery.SubjectPreview
 import io.github.artcraftandroid.procraft.gallery.SUBJECT_SIDE
@@ -9336,6 +9339,71 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
             }
             insertPicture(uri, false)
             subjectPreview = null
+        }
+    }
+
+    /** The photo and the bigger copy of it, while the sheet shows them. */
+    var upscalePreview by mutableStateOf<UpscalePreview?>(null)
+        private set
+
+    /** Reads [uri] and shows it bigger in the sheet; nothing is added until the sheet's button. */
+    fun upscaleFrom(uri: android.net.Uri) = remakeUpscale(uri, 2)
+
+    /** 2x or 3x, remade from the picture itself at the size that scale can carry. */
+    fun setUpscaleScale(scale: Int) {
+        val shown = upscalePreview ?: return
+        if (shown.scale == scale) return
+        remakeUpscale(shown.uri, scale)
+    }
+
+    /** Nothing kept: the photo stays as it was, no layer, no undo step. */
+    fun dismissUpscale() {
+        upscalePreview = null
+    }
+
+    private fun remakeUpscale(uri: android.net.Uri, scale: Int) {
+        val resolver = getApplication<Application>().contentResolver
+        viewModelScope.launch {
+            val made = withContext(Dispatchers.IO) {
+                runCatching {
+                    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                    resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+                    if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@runCatching null
+                    val options = BitmapFactory.Options().apply {
+                        inSampleSize = upscaleSampleSize(bounds.outWidth, bounds.outHeight, scale)
+                        inPreferredConfig = Bitmap.Config.ARGB_8888
+                    }
+                    val photo = resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
+                        ?: return@runCatching null
+                    UpscalePreview(uri, photo, upscale(photo, scale), scale)
+                }.getOrNull()
+            }
+            if (made == null) {
+                message = "This picture can't be made bigger."
+                return@launch
+            }
+            upscalePreview = made
+        }
+    }
+
+    /** The bigger copy kept as its own new layer, through the same path a photo takes: one undo takes it off. */
+    fun addUpscaledLayer() {
+        val shown = upscalePreview ?: return
+        viewModelScope.launch {
+            val kept = withContext(Dispatchers.IO) {
+                runCatching {
+                    val app = getApplication<Application>()
+                    val file = java.io.File(app.cacheDir, "upscaled.png")
+                    java.io.FileOutputStream(file).use { out -> shown.scaled.compress(Bitmap.CompressFormat.PNG, 100, out) }
+                    androidx.core.content.FileProvider.getUriForFile(app, app.packageName + ".files", file)
+                }.getOrNull()
+            }
+            if (kept == null) {
+                message = "The bigger picture couldn't be kept."
+                return@launch
+            }
+            insertPicture(kept, false)
+            upscalePreview = null
         }
     }
 
