@@ -77,6 +77,7 @@ import io.github.artcraftandroid.procraft.core.TransformHandle
 import io.github.artcraftandroid.procraft.core.TransformKind
 import io.github.artcraftandroid.procraft.gallery.PALETTE_SLOTS
 import io.github.artcraftandroid.procraft.gallery.Palette
+import io.github.artcraftandroid.procraft.gallery.PalettePreview
 import io.github.artcraftandroid.procraft.core.blendModes
 import io.github.artcraftandroid.procraft.core.brushBlendModes
 import io.github.artcraftandroid.procraft.core.grainBlendModes
@@ -1652,6 +1653,13 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
     // the palettes, kept by the shared core
     private val paletteStore = io.github.artcraftandroid.procraft.core.Palettes.open(File(app.filesDir, "palettes.json").path)
     var palettes by mutableStateOf<List<Palette>>(emptyList())
+        private set
+
+    /**
+     * The colours a photo gave, the name they would be kept under and a small copy of it, while the
+     * sheet shows them: nothing is kept until the sheet's button.
+     */
+    var palettePreview by mutableStateOf<PalettePreview?>(null)
         private set
 
     /** The palette shown under the history in the other colour modes. */
@@ -9249,13 +9257,14 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /**
-     * A palette of the colours in the picture at [uri], by hue, added at the end: a picture of few
-     * colours gives exactly its own (the shared core's palette.rs).
+     * The colours the photo at [uri] gives, six of them, shown in the sheet before any are kept (the
+     * shared core's palette.rs, picture_set): its lightest, its darkest and its commonest, then the
+     * colours furthest from those and from each other.
      */
-    fun paletteFromImage(uri: android.net.Uri) {
+    fun palettePreviewFromImage(uri: android.net.Uri) {
         val resolver = getApplication<Application>().contentResolver
         viewModelScope.launch {
-            val added = withContext(Dispatchers.IO) {
+            val shown = withContext(Dispatchers.IO) {
                 runCatching {
                     val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
                     resolver.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it, null, bounds) }
@@ -9267,20 +9276,53 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
                         inPreferredColorSpace = android.graphics.ColorSpace.get(android.graphics.ColorSpace.Named.SRGB)
                     }
                     val bitmap = resolver.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it, null, options) }
-                        ?: return@runCatching false
+                        ?: return@runCatching null
                     try {
-                        paletteStore.addFromArgb(io.github.artcraftandroid.procraft.gallery.paletteArgb(bitmap))
+                        val colours = paletteStore
+                            .pictureSetFromArgb(io.github.artcraftandroid.procraft.gallery.paletteArgb(bitmap))
+                            .map { it.toInt() }
+                        if (colours.isEmpty()) {
+                            null
+                        } else {
+                            PalettePreview(
+                                colours,
+                                io.github.artcraftandroid.procraft.gallery.paletteNameFor(
+                                    io.github.artcraftandroid.procraft.gallery.paletteDisplayName(resolver, uri),
+                                ),
+                                io.github.artcraftandroid.procraft.gallery.paletteThumbnail(bitmap),
+                            )
+                        }
                     } finally {
                         bitmap.recycle()
                     }
-                }.getOrNull() == true
+                }.getOrNull()
             }
-            if (!added) {
+            if (shown == null) {
                 message = "This picture can't be read."
                 return@launch
             }
-            refreshPalettes()
+            palettePreview = shown
         }
+    }
+
+    /** The sheet closed, keeping nothing. */
+    fun dismissPalettePreview() {
+        palettePreview = null
+    }
+
+    /**
+     * What the sheet showed kept as a palette named [name], at the end; [useNow] also makes it the
+     * one the colour pickers show.
+     */
+    fun addPaletteFromPreview(name: String, useNow: Boolean) {
+        val shown = palettePreview ?: return
+        if (!paletteStore.addPictureSet(shown.colours.map { it.toUInt() }, name, useNow)) {
+            message = "Those colours couldn't be kept."
+            return
+        }
+        palettePreview = null
+        refreshPalettes()
+        message = if (useNow) "Palette ready to paint with." else "Palette kept."
     }
 
     /**
