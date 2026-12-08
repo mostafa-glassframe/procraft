@@ -8,6 +8,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -131,7 +132,7 @@ fun Onboarding(onDone: () -> Unit) {
     val bold = remember { FontFamily(Font("fonts/Quicksand-Bold.ttf", context.assets, FontWeight.Bold)) }
     val medium = remember { FontFamily(Font("fonts/Quicksand-Medium.ttf", context.assets, FontWeight.Medium)) }
     var page by remember { mutableStateOf(0) }
-    val next: () -> Unit = { if (page < OnbPages.size) page += 1 else onDone() }
+    val next: () -> Unit = { if (page <= OnbPages.size) page += 1 else onDone() }
     BoxWithConstraints(
         Modifier
             .fillMaxSize()
@@ -139,12 +140,27 @@ fun Onboarding(onDone: () -> Unit) {
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { next() },
     ) {
         val m = Onb(maxWidth)
+        // a way out of the first run from its first screen, without tapping through all of it
+        Text(
+            "Skip",
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .padding(top = m.d(30f), end = m.d(34f))
+                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onDone() }
+                .padding(horizontal = m.d(16f), vertical = m.d(12f)),
+            color = OnbDim,
+            fontFamily = bold,
+            fontWeight = FontWeight.Bold,
+            fontSize = m.t(21f),
+        )
         // the ground: his red slabs behind where the card sits, drawn once per screen shape
-        val ground = remember(page) { asset(context, if (page < OnbPages.size) "onboarding/bg.webp" else "onboarding/bg5.webp") }
+        val ground = remember(page) { asset(context, if (page <= OnbPages.size) "onboarding/bg.webp" else "onboarding/bg5.webp") }
         ground?.let { Image(it, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
         Column(Modifier.fillMaxSize()) {
-            if (page < OnbPages.size) {
-                val p = OnbPages[page]
+            if (page == 0) {
+                EpicIntro(m, bold, medium)
+            } else if (page <= OnbPages.size) {
+                val p = OnbPages[page - 1]
                 Spacer(Modifier.height(m.d(85f)))
                 // the card's turned bounding box, so the space under it is the same on every screen
                 Box(Modifier.fillMaxWidth().height(m.d(406f)), contentAlignment = Alignment.Center) {
@@ -210,10 +226,67 @@ fun Onboarding(onDone: () -> Unit) {
                 }
             }
             Spacer(Modifier.weight(1f))
-            Bottom(m, bold, page, if (page < OnbPages.size) "Next" else "Start drawing", next)
+            Bottom(m, bold, page, if (page <= OnbPages.size) "Next" else "Start drawing", next)
             Spacer(Modifier.height(m.d(64f)))
         }
     }
+}
+
+/**
+ * The first screen now: the epic shelf and the designs drawn for it, before the four screens that
+ * count what the app holds. The pictures are read from the templates folder the manifest names, so
+ * a design redrawn is a file replaced, not a change here.
+ */
+@Composable
+private fun EpicIntro(m: Onb, bold: FontFamily, medium: FontFamily) {
+    val context = LocalContext.current
+    Spacer(Modifier.height(m.d(85f)))
+    Box(Modifier.fillMaxWidth().height(m.d(406f)), contentAlignment = Alignment.Center) {
+        val art = remember { asset(context, "templates/epic/epic-mandala-sun.png") }
+        Box(
+            Modifier
+                .width(m.d(540f))
+                .height(m.d(366f))
+                .graphicsLayer {
+                    rotationZ = -4.5f
+                    shadowElevation = m.d(26f).toPx()
+                    shape = RoundedCornerShape(m.d(26f))
+                    clip = true
+                }
+                .background(Color.White),
+        ) {
+            art?.let { Image(it, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Fit) }
+        }
+    }
+    Spacer(Modifier.height(m.d(16f)))
+    Headline(m, bold, "7", "Epic designs")
+    Spacer(Modifier.height(m.d(14f)))
+    Text(
+        "Dense line art made to be coloured, in a shelf of its own.",
+        modifier = Modifier.fillMaxWidth().padding(horizontal = m.d(40f)),
+        textAlign = TextAlign.Center,
+        color = OnbDim,
+        fontFamily = medium,
+        fontSize = m.t(21f),
+        lineHeight = m.t(29f),
+    )
+    Spacer(Modifier.height(m.d(28f)))
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+        for (name in listOf("epic-cat", "epic-octopus", "epic-butterfly")) {
+            val thumb = remember(name) { asset(context, "templates/epic/$name-thumb.png") }
+            Box(
+                Modifier
+                    .padding(horizontal = m.d(9f))
+                    .size(m.d(150f))
+                    .clip(RoundedCornerShape(m.d(14f)))
+                    .background(Color.White),
+            ) {
+                thumb?.let { Image(it, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+            }
+        }
+    }
+    Spacer(Modifier.height(m.d(26f)))
+    OnbRow(m, bold, medium, icon = true, glyph = null, title = "Epic Shelf", sub = "7 Designs", height = 112f)
 }
 
 @Composable
@@ -420,7 +493,7 @@ private fun Bottom(m: Onb, bold: FontFamily, page: Int, label: String, onNext: (
                 .padding(horizontal = m.d(14f), vertical = m.d(9f)),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            for (i in 0 until 5) {
+            for (i in 0 until 6) {
                 Box(Modifier.width(m.d(26f)), contentAlignment = Alignment.Center) {
                     val r = if (i == page) 7f else 6f
                     Box(Modifier.size(m.d(r * 2f)).background(if (i == page) OnbRed else OnbDot, CircleShape))
