@@ -354,6 +354,16 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
 
     private val interfacePrefs = app.getSharedPreferences("interface", android.content.Context.MODE_PRIVATE)
 
+    /** The ready-made palette set the sheet shows, by id, or empty for the app's own families. A
+     *  page keeps the numbering it was given, so the choice only reaches pages started after it. */
+    var paletteSet by mutableStateOf(interfacePrefs.getString("palette.set", "").orEmpty())
+        private set
+
+    fun choosePaletteSet(id: String) {
+        paletteSet = id
+        interfacePrefs.edit().putString("palette.set", id).apply()
+    }
+
     /** Whether the top bar stands against the window's side instead of lying along its top, kept. */
     var topBarOnSide by mutableStateOf(interfacePrefs.getBoolean(TOP_BAR_SIDE, false))
 
