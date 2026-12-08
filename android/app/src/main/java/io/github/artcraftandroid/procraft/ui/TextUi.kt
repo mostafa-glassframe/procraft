@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.offset
@@ -438,8 +439,10 @@ private fun TextStyleSheet(vm: CanvasViewModel, info: TextInfo) {
         if (uris.isNotEmpty()) vm.importFonts(uris)
     }
     // wide, the cards end 33 above the bottom
+    // a tablet's window is wider than its four cards need: the sheet keeps to their width, centred
+    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
     Column(
-        Modifier.fillMaxWidth().height(if (sheetWide) 521.dp else 561.dp).background(SheetFill)
+        Modifier.fillMaxWidth().widthIn(max = 980.dp).height(if (sheetWide) 521.dp else 561.dp).background(SheetFill)
             // a touch on the sheet between its controls stays in it: it doesn't end the editing
             .pointerInput(Unit) { awaitEachGesture { awaitFirstDown().consume() } },
     ) {
@@ -506,6 +509,7 @@ private fun TextStyleSheet(vm: CanvasViewModel, info: TextInfo) {
                 }
             }
         }
+    }
     }
 }
 
