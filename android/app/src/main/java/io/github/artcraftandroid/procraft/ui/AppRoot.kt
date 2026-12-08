@@ -24,6 +24,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.input.pointer.changedToDownIgnoreConsumed
 import androidx.compose.runtime.setValue
@@ -114,6 +115,9 @@ private fun ScreensShown(vm: CanvasViewModel, keptClear: Clearance) {
         // the interface follows the paper as well: over light paper every panel takes the light set
         // of inks and fills, so no label is left pale grey on pale glass
         Pc.light = vm.lightInterface || Pc.canvasPale
+        // the room round the page is the chrome's own background, and the chrome turns pale over light
+        // paper: follow it whenever that changes, not only when the canvas opens
+        vm.refreshSurround()
     }
     // back asks before the drawing is left for the gallery
     var leaveAsking by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
@@ -359,9 +363,14 @@ private fun ScreensShown(vm: CanvasViewModel, keptClear: Clearance) {
                     else (Pc.SliderHeight - (Pc.SideBarHeight - barRoom) / 2).coerceAtLeast(28.dp)
                 }
                 val barTall = Pc.SideBarHeight - (Pc.SliderHeight - barTrack) * 2
+                // how tall the rail really comes out, measured: its own content can make it taller
+                // than the height worked out here, and a scale taken from the wrong height leaves
+                // the last of it past the bottom edge
+                var railTall by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(0.dp) }
                 // a window too short for even the shortest tracks (a phone on its side): the whole
                 // rail shrinks to the room it has, so nothing of it is ever left past the bottom edge
-                val barScale = if (barTall > barRoom && barTall > 0.dp) (barRoom / barTall).coerceIn(0.4f, 1f) else 1f
+                val railReal = if (railTall > 0.dp) railTall else barTall
+                val barScale = if (railReal > barRoom && railReal > 0.dp) (barRoom / railReal).coerceIn(0.4f, 1f) else 1f
                 // where it stands: centred in that room when it fits, else just under the top bar,
                 // and never lower than the room's own bottom
                 val barTop = run {
@@ -411,6 +420,7 @@ private fun ScreensShown(vm: CanvasViewModel, keptClear: Clearance) {
                             // (a press on its glass never the canvas's, wherever it is and however it is turned)
                             Modifier.then(aside).then(fade)
                                 // slid into its side by its tab: off the screen, its tab the way back
+                                .onSizeChanged { railTall = with(androidx.compose.ui.platform.LocalDensity.current) { it.height.toDp() } }
                                 .graphicsLayer {
                                     translationX = Pc.SideBarWidth.toPx() * sideAway * if (vm.rightHanded) 1f else -1f
                                     scaleX = barScale
