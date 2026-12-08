@@ -2340,8 +2340,21 @@ private fun PalettePreviewSheet(vm: CanvasViewModel, shown: PalettePreview) {
     var name by remember(shown) { mutableStateOf(shown.name) }
     var renaming by remember(shown) { mutableStateOf(false) }
     Dialog(onDismissRequest = { vm.dismissPalettePreview() }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        // a phone's: the whole window. A tablet's: one card, the size a dialog is, over the drawing
+        val wide = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 600
+        val cardTall = minOf(700.dp, androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.dp - 80.dp)
+        Box(
+            Modifier.fillMaxSize().background(if (wide) Color(0xB3000000) else Color(0xFF101010)),
+            contentAlignment = Alignment.Center,
+        ) {
         Column(
-            Modifier.fillMaxSize().background(Color(0xFF101010)).padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 24.dp),
+            Modifier.then(
+                if (wide) {
+                    Modifier.width(560.dp).height(cardTall).clip(RoundedCornerShape(28.dp)).background(Color(0xFF101010))
+                } else {
+                    Modifier.fillMaxSize()
+                },
+            ).padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 24.dp),
         ) {
             Row(Modifier.fillMaxWidth().height(56.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(
@@ -2424,6 +2437,7 @@ private fun PalettePreviewSheet(vm: CanvasViewModel, shown: PalettePreview) {
             }
             Spacer(Modifier.height(12.dp))
             Text("Either way it stays in your palettes. Nothing leaves the phone.", color = Pc.PanelInkDim, fontSize = 12.sp)
+        }
         }
     }
 }
