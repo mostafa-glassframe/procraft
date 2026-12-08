@@ -13,6 +13,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.draw.alpha
@@ -344,7 +345,14 @@ fun ColorPanel(vm: CanvasViewModel, arrowX: Dp, screenHeight: Dp, modifier: Modi
                 ShortBottom(vm, c)
             } else {
                 History(vm, c)
-                vm.palettes.getOrNull(vm.defaultPalette)?.let { p ->
+                PaletteSetChips(vm)
+                val chosen = io.github.artcraftandroid.procraft.canvas.PaletteSets.byId(vm.paletteSet)
+                if (chosen != null) {
+                    Box(Modifier.fillMaxWidth().height(44.dp)) {
+                        Text(chosen.name, color = Pc.PanelTitle, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.padding(start = 21.dp, top = 13.dp))
+                    }
+                    PaletteSetGrid(vm, c, chosen)
+                } else vm.palettes.getOrNull(vm.defaultPalette)?.let { p ->
                     Box(Modifier.fillMaxWidth().height(44.dp)) {
                         Text(p.name, color = Pc.PanelTitle, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.padding(start = 21.dp, top = 13.dp))
                     }
@@ -2260,6 +2268,57 @@ private suspend fun PointerInputScope.track(onMove: (Float, Float) -> Unit) {
             if (!c.pressed) break
             send(c.position)
             c.consume()
+        }
+    }
+}
+/** The ready-made sets, as chips over the sheet: ProCraft first, then his five. */
+@Composable
+private fun PaletteSetChips(vm: CanvasViewModel) {
+    Row(
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        SetChip(vm, "ProCraft", null, vm.paletteSet.isEmpty())
+        for (set in io.github.artcraftandroid.procraft.canvas.PaletteSets.all) {
+            SetChip(vm, set.name, set, vm.paletteSet == set.id)
+        }
+    }
+}
+
+/** One set's chip: its three leading colours, then its name; the chosen one in the app's red. */
+@Composable
+private fun SetChip(vm: CanvasViewModel, name: String, set: io.github.artcraftandroid.procraft.canvas.PaletteSet?, chosen: Boolean) {
+    val ink = if (chosen) Color.White else Pc.PanelTitle
+    val fill = if (chosen) Color(0xFFB01F2F) else if (Pc.light) Color(0x14000000) else Color(0x1FFFFFFF)
+    Row(
+        Modifier.padding(end = 8.dp).clip(RoundedCornerShape(50)).background(fill)
+            .clickable { vm.choosePaletteSet(set?.id.orEmpty()) }
+            .padding(horizontal = 14.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (set != null) {
+            for (k in 0 until 3) {
+                Box(Modifier.padding(end = 3.dp).size(9.dp).clip(CircleShape).background(rgbColor(set.colors[k * 8 + 2] and 0xFFFFFF)))
+            }
+        }
+        Text(name, color = ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+    }
+}
+
+/** The chosen set's colours: six families of four, each family light step to deep. */
+@Composable
+private fun PaletteSetGrid(vm: CanvasViewModel, c: ColorPick, set: io.github.artcraftandroid.procraft.canvas.PaletteSet) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
+        for (row in 0 until 4) {
+            Row {
+                for (col in 0 until 6) {
+                    val rgb = set.colors[col * 4 + row] and 0xFFFFFF
+                    Box(
+                        Modifier.weight(1f).padding(3.dp).height(34.dp).clip(RoundedCornerShape(8.dp))
+                            .pressScale().background(rgbColor(rgb)).clickable { c.setRgb(rgb) },
+                    )
+                }
+            }
         }
     }
 }
