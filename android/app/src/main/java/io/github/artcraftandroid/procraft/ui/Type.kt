@@ -12,6 +12,7 @@ import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -22,6 +23,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -84,7 +86,39 @@ fun ProCraftTheme(interfaceSize: Float = 1f, clear: Clearance = Clearance(), con
             labelSmall = t.labelSmall.merge(text),
         )
     }
-    MaterialTheme(colorScheme = darkColorScheme(primary = Pc.Accent), typography = typography) {
+    // every Material surface - a menu, a popup, a dialog, a sheet - takes its ground and its ink
+    // from this scheme, so a dark scheme left under the light interface drew dark ink on a dark
+    // panel: that is what made the project menu unreadable. The scheme follows the interface.
+    val scheme = if (Pc.light) {
+        lightColorScheme(
+            primary = Pc.Accent,
+            onPrimary = Color.White,
+            surface = Color(0xFFF2F2F4),
+            onSurface = Color(0xFF1A1A1A),
+            surfaceVariant = Color(0xFFE6E6E9),
+            onSurfaceVariant = Color(0xFF3A3A3E),
+            surfaceContainer = Color(0xFFEAEAED),
+            surfaceContainerHigh = Color(0xFFEFEFF2),
+            surfaceContainerHighest = Color(0xFFF3F3F6),
+            inverseSurface = Color(0xFF232326),
+            inverseOnSurface = Color(0xFFF2F2F4),
+        )
+    } else {
+        darkColorScheme(
+            primary = Pc.Accent,
+            onPrimary = Color.White,
+            surface = Color(0xFF232326),
+            onSurface = Color(0xFFF2F2F4),
+            surfaceVariant = Color(0xFF2C2C31),
+            onSurfaceVariant = Color(0xFFB9B9C0),
+            surfaceContainer = Color(0xFF26262A),
+            surfaceContainerHigh = Color(0xFF2C2C31),
+            surfaceContainerHighest = Color(0xFF33333A),
+            inverseSurface = Color(0xFFEDEDF0),
+            inverseOnSurface = Color(0xFF1A1A1A),
+        )
+    }
+    MaterialTheme(colorScheme = scheme, typography = typography) {
         val density = LocalDensity.current
         val band = remember { BandColour() }
         CompositionLocalProvider(
