@@ -3242,7 +3242,7 @@ private fun TemplatesPage(vm: CanvasViewModel) {
             }
             }
         }
-        // plain, or numbered: the second one says it is not built rather than opening something broken
+        // plain, numbered or neon: a style that is not built says so rather than opening something broken
         choosing?.let { t ->
             Box(
                 Modifier.fillMaxSize().background(Color(0x99000000)).clickable { choosing = null },
@@ -3270,6 +3270,16 @@ private fun TemplatesPage(vm: CanvasViewModel) {
                         scope.launch {
                             val picture = withContext(Dispatchers.IO) { TemplateLibrary.picture(context, t) }
                             if (picture != null) vm.newNumberedFromBitmap(picture, t.name)
+                            making = null
+                        }
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    TemplateChoice("نيون", "Lit lines on black paper: every shape fills from one colour ramp. No numbers.", true) {
+                        choosing = null
+                        making = t.file
+                        scope.launch {
+                            val picture = withContext(Dispatchers.IO) { TemplateLibrary.picture(context, t) }
+                            if (picture != null) vm.newNeonFromBitmap(picture, t.name)
                             making = null
                         }
                     }

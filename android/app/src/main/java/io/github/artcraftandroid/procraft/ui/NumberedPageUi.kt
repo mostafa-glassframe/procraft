@@ -101,7 +101,9 @@ fun NumberedNumbers(vm: CanvasViewModel) {
             val paperTop = originOn?.y ?: 0f
             val paperRight = farOn?.x ?: size.width
             val paperBottom = farOn?.y ?: size.height
-            for (r in 1..page.count) {
+            // a neon page carries no numbers: its colour comes from where the shape sits, not from a palette
+            val labels = if (vm.numberedNeon) IntRange.EMPTY else 1..page.count
+            for (r in labels) {
                 var alpha = 235
                 // a shape filled with a mixed colour keeps its number: it was not the page's colour
                 if (page.filled.getOrElse(r) { false } && !vm.numberedIsCustom(r)) {
@@ -162,6 +164,10 @@ private const val MissMs = 2200L
 @Composable
 fun NumberedLegend(vm: CanvasViewModel, modifier: Modifier = Modifier, tall: androidx.compose.ui.unit.Dp = 470.dp) {
     val page = vm.numbered ?: return
+    if (vm.numberedNeon) {
+        NeonLegend(vm, page, modifier, tall)
+        return
+    }
     val fill = if (Pc.light) Color(0xF2E7E7E7) else Color(0xE63E3E3E)
     val ink = if (Pc.light) Color(0xFF393939) else Color(0xFFFFFFFF)
     Column(
@@ -349,5 +355,44 @@ fun NumberedLegendAt(vm: CanvasViewModel) {
         )
         // the ball's grid, over the page while he picks from the whole palette
         if (vm.numberedBallOpen) NumberedColourGrid(vm)
+    }
+}
+
+/**
+ * A neon page's strip: the ramp it fills from, top of the page to bottom, and how many shapes are
+ * done. The swatches are a picture of the ramp, not buttons: the colour of a shape comes from where
+ * it sits, so there is nothing here to pick.
+ */
+@Composable
+private fun NeonLegend(
+    vm: CanvasViewModel,
+    page: io.github.artcraftandroid.procraft.canvas.NumberedPage,
+    modifier: Modifier = Modifier,
+    tall: androidx.compose.ui.unit.Dp = 470.dp,
+) {
+    val fill = if (Pc.light) Color(0xF2E7E7E7) else Color(0xE63E3E3E)
+    val ink = if (Pc.light) Color(0xFF393939) else Color(0xFFFFFFFF)
+    Column(
+        modifier.size(56.dp, tall).keepsItsTouches()
+            .clip(RoundedCornerShape(Pc.SliderCorner))
+            .background(fill)
+            .padding(top = 8.dp, bottom = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text("${vm.numberedRev.let { page.done() }} of ${page.count}", color = ink, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+        Spacer(Modifier.height(7.dp))
+        Column(
+            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            for (i in 0 until 14) {
+                Box(
+                    Modifier.size(width = 22.dp, height = 17.dp)
+                        .clip(RoundedCornerShape(5.dp))
+                        .background(Color(io.github.artcraftandroid.procraft.canvas.Neon.colour(i / 13f))),
+                )
+                Spacer(Modifier.height(3.dp))
+            }
+        }
     }
 }

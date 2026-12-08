@@ -3078,11 +3078,55 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
                 numberedCustomRegions.clear()
                 numberedFilled.clear()
                 numberedUnfilled.clear()
+                numberedNeon = false
                 markNumberedShown()
                 numberedRev += 1
                 keepNumbered()
             } else {
                 message = "This template has no closed areas to number."
+            }
+        }
+    }
+
+    /**
+     * A new artwork in the neon style: the same page as [newNumberedFromBitmap], its lines lit on
+     * black paper, and every shape filled from the ramp by where it sits rather than from a palette.
+     */
+    fun newNeonFromBitmap(picture: android.graphics.Bitmap, title: String) {
+        if (opening || session != null) return
+        opening = true
+        viewModelScope.launch {
+            // the lines are the template's picture, lit once here: from then on the canvas draws it
+            // as it draws any template, and a filled shape is a plain flat fill
+            val lit = withContext(Dispatchers.Default) { Neon.lineLayer(picture) }
+            val image = frameImage(lit)
+            val s = withContext(Dispatchers.IO) {
+                CanvasSession.fromImage(image, title).also { loadBrushes(it) }
+            }
+            opening = false
+            val folder = store.newFolder(galleryDir)
+            keepKind(folder.path, KIND_DESIGN)
+            start(s, folder, brushesLoaded = true)
+            startedNew()
+            // black paper, and the lit lines as the artwork's one layer, kept as the protected base
+            s.setBackgroundColor(0f, 0f, 0f, false)
+            s.layers().firstOrNull()?.let { protectTemplate(s, it.id) }
+            withContext(Dispatchers.IO) { told(runCatching { s.save(folder.path) }.map { true }) }
+            refreshGallery()
+            // the page comes from the picture, not from the lit layer: the same regions as numbered
+            val page = withContext(Dispatchers.Default) { runCatching { numberedFrom(picture, s) }.getOrNull() }
+            if (page != null && page.count > 0) {
+                numberedNeon = true
+                numbered = page
+                numberedFill.clear()
+                numberedCustomRegions.clear()
+                numberedFilled.clear()
+                numberedUnfilled.clear()
+                markNumberedShown()
+                numberedRev += 1
+                keepNumbered()
+            } else {
+                message = "This template has no closed areas to colour."
             }
         }
     }
@@ -5701,6 +5745,7 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
             if (page != null && page.count > 0) {
                 // the page is painted over its template, not into it
                 protectTemplate(s, brought)
+                numberedNeon = false
                 numbered = page
                 numberedFill.clear()
                 numberedCustomRegions.clear()
@@ -5726,6 +5771,13 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
 
     /** The open artwork's numbered page: its regions, their colours and which are done; none when it is not one. */
     var numbered: NumberedPage? by mutableStateOf(null)
+
+    /**
+     * The open page is painted in the neon style: its colours come from [Neon]'s ramp by where a
+     * shape sits, not from the page's palette, and the page carries no numbers. A style chosen when
+     * the artwork is made, so a plain or a numbered page is left exactly as it was.
+     */
+    var numberedNeon by androidx.compose.runtime.mutableStateOf(false)
         private set
 
     /** The view's scale as the page was first shown: the zoom its numbers are drawn against. */
@@ -5963,7 +6015,13 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
         }
         // the mixed colour fills it while custom is on; else the picked one; else the shape keeps its own
         val custom = numberedCustom
-        val colour = if (custom) colorRgb() else page.colourOfNumber(numberedPicked) ?: page.colourOf(region)
+        val colour: Int? = when {
+            // a neon page takes its colour from the ramp by where the shape sits, so neighbours step
+            // along the ramp and the page reads as one light rather than as a palette
+            numberedNeon -> Neon.fill(y / (page.height - 1).coerceAtLeast(1).toFloat(), region)
+            custom -> colorRgb()
+            else -> page.colourOfNumber(numberedPicked) ?: page.colourOf(region)
+        }
         if (colour == null) {
             message = "This shape has no colour of its own to fill it with."
             return
@@ -6006,6 +6064,9 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
                     else "{\"place\":[${p.block},${p.scale},${p.originX},${p.originY}],\"page\":" + page.toJson() + "}"
                 )
                 tmp.renameTo(File(dir, "numbered.json"))
+                // a neon page is read back as neon: without this it would reopen filling from the palette
+                val neon = File(dir, "neon.txt")
+                if (numberedNeon) neon.writeText("neon") else neon.delete()
                 // (the older file is still written: an older build reads the page back by it)
                 if (p != null) File(dir, "numbered-place.json").writeText("${p.block},${p.scale},${p.originX},${p.originY}")
             }
@@ -6020,6 +6081,7 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
         numberedFilled.clear()
         numberedUnfilled.clear()
         numberedPlace = null
+        numberedNeon = false
         val file = File(dir, "numbered.json")
         val place = File(dir, "numbered-place.json")
         if (!file.isFile) return
@@ -6056,6 +6118,7 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
                 // a page whose placement is missing still opens, and says so when a tap comes
                 numberedPlace = loaded.second
                 numbered = loaded.first
+                numberedNeon = File(dir, "neon.txt").isFile
                 markNumberedShown()
                 numberedRev += 1
                 protectedTemplate = layers.firstOrNull { it.reference && it.locked }?.id
