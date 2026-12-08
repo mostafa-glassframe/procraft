@@ -33,6 +33,29 @@ class NumberedPage(
     fun regionAt(x: Int, y: Int): Int =
         if (x < 0 || y < 0 || x >= width || y >= height) 0 else labels[y * width + x]
 
+    /**
+     * The nearest region to page pixel ([x], [y]) within [reach] page pixels, or 0 where there is
+     * none: a finger that lands on the line between two shapes, or a hair off one, still means the
+     * shape it is nearest rather than nothing.
+     */
+    fun regionNear(x: Int, y: Int, reach: Int): Int {
+        var best = 0
+        var bestAt = Int.MAX_VALUE
+        for (d in 1..reach) {
+            for (dy in -d..d) {
+                for (dx in -d..d) {
+                    if (maxOf(if (dx < 0) -dx else dx, if (dy < 0) -dy else dy) != d) continue
+                    val r = regionAt(x + dx, y + dy)
+                    if (r == 0) continue
+                    val far = dx * dx + dy * dy
+                    if (far < bestAt) { bestAt = far; best = r }
+                }
+            }
+            if (best != 0) return best
+        }
+        return best
+    }
+
     /** The colour a region is filled with, as 0xRRGGBB, or null where there is no such region. */
     fun colourOf(region: Int): Int? {
         if (region <= 0 || region > count) return null

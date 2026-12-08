@@ -5750,6 +5750,18 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
     /** When each region was filled (uptime ms), for its number to fade over the moments after. */
     val numberedFill = androidx.compose.runtime.mutableStateMapOf<Int, Long>()
 
+    /** Where a refused tap was taken for on the page, in page pixels, and when: a cross marks it a moment. */
+    var numberedMiss by androidx.compose.runtime.mutableStateOf<Offset?>(null)
+        private set
+    var numberedMissAt by androidx.compose.runtime.mutableLongStateOf(0L)
+        private set
+
+    /** The refused tap's mark has been read: it goes. */
+    fun clearNumberedMiss() {
+        numberedMiss = null
+        numberedMissAt = 0L
+    }
+
     /** How a template's picture sits on the page's grid: its pixels per page pixel, and where the canvas holds it. */
 
 
@@ -5910,11 +5922,32 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
         val c = windowToCanvas(at) ?: return
-        val x = ((c.x - p.originX) / (p.block * p.scale)).toInt()
-        val y = ((c.y - p.originY) / (p.block * p.scale)).toInt()
-        val region = page.regionAt(x, y)
+        val step = p.block * p.scale
+        var px = (c.x - p.originX) / step
+        var py = (c.y - p.originY) / step
+        // the page point is the one the numbers are drawn from, checked by drawing it back: the same
+        // two steps that put a number on the page, run the other way and then forwards again. They
+        // agree to under a pixel unless something has moved the page since it was drawn, and what is
+        // left is taken off here rather than left to grow into a tap on the wrong shape
+        for (k in 0 until 3) {
+            val back = numberedToCanvas(px, py) ?: break
+            val offX = back.x - c.x
+            val offY = back.y - c.y
+            if (kotlin.math.abs(offX) < 0.5f && kotlin.math.abs(offY) < 0.5f) break
+            px -= offX / step
+            py -= offY / step
+        }
+        val x = kotlin.math.floor(px).toInt()
+        val y = kotlin.math.floor(py).toInt()
+        // the shape the tap means: the one under it, or the nearest within a finger's width of page
+        // pixels, so a tap on the line between two shapes still colours one of them
+        val region = page.regionAt(x, y).takeIf { it != 0 } ?: page.regionNear(x, y, NUMBERED_TAP_REACH)
         // every tap answers: off the shapes, and on a shape already coloured, each says why
         if (region == 0) {
+            // where the tap was taken for, on the page: a cross marks it for a moment, so one
+            // screenshot says by how much the point and the paper disagree
+            numberedMiss = Offset(x.toFloat(), y.toFloat())
+            numberedMissAt = android.os.SystemClock.uptimeMillis()
             message = "Tap inside one of the shapes to colour it."
             return
         }
@@ -12161,6 +12194,9 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
         const val SELECTION_VISIBILITY = "selection_visibility"
         /** The largest side a picture brought in is decoded at (pixels). */
         const val MAX_PICTURE = 4096
+
+        /** How far from a tap, in page pixels, the nearest shape is still taken as the one meant. */
+        const val NUMBERED_TAP_REACH = 6
         /** How long a stroke is held still to snap (milliseconds), how still (points), and how near a handle a touch takes it. */
         const val QUICKSHAPE_MS = 650L
         const val QUICKSHAPE_STILL_DP = 6f

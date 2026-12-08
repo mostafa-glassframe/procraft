@@ -74,12 +74,17 @@ fun NumberedNumbers(vm: CanvasViewModel) {
         }
     }
     val fading = vm.numberedFill.values.any { android.os.SystemClock.uptimeMillis() - it < FadeMs }
+    // a tap that found no shape leaves a cross where it was taken for, for a moment
+    val missLive = vm.numberedMiss != null && android.os.SystemClock.uptimeMillis() - vm.numberedMissAt < MissMs
     // a frame counter: a fade draws again each frame, and stops once nothing is fading
     val tick = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(0L) }
-    androidx.compose.runtime.LaunchedEffect(rev, fading) {
-        while (vm.numberedFill.values.any { android.os.SystemClock.uptimeMillis() - it < FadeMs }) {
+    androidx.compose.runtime.LaunchedEffect(rev, fading, missLive) {
+        while (vm.numberedFill.values.any { android.os.SystemClock.uptimeMillis() - it < FadeMs } ||
+            (vm.numberedMiss != null && android.os.SystemClock.uptimeMillis() - vm.numberedMissAt < MissMs)
+        ) {
             androidx.compose.runtime.withFrameNanos { tick.value = it }
         }
+        vm.clearNumberedMiss()
         tick.value = 0L
     }
     Canvas(Modifier.fillMaxSize()) {
@@ -140,11 +145,28 @@ fun NumberedNumbers(vm: CanvasViewModel) {
                 // which he read as a smear on the line art. It is still a region: tapping it fills it, its
                 // colour is in the strip, and the count above the strip counts it.
             }
+            // a tap that found no shape: a cross where the app took it for, on the page, so one
+            // screenshot says by how much the point it computed and the paper disagree
+            val miss = vm.numberedMiss
+            if (miss != null && now - vm.numberedMissAt < MissMs) {
+                val on = vm.numberedToCanvas(miss.x, miss.y)?.let { vm.canvasToWindow(it) }
+                if (on != null) {
+                    val r = 11f * density.density
+                    paint.color = 0xFFD02020.toInt()
+                    paint.alpha = 255
+                    paint.strokeWidth = 2.5f * density.density
+                    native.drawLine(on.x - r, on.y - r, on.x + r, on.y + r, paint)
+                    native.drawLine(on.x - r, on.y + r, on.x + r, on.y - r, paint)
+                }
+            }
         }
     }
 }
 
 private const val FadeMs = 450L
+
+/** How long the cross a refused tap leaves stays on the page, in ms. */
+private const val MissMs = 2200L
 
 /**
  * The page's palette beside the canvas: every colour it numbers from, in the palette's own order,
