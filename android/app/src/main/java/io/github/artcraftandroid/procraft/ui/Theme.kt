@@ -418,3 +418,60 @@ class ClassicMenu(
     val choices: List<io.github.artcraftandroid.procraft.core.PluginChoice>,
     val choose: (String) -> Unit,
 )
+
+
+// ----------------------------------------------------------------
+// tablet widths: where the interface docks instead of floating
+/**
+ * The least width a window is drawn at as a tablet's.
+ *
+ * Under it the interface is exactly the phone's: every panel floats where it always has, and
+ * nothing here is read. At it and over, the colour and the layers dock against an edge and the
+ * drawing fits beside them instead of under them.
+ */
+val TabletLeast: Dp = 600.dp
+
+/** Whether a window [width] wide is a tablet's. */
+fun isTabletWidth(width: Dp): Boolean = width >= TabletLeast
+
+/** The most a docked panel is wide: the colour's and the layers' own width. */
+val TabletDockWidth: Dp = 384.dp
+
+/** How tall the shelf of docked panels is, the window upright. */
+val TabletShelfHeight: Dp = 300.dp
+
+/** Where a docked panel goes: against the right side, or in a shelf under everything upright. */
+data class TabletDock(val left: Dp, val top: Dp, val width: Dp, val height: Dp)
+
+/** The place a docked panel takes on a window [maxWidth] by [maxHeight], under the top bar. */
+fun tabletDock(maxWidth: Dp, maxHeight: Dp, rightHanded: Boolean, barShown: Dp): TabletDock {
+    if (maxHeight > maxWidth) {
+        return TabletDock(
+            left = ((maxWidth - TabletDockWidth) / 2f).coerceAtLeast(0.dp),
+            top = (maxHeight - TabletShelfHeight).coerceAtLeast(0.dp),
+            width = minOf(TabletDockWidth, maxWidth),
+            height = TabletShelfHeight,
+        )
+    }
+    return TabletDock(
+        left = if (rightHanded) 0.dp else (maxWidth - TabletDockWidth).coerceAtLeast(0.dp),
+        top = barShown,
+        width = TabletDockWidth,
+        height = (maxHeight - barShown).coerceAtLeast(0.dp),
+    )
+}
+
+/**
+ * The room a docked panel takes from the drawing while it is open, in pixels: the page is fitted
+ * clear of it rather than under it. The editor sets it; the canvas reads it when it fits.
+ */
+object TabletRoom {
+    var right: Float by mutableStateOf(0f)
+    var bottom: Float by mutableStateOf(0f)
+
+    /** Nothing docked: the drawing may use the whole window again. */
+    fun clear() {
+        right = 0f
+        bottom = 0f
+    }
+}
