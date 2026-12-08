@@ -485,6 +485,191 @@ fn settled_colours(points: &[[u64; 4]], count: usize) -> Vec<u32> {
         .collect()
 }
 
+/// How many colours the set a palette made from a picture holds.
+pub const PICTURE_SET: usize = 6;
+/// How much closer than this two colours of a picture's set may not be, in OKLab (about four times
+/// a just-noticeable difference): nearer than this they read as the same colour.
+const SET_APART: f64 = 0.06;
+/// The least share of a picture's pixels a colour may stand for and still be taken as its lightest
+/// or its darkest, so a few stray pixels of white do not become the set's light.
+const SET_LEAST_SHARE: f64 = 0.008;
+/// The groups a picture's colours are settled into, of which its set is picked.
+const SET_GROUPS: usize = 16;
+/// The rounds those groups settle in.
+const SET_ROUNDS: usize = 14;
+
+/// A colour (each channel 0..1, sRGB) in OKLab, where the distance between two colours matches how
+/// different they look.
+fn to_oklab(rgb: [f64; 3]) -> [f64; 3] {
+    let lin = |c: f64| if c <= 0.04045 { c / 12.92 } else { ((c + 0.055) / 1.055).powf(2.4) };
+    let [r, g, b] = [lin(rgb[0]), lin(rgb[1]), lin(rgb[2])];
+    let l = (0.412_221_470_8 * r + 0.536_332_536_3 * g + 0.051_445_992_9 * b).cbrt();
+    let m = (0.211_903_498_2 * r + 0.680_699_545_1 * g + 0.107_396_956_6 * b).cbrt();
+    let s = (0.088_302_461_9 * r + 0.281_718_837_6 * g + 0.629_978_700_5 * b).cbrt();
+    [
+        0.210_454_255_3 * l + 0.793_617_785_0 * m - 0.004_072_046_8 * s,
+        1.977_998_495_1 * l - 2.428_592_205_0 * m + 0.450_593_709_9 * s,
+        0.025_904_037_1 * l + 0.782_771_766_2 * m - 0.808_675_766_0 * s,
+    ]
+}
+
+/// [`to_oklab`]'s other way, as 0xRRGGBB (a channel out of gamut taken to its nearest).
+fn from_oklab(lab: [f64; 3]) -> u32 {
+    let [l, a, b] = lab;
+    let l_ = (l + 0.396_337_777_4 * a + 0.215_803_757_3 * b).powi(3);
+    let m_ = (l - 0.105_561_345_8 * a - 0.063_854_172_8 * b).powi(3);
+    let s_ = (l - 0.089_484_177_5 * a - 1.291_485_548_0 * b).powi(3);
+    let rgb = [
+        4.076_741_662_1 * l_ - 3.307_711_591_3 * m_ + 0.230_969_929_2 * s_,
+        -1.268_438_004_6 * l_ + 2.609_757_401_1 * m_ - 0.341_319_396_5 * s_,
+        -0.004_196_086_3 * l_ - 0.703_418_614_7 * m_ + 1.707_614_701_0 * s_,
+    ];
+    let gamma = |c: f64| {
+        let c = c.clamp(0.0, 1.0);
+        if c <= 0.003_130_8 {
+            12.92 * c
+        } else {
+            1.055 * c.powf(1.0 / 2.4) - 0.055
+        }
+    };
+    let [r, g, b] = rgb.map(|c| (gamma(c).clamp(0.0, 1.0) * 255.0).round() as u32);
+    r << 16 | g << 8 | b
+}
+
+/// How far apart two colours are in OKLab.
+fn apart(a: &[f64; 3], b: &[f64; 3]) -> f64 {
+    ((a[0] - b[0]).powi(2) + (a[1] - b[1]).powi(2) + (a[2] - b[2]).powi(2)).sqrt()
+}
+
+/// The colours standing for a picture (`pixels` 0xRRGGBB) as a set to paint with: its lightest, its
+/// darkest and its commonest, then the colours furthest from those and from each other, worked out
+/// in OKLab and kept [`SET_APART`] apart. Six where the picture has that many (see
+/// [`PICTURE_SET`]), fewer where it has fewer, none where it has none. [`main_colours`] is the
+/// other reading of a picture, a census of it by hue; this one is the set a palette made from it
+/// holds.
+pub fn picture_set(pixels: &[u32]) -> Vec<u32> {
+    // the picture's colours in 32768 boxes (five bits a channel), each's sums and count
+    let mut boxes = vec![[0u64; 4]; 1 << 15];
+    let mut total = 0u64;
+    for &p in pixels {
+        let [_, r, g, b] = (p & 0xFF_FFFF).to_be_bytes();
+        let at = usize::from(r >> 3) << 10 | usize::from(g >> 3) << 5 | usize::from(b >> 3);
+        if let Some(s) = boxes.get_mut(at) {
+            *s = [s[0] + u64::from(r), s[1] + u64::from(g), s[2] + u64::from(b), s[3] + 1];
+            total += 1;
+        }
+    }
+    if total == 0 {
+        return Vec::new();
+    }
+    // each box's mean colour in OKLab, with the share of the picture it stands for
+    let points: Vec<([f64; 3], f64)> = boxes
+        .iter()
+        .filter(|s| s[3] > 0)
+        .map(|s| {
+            let n = s[3] as f64;
+            let rgb = [s[0] as f64 / n / 255.0, s[1] as f64 / n / 255.0, s[2] as f64 / n / 255.0];
+            (to_oklab(rgb), s[3] as f64 / total as f64)
+        })
+        .collect();
+    // the groups: the commonest colour, then each colour furthest from those taken (its share
+    // counting), to as many as the picture has
+    let groups = SET_GROUPS.min(points.len());
+    let first = points.iter().enumerate().max_by(|a, b| a.1 .1.total_cmp(&b.1 .1)).map_or(0, |(i, _)| i);
+    let mut taken = vec![first];
+    let mut centres = vec![points[first].0];
+    while centres.len() < groups {
+        let pick = (0..points.len())
+            .filter(|i| !taken.contains(i))
+            .map(|i| {
+                let near = centres.iter().map(|c| apart(c, &points[i].0)).fold(f64::MAX, f64::min);
+                (i, near * points[i].1.sqrt())
+            })
+            .max_by(|a, b| a.1.total_cmp(&b.1));
+        match pick {
+            Some((i, _)) => {
+                taken.push(i);
+                centres.push(points[i].0);
+            }
+            None => break,
+        }
+    }
+    // the rounds: each colour to its nearest group, each group its colours' mean, weighted by how
+    // much of the picture each is
+    let mut shares = vec![0.0f64; centres.len()];
+    for _ in 0..SET_ROUNDS {
+        let mut sums = vec![[0.0f64; 4]; centres.len()];
+        for (lab, share) in &points {
+            let at = (0..centres.len())
+                .min_by(|a, b| apart(&centres[*a], lab).total_cmp(&apart(&centres[*b], lab)))
+                .unwrap_or(0);
+            let s = &mut sums[at];
+            s[0] += lab[0] * share;
+            s[1] += lab[1] * share;
+            s[2] += lab[2] * share;
+            s[3] += share;
+        }
+        let before = centres.clone();
+        for (i, s) in sums.iter().enumerate() {
+            if s[3] > 0.0 {
+                centres[i] = [s[0] / s[3], s[1] / s[3], s[2] / s[3]];
+            }
+            shares[i] = s[3];
+        }
+        if centres == before {
+            break;
+        }
+    }
+    // the picture's lightest and darkest that stand for a real part of it, and its commonest
+    let real = |i: &usize| shares[*i] >= SET_LEAST_SHARE;
+    let light = (0..centres.len())
+        .filter(|i| real(i))
+        .max_by(|a, b| centres[*a][0].total_cmp(&centres[*b][0]))
+        .or_else(|| (0..centres.len()).max_by(|a, b| centres[*a][0].total_cmp(&centres[*b][0])));
+    let dark = (0..centres.len())
+        .filter(|i| real(i))
+        .min_by(|a, b| centres[*a][0].total_cmp(&centres[*b][0]))
+        .or_else(|| (0..centres.len()).min_by(|a, b| centres[*a][0].total_cmp(&centres[*b][0])));
+    let common = (0..centres.len()).max_by(|a, b| shares[*a].total_cmp(&shares[*b]));
+    let mut chosen: Vec<usize> = Vec::new();
+    for i in [light, dark, common].into_iter().flatten() {
+        if !chosen.contains(&i) {
+            chosen.push(i);
+        }
+    }
+    // then the colours furthest from those, and from each other, no nearer than SET_APART
+    while chosen.len() < PICTURE_SET {
+        let best = (0..centres.len())
+            .filter(|i| !chosen.contains(i))
+            .map(|i| {
+                let near = chosen.iter().map(|c| apart(&centres[*c], &centres[i])).fold(f64::MAX, f64::min);
+                (i, near)
+            })
+            .filter(|(_, near)| *near >= SET_APART)
+            .max_by(|a, b| {
+                let worth = |(i, near): &(usize, f64)| {
+                    let chroma = (centres[*i][1].powi(2) + centres[*i][2].powi(2)).sqrt();
+                    *near * shares[*i].powf(0.25) * (1.0 + 5.0 * chroma)
+                };
+                worth(a).total_cmp(&worth(b))
+            });
+        match best {
+            Some((i, _)) => chosen.push(i),
+            None => break,
+        }
+    }
+    // lightest first, as a set is shown, without two that came out the same colour
+    let mut out: Vec<(f64, u32)> = chosen.iter().map(|i| (centres[*i][0], from_oklab(centres[*i]))).collect();
+    out.sort_by(|a, b| b.0.total_cmp(&a.0));
+    let mut colours: Vec<u32> = Vec::with_capacity(out.len());
+    for (_, c) in out {
+        if !colours.contains(&c) {
+            colours.push(c);
+        }
+    }
+    colours
+}
+
 /// SHA-256 of `data`.
 pub fn sha256(data: &[u8]) -> [u8; 32] {
     const K: [u32; 64] = [
@@ -752,5 +937,97 @@ mod tests {
         let hex = |b: [u8; 32]| b.iter().map(|x| format!("{x:02x}")).collect::<String>();
         assert_eq!(hex(sha256(b"")), "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855");
         assert_eq!(hex(sha256(b"abc")), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+    }
+}
+
+#[cfg(test)]
+mod set_tests {
+    use super::*;
+
+    fn lab(c: u32) -> [f64; 3] {
+        let [_, r, g, b] = c.to_be_bytes();
+        to_oklab([r as f64 / 255.0, g as f64 / 255.0, b as f64 / 255.0])
+    }
+
+    fn far(a: u32, b: u32) -> f64 {
+        apart(&lab(a), &lab(b))
+    }
+
+    /// A picture of six flat colours gives those six, each once.
+    #[test]
+    fn a_picture_of_six_flat_colours_gives_them_as_its_set() {
+        let colours = [0xE8E0D8u32, 0x9C3B3B, 0x2A6E4F, 0x3B4F8C, 0xE0C060, 0x202024];
+        let mut px = Vec::new();
+        for c in colours {
+            for _ in 0..1000 {
+                px.push(c);
+            }
+        }
+        let set = picture_set(&px);
+        assert_eq!(set.len(), 6, "{set:06X?}");
+        for c in colours {
+            assert!(set.iter().any(|s| far(c, *s) < 0.03), "{c:06X} missing from {set:06X?}");
+        }
+    }
+
+    /// A picture of many colours gives six, no two of them reading as the same colour.
+    #[test]
+    fn a_picture_of_many_colours_gives_six_kept_apart() {
+        let mut px = Vec::new();
+        for i in 0..200u32 {
+            for j in 0..200u32 {
+                px.push(((i * 255 / 199) << 16) | ((j * 255 / 199) << 8) | ((i + j) * 255 / 398));
+            }
+        }
+        let set = picture_set(&px);
+        assert_eq!(set.len(), 6, "{set:06X?}");
+        for i in 0..set.len() {
+            for j in i + 1..set.len() {
+                assert!(
+                    far(set[i], set[j]) >= SET_APART - 0.01,
+                    "{:06X} and {:06X} are the same colour twice",
+                    set[i],
+                    set[j]
+                );
+            }
+        }
+    }
+
+    /// A picture of one colour gives that colour, not six shades of it.
+    #[test]
+    fn a_picture_of_one_colour_gives_that_colour() {
+        let set = picture_set(&vec![0x336699u32; 5000]);
+        assert_eq!(set.len(), 1, "{set:06X?}");
+        assert!(far(set[0], 0x336699) < 0.02, "{set:06X?}");
+    }
+
+    /// No pixels, no colours.
+    #[test]
+    fn a_picture_of_no_pixels_gives_no_set() {
+        assert!(picture_set(&[]).is_empty());
+    }
+
+    /// A shop of greys keeps the red of its sign: the one colour in the picture is in the set.
+    #[test]
+    fn a_grey_picture_keeps_the_one_colour_in_it() {
+        let mut px = Vec::new();
+        for i in 0..200u32 {
+            let g = i * 255 / 199;
+            let c = g << 16 | g << 8 | g;
+            for _ in 0..10 {
+                px.push(c);
+            }
+        }
+        for _ in 0..40 {
+            px.push(0x9C3B3B);
+        }
+        let set = picture_set(&px);
+        assert!(
+            set.iter().any(|c| {
+                let [_, r, g, b] = c.to_be_bytes();
+                u32::from(r) > u32::from(g) + 40 && u32::from(r) > u32::from(b) + 40
+            }),
+            "the red is gone: {set:06X?}"
+        );
     }
 }
