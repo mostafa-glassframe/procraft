@@ -713,8 +713,16 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
      * dark fixed here.
      */
     private fun appBackground(s: CanvasSession) {
-        if (lightInterface) s.setSurroundColour(0xF3 / 255f, 0xF3 / 255f, 0xF5 / 255f)
+        // the chrome's own background, as the chrome itself decides it: the interface setting or a pale
+        // paper on screen (Pc.light), never the setting alone, or a white page would sit on a dark room
+        if (io.github.artcraftandroid.procraft.ui.Pc.light) s.setSurroundColour(0xF3 / 255f, 0xF3 / 255f, 0xF5 / 255f)
         else s.setSurroundColour(0x0B / 255f, 0x0B / 255f, 0x0C / 255f)
+    }
+
+    /** The workspace round the canvas follows the chrome's background again: the paper on screen, or
+     *  the interface, turned pale or dark since it was last set. */
+    fun refreshSurround() {
+        session?.let { appBackground(it) }
     }
 
     /** The light interface: light grey panels and bars with dark text. */
