@@ -426,13 +426,24 @@ class ClassicMenu(
  * The least width a window is drawn at as a tablet's.
  *
  * Under it the interface is exactly the phone's: every panel floats where it always has, and
- * nothing here is read. At it and over, the colour and the layers dock against an edge and the
- * drawing fits beside them instead of under them.
+ * nothing here is read. At it and over the interface is a tablet's; the colour and the layers
+ * dock only from DockLeast up.
  */
 val TabletLeast: Dp = 600.dp
 
 /** Whether a window [width] wide is a tablet's. */
 fun isTabletWidth(width: Dp): Boolean = width >= TabletLeast
+
+/**
+ * The least width a panel docks against an edge at.
+ *
+ * Under it a docked panel would take too much of the drawing for what is left to be worth
+ * drawing on, so the colour and the layers float as they do on a phone.
+ */
+val DockLeast: Dp = 720.dp
+
+/** Whether a window [width] wide docks its panels. */
+fun isDockWidth(width: Dp): Boolean = width >= DockLeast
 
 /** The most a docked panel is wide: the colour's and the layers' own width. */
 val TabletDockWidth: Dp = 384.dp
