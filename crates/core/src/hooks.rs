@@ -1441,8 +1441,12 @@ impl CanvasSession {
         // the colour round the canvas and the picture there, read again only as it changes
         let surround =
             hooks.interface_colour(SURROUND_ROLE).map(|rgb| [16, 8, 0].map(|s| ((rgb >> s) & 0xFF) as f32 / 255.0));
-        let kept = self.shared.lock().surround_picture.clone();
-        let picture = crate::surround::picture_now(plugins.surround_picture_file(), kept);
+        // the app's own picture comes first: a plugin's gives way to it while it is set
+        let (kept, app_picture) = {
+            let st = self.shared.lock();
+            (st.surround_picture.clone(), st.app_surround_picture.clone())
+        };
+        let picture = crate::surround::picture_now(app_picture.or_else(|| plugins.surround_picture_file()), kept);
         // a paper's picture made its tile, again only as the file changes
         let kept_paper = self.shared.lock().paper_picture.clone();
         let mut paper_picture = None;
