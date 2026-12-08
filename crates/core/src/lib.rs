@@ -958,6 +958,9 @@ pub(crate) struct State {
     /// The colour round the canvas the app's own background gives (sRGB 0..1): the workspace follows
     /// the interface's background rather than a colour fixed here.
     pub(crate) app_surround: Option<[f32; 3]>,
+    /// The picture the app asks for round the canvas (a file, PNG or JPEG), shown covering the window
+    /// in place of the grid: the app's own background, while a plugin's picture gives way to it.
+    pub(crate) app_surround_picture: Option<std::path::PathBuf>,
     pub(crate) surround_picture: Option<std::sync::Arc<surround::SurroundPicture>>,
     /// The values of plugins' controls kept with the artwork, by their keys, saved with it.
     pub(crate) plugin_values: std::collections::BTreeMap<String, f32>,
@@ -2895,6 +2898,7 @@ impl CanvasSession {
             paper_picture: None,
             plugin_surround: None,
             app_surround: None,
+            app_surround_picture: None,
             surround_picture: None,
             plugin_values: std::collections::BTreeMap::new(),
             more_references: Vec::new(),
@@ -3735,6 +3739,20 @@ impl CanvasSession {
         let colour = [red, green, blue].map(|v| if v.is_finite() { v.clamp(0.0, 1.0) } else { 0.0 });
         if st.app_surround != Some(colour) {
             st.app_surround = Some(colour);
+            self.shared.frame(&mut st);
+        }
+    }
+
+    /// The picture round the canvas: the file at `path` (PNG or JPEG), shown covering the window in
+    /// place of the surround's grid. None puts the colour and the grid back.
+    pub fn set_surround_picture(&self, path: Option<String>) {
+        let mut st = self.shared.lock();
+        let asked = path.map(std::path::PathBuf::from);
+        if st.app_surround_picture != asked {
+            st.app_surround_picture = asked;
+            let kept = st.surround_picture.clone();
+            let picture = crate::surround::picture_now(st.app_surround_picture.clone(), kept);
+            st.surround_picture = picture;
             self.shared.frame(&mut st);
         }
     }
