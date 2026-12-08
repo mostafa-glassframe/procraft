@@ -5,6 +5,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.border
@@ -79,6 +80,10 @@ import androidx.compose.ui.input.pointer.PointerEvent
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.PopupProperties
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -94,6 +99,7 @@ import io.github.artcraftandroid.procraft.canvas.CanvasViewModel
 import io.github.artcraftandroid.procraft.canvas.ColorMode
 import io.github.artcraftandroid.procraft.canvas.HarmonyKind
 import io.github.artcraftandroid.procraft.gallery.Palette
+import io.github.artcraftandroid.procraft.gallery.PalettePreview
 import kotlin.math.PI
 import kotlin.math.atan2
 import kotlin.math.cos
@@ -294,6 +300,8 @@ fun ColorPanel(vm: CanvasViewModel, arrowX: Dp, screenHeight: Dp, modifier: Modi
     ProvidePanelLook(if (undocking) PanelLook(0f, look.scale, look.pivot) else look) {
     Popover(PanelWidth, arrowX, (if (background) modifier else modifier.onGloballyPositioned { vm.dropAvoid = it.boundsInRoot().translate(-corner) }).heightIn(max = screenHeight - Pc.BarHeight - 25.dp).alpha(if (undocking) 0f else 1f)) {
         Box {
+            // the colours a photo gave, shown before they are kept
+            vm.palettePreview?.let { PalettePreviewSheet(vm, it) }
             if (background) {
                 PanelHeader("Background", start = 20.dp, end = 12.dp, height = headerHeight, chevron = false) {
                     Box(
@@ -1667,14 +1675,14 @@ private fun NewPaletteButton(vm: CanvasViewModel) {
         androidx.core.content.FileProvider.getUriForFile(context, context.packageName + ".files", java.io.File(dir, "palette-camera.jpg"))
     }
     val camera = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.TakePicture()) { taken ->
-        if (taken) vm.paletteFromImage(photo)
+        if (taken) vm.palettePreviewFromImage(photo)
     }
     // a file: a palette's, or a picture to take colours from
     val file = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
-        uri?.let { scope.launch { if (!vm.importSwatches(it)) vm.paletteFromImage(it) } }
+        uri?.let { scope.launch { if (!vm.importSwatches(it)) vm.palettePreviewFromImage(it) } }
     }
     val photos = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia()) { uri ->
-        uri?.let(vm::paletteFromImage)
+        uri?.let(vm::palettePreviewFromImage)
     }
     Box(Modifier.padding(top = 12.dp).size(40.dp, 41.dp).clickable { open = true }, contentAlignment = Alignment.Center) {
         Icon(PcIcons.PlusMedium, contentDescription = "New palette", tint = Pc.PanelGlyph, modifier = Modifier.requiredSize(41.dp))
@@ -2319,6 +2327,103 @@ private fun PaletteSetGrid(vm: CanvasViewModel, c: ColorPick, set: io.github.art
                     )
                 }
             }
+        }
+    }
+}
+
+/**
+ * The colours a photo gave, shown before they are kept: the photo, the colours, a name for them, and
+ * the two ways on, paint with them now or keep them for later.
+ */
+@Composable
+private fun PalettePreviewSheet(vm: CanvasViewModel, shown: PalettePreview) {
+    var name by remember(shown) { mutableStateOf(shown.name) }
+    var renaming by remember(shown) { mutableStateOf(false) }
+    Dialog(onDismissRequest = { vm.dismissPalettePreview() }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Column(
+            Modifier.fillMaxSize().background(Color(0xFF101010)).padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 24.dp),
+        ) {
+            Row(Modifier.fillMaxWidth().height(56.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "Palette from photo",
+                    color = Pc.PanelTitle,
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    modifier = Modifier.weight(1f).padding(start = 4.dp),
+                )
+                Text(
+                    "Cancel",
+                    color = Pc.Accent,
+                    fontSize = 15.sp,
+                    maxLines = 1,
+                    modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable { vm.dismissPalettePreview() }.padding(horizontal = 6.dp, vertical = 8.dp),
+                )
+            }
+            Spacer(Modifier.height(8.dp))
+            // the photo, on its card
+            Box(Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0xFF1B1B1B)).padding(10.dp)) {
+                shown.picture?.let { picture ->
+                    Image(
+                        picture.asImageBitmap(),
+                        contentDescription = "The photo these colours come from",
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(6.dp)),
+                    )
+                }
+            }
+            Spacer(Modifier.height(14.dp))
+            Text(
+                if (shown.colours.size == 1) "1 colour from this photo" else "${shown.colours.size} colours from this photo",
+                color = Pc.PanelInkDim,
+                fontSize = 13.sp,
+            )
+            Spacer(Modifier.height(8.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                for (rgb in shown.colours) {
+                    Box(
+                        Modifier.weight(1f).height(44.dp).clip(RoundedCornerShape(8.dp)).background(rgbColor(rgb))
+                            .border(1.dp, Pc.SwatchEdge, RoundedCornerShape(8.dp)),
+                    )
+                }
+            }
+            Spacer(Modifier.height(18.dp))
+            Text("Name", color = Pc.PanelInkDim, fontSize = 13.sp)
+            Spacer(Modifier.height(6.dp))
+            // a tap on the name edits it where it is, as a palette's own name does
+            Box(
+                Modifier.fillMaxWidth().height(44.dp).clip(RoundedCornerShape(12.dp)).background(Pc.SetCell).padding(horizontal = 12.dp)
+                    .clickable { renaming = true },
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                if (renaming) {
+                    InlineName(name, Pc.PanelTitle, 15.sp, Modifier.fillMaxWidth()) {
+                        name = it
+                        renaming = false
+                    }
+                } else {
+                    Text(name, color = Pc.PanelTitle, fontSize = 15.sp, maxLines = 1)
+                }
+            }
+            Spacer(Modifier.height(18.dp))
+            Box(
+                Modifier.fillMaxWidth().height(46.dp).clip(RoundedCornerShape(23.dp)).background(Pc.Accent)
+                    .clickable { vm.addPaletteFromPreview(name, useNow = true) },
+                contentAlignment = Alignment.Center,
+            ) {
+                Text("Use now", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            }
+            Spacer(Modifier.height(10.dp))
+            Box(
+                Modifier.fillMaxWidth().height(46.dp).clip(RoundedCornerShape(23.dp))
+                    .border(1.dp, Pc.SwatchEdge, RoundedCornerShape(23.dp))
+                    .clickable { vm.addPaletteFromPreview(name, useNow = false) },
+                contentAlignment = Alignment.Center,
+            ) {
+                Text("Save to palettes", color = Pc.PanelTitle, fontSize = 15.sp)
+            }
+            Spacer(Modifier.height(12.dp))
+            Text("Either way it stays in your palettes. Nothing leaves the phone.", color = Pc.PanelInkDim, fontSize = 12.sp)
         }
     }
 }
