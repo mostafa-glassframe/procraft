@@ -164,6 +164,13 @@ fun InsertMenu(vm: CanvasViewModel, modifier: Modifier = Modifier) {
         uri?.let { vm.insertPicture(it, privately) }
         InsertAsk.open.value = false
     }
+    // the subject sheet's own picker: one photo, its background taken off, nothing added until asked
+    val pickSubject = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia(),
+    ) { uri ->
+        uri?.let { vm.removeBackgroundFrom(it) }
+        InsertAsk.open.value = false
+    }
     // the camera writes its picture to a file of ours, which goes in like a photo
     val cameraDir = remember { java.io.File(context.cacheDir, "exports").apply { mkdirs() } }
     val photoFile = remember { java.io.File(cameraDir, "camera.jpg") }
@@ -236,6 +243,14 @@ fun InsertMenu(vm: CanvasViewModel, modifier: Modifier = Modifier) {
                 )
             },
             "File" to { privately = false; pickFile.launch(arrayOf("image/*", "video/*")) },
+            "Remove background" to {
+                privately = false
+                pickSubject.launch(
+                    androidx.activity.result.PickVisualMediaRequest(
+                        androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly,
+                    ),
+                )
+            },
             "Camera" to { privately = false; scanning = false; runCatching { takePhoto.launch(photo) } },
             "Scan a page" to {
                 privately = false
