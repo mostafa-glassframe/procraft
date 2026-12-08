@@ -224,5 +224,7 @@ dependencies {
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.input.motionprediction)
     implementation(libs.jna) { artifact { type = "aar" } }
+    // the bundled subject model runs through this on the phone: the mobile build, not the full one
+    implementation(libs.onnxruntime.mobile) { artifact { type = "aar" } }
     testImplementation(libs.junit)
 }
