@@ -180,14 +180,18 @@ object Numbering {
             }
         }
 
-        // fold the smallest regions away until the count fits, never one with nothing beside it:
-        // that one is a line's own island and belongs to the ink
+        // fold the smallest regions away until the count fits. A region with nothing beside it
+        // within the ink's width is NOT thrown away: a small shape enclosed by a thick line, a bead
+        // in a ring, has no neighbour to fold into, and dropping it left a shape he could see and
+        // could not colour, the app answering "tap inside one of the shapes" over a drawn circle.
+        // It keeps its place instead, so the page may end up with a few more shapes than the target
+        // rather than with shapes that cannot be filled.
+        val kept = HashSet<Int>()
         while (live.size > target) {
-            val l = live.entries.minByOrNull { it.value }?.key ?: break
+            val l = live.entries.filter { it.key !in kept }.minByOrNull { it.value }?.key ?: break
             val into = biggestBeside(l)
             if (into == null) {
-                for (i in 0 until n) if (labels[i] == l) labels[i] = 0
-                live.remove(l)
+                kept.add(l)
                 continue
             }
             merge(l, into)
