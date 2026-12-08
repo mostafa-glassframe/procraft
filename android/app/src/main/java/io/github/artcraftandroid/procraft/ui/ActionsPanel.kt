@@ -171,6 +171,13 @@ fun InsertMenu(vm: CanvasViewModel, modifier: Modifier = Modifier) {
         uri?.let { vm.removeBackgroundFrom(it) }
         InsertAsk.open.value = false
     }
+    // the upscale sheet's picker: one photo, shown bigger, nothing added until asked
+    val pickUpscale = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia(),
+    ) { uri ->
+        uri?.let { vm.upscaleFrom(it) }
+        InsertAsk.open.value = false
+    }
     // the camera writes its picture to a file of ours, which goes in like a photo
     val cameraDir = remember { java.io.File(context.cacheDir, "exports").apply { mkdirs() } }
     val photoFile = remember { java.io.File(cameraDir, "camera.jpg") }
@@ -246,6 +253,14 @@ fun InsertMenu(vm: CanvasViewModel, modifier: Modifier = Modifier) {
             "Remove background" to {
                 privately = false
                 pickSubject.launch(
+                    androidx.activity.result.PickVisualMediaRequest(
+                        androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly,
+                    ),
+                )
+            },
+            "Upscale" to {
+                privately = false
+                pickUpscale.launch(
                     androidx.activity.result.PickVisualMediaRequest(
                         androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly,
                     ),
