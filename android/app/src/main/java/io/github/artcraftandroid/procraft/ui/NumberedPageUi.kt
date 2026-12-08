@@ -42,9 +42,9 @@ import kotlin.math.hypot
  * the screen however the drawing is sized (12sp at the zoom the page opened at, growing as it is zoomed
  * in), fading away over a moment once the region is filled.
  *
- * Every region says its number, whatever its size: one too small to hold the full size gets a smaller
- * one, shrunk to fit, with the dot of its palette colour kept behind it so the colour still reads at a
- * glance. Nothing on the page is left marked with a colour alone.
+ * Every region that has the room says its number: one too small for the full size gets a smaller one,
+ * shrunk to fit its widest circle, and never smaller than the size that still reads. A region too thin
+ * for that carries no mark rather than a dot, which read as a smear sitting on the line art.
  */
 @Composable
 fun NumberedNumbers(vm: CanvasViewModel) {
@@ -54,7 +54,6 @@ fun NumberedNumbers(vm: CanvasViewModel) {
     val m = vm.viewMatrix
     // screen pixels one page pixel is, now
     val screen = hypot(m[2], m[3]) * vm.numberedStep
-    val ink = if (Pc.light) 0xFF2B2B2B.toInt() else 0xFFEDEDED.toInt()
     val density = androidx.compose.ui.platform.LocalDensity.current
     // the numbers keep one size on the screen whatever the zoom, a legible one taken from how wide the
     // page is drawn: zooming in then lets more regions carry a number rather than making them bigger
@@ -68,16 +67,12 @@ fun NumberedNumbers(vm: CanvasViewModel) {
     val legible = base * 0.45f
     val biggest = base * 1.45f
     val textSize = base
-    val dotRadius = with(density) { 2.dp.toPx() }
-    val rimWidth = with(density) { 1.dp.toPx() }
     val paint = remember {
         Paint(Paint.ANTI_ALIAS_FLAG).apply {
             textAlign = Paint.Align.CENTER
             typeface = Typeface.DEFAULT_BOLD
         }
     }
-    val dotPaint = remember { Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL } }
-    val rimPaint = remember { Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE } }
     val fading = vm.numberedFill.values.any { android.os.SystemClock.uptimeMillis() - it < FadeMs }
     // a frame counter: a fade draws again each frame, and stops once nothing is fading
     val tick = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(0L) }
@@ -122,8 +117,9 @@ fun NumberedNumbers(vm: CanvasViewModel) {
                     // a number at a size that reads, at the region's widest point inside its lines
                     val numberSize = minOf(fits, biggest)
                     // the digits take their colour from what they sit on: dark on a light fill, light on
-                    // a dark one, so the number reads whatever colour the region is given
-                    val under = if (page.filled.getOrElse(r) { false } && vm.numberedIsCustom(r)) (page.colourOf(r) ?: 0xFFFFFFFF.toInt()) else 0xFFFFFFFF.toInt()
+                    // a dark one, so the number reads whatever colour the region is given, whether that
+                    // colour is the page's own or one he picked
+                    val under = if (page.filled.getOrElse(r) { false }) (page.colourOf(r) ?: 0xFFFFFFFF.toInt()) else 0xFFFFFFFF.toInt()
                     val light = ((under shr 16 and 0xFF) * 299 + (under shr 8 and 0xFF) * 587 + (under and 0xFF) * 114) / 1000
                     paint.color = if (light < 140) 0xFFFFFFFF.toInt() else 0xFF1A1A1A.toInt()
                     paint.textSize = numberSize
@@ -139,17 +135,10 @@ fun NumberedNumbers(vm: CanvasViewModel) {
                     val nx = if (leftEdge <= rightEdge) at.x.coerceIn(leftEdge, rightEdge) else (paperLeft + paperRight) / 2f
                     val ny = if (topEdge <= bottomEdge) at.y.coerceIn(topEdge, bottomEdge) else (paperTop + paperBottom) / 2f
                     native.drawText(label, nx, ny + numberSize * 0.36f, paint)
-                } else {
-                    // no room for a number that reads: the region's colour alone, where its number would
-                    // go, so nothing on the page is left unmarked
-                    dotPaint.color = page.colourOf(r) ?: Numbering.palette.getOrElse(page.colours[r]) { 0 }
-                    dotPaint.alpha = alpha
-                    native.drawCircle(at.x, at.y, dotRadius, dotPaint)
-                    rimPaint.color = ink
-                    rimPaint.alpha = (alpha * 0.55f).toInt()
-                    rimPaint.strokeWidth = rimWidth
-                    native.drawCircle(at.x, at.y, dotRadius, rimPaint)
                 }
+                // a region too thin to hold a digit at a size that reads carries no mark at all: no dot,
+                // which he read as a smear on the line art. It is still a region: tapping it fills it, its
+                // colour is in the strip, and the count above the strip counts it.
             }
         }
     }
