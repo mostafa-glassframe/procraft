@@ -17,12 +17,17 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import io.github.artcraftandroid.procraft.gallery.Artwork
-import io.github.artcraftandroid.procraft.gallery.ArtworkStore
-import io.github.artcraftandroid.procraft.gallery.CanvasPreset
-import io.github.artcraftandroid.procraft.core.BackgroundInfo
-import io.github.artcraftandroid.procraft.core.BlendModeInfo
-import io.github.artcraftandroid.procraft.ui.GradientPreset
+import io.github.artcraftandroid.procraft.core.ModelFile
+import io.github.artcraftandroid.procraft.core.SourceKind
+import io.github.artcraftandroid.procraft.core.ChromaticKind
+import io.github.artcraftandroid.procraft.core.PerspectiveKind
+import io.github.artcraftandroid.procraft.core.GlitchKind
+import io.github.artcraftandroid.procraft.core.GuideInfo
+import io.github.artcraftandroid.procraft.core.KeyShortcut
+import io.github.artcraftandroid.procraft.core.ModeButton
+import io.github.artcraftandroid.procraft.core.Modes
+import io.github.artcraftandroid.procraft.core.modeSwitch
+import io.github.artcraftandroid.procraft.core.modeSwitchDeselects
 import io.github.artcraftandroid.procraft.core.BrushInfo
 import io.github.artcraftandroid.procraft.core.BrushSetInfo
 import io.github.artcraftandroid.procraft.core.RecentBrush
@@ -9258,12 +9263,6 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
 
     /**
      * The colours the photo at [uri] gives, six of them, shown in the sheet before any are kept (the
-     * shared core's palette.rs, picture_set): its lightest, its darkest and its commonest, then the
-     * colours furthest from those and from each other.
-     */
-    fun palettePreviewFromImage(uri: android.net.Uri) {
-        val resolver = getApplication<Application>().contentResolver
-        viewModelScope.launch {
             val shown = withContext(Dispatchers.IO) {
                 runCatching {
                     val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
