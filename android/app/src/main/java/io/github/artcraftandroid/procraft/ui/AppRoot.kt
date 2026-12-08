@@ -683,6 +683,7 @@ private fun ScreensShown(vm: CanvasViewModel, keptClear: Clearance) {
             ModelPicture(vm)
             BlockedDialog(vm)
             RemoveBackgroundSheet(vm)
+            UpscaleSheet(vm)
             ModelWarningsAlert(vm)
             ImportTroubleAlert(vm)
             SharedLayerAlert(vm)
