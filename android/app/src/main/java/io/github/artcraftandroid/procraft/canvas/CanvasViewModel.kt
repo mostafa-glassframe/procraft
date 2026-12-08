@@ -17,17 +17,17 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import io.github.artcraftandroid.procraft.core.ModelFile
-import io.github.artcraftandroid.procraft.core.SourceKind
-import io.github.artcraftandroid.procraft.core.ChromaticKind
-import io.github.artcraftandroid.procraft.core.PerspectiveKind
-import io.github.artcraftandroid.procraft.core.GlitchKind
-import io.github.artcraftandroid.procraft.core.GuideInfo
-import io.github.artcraftandroid.procraft.core.KeyShortcut
-import io.github.artcraftandroid.procraft.core.ModeButton
-import io.github.artcraftandroid.procraft.core.Modes
-import io.github.artcraftandroid.procraft.core.modeSwitch
-import io.github.artcraftandroid.procraft.core.modeSwitchDeselects
+import io.github.artcraftandroid.procraft.gallery.Artwork
+import io.github.artcraftandroid.procraft.gallery.ArtworkStore
+import io.github.artcraftandroid.procraft.gallery.CanvasPreset
+import io.github.artcraftandroid.procraft.gallery.SubjectModel
+import io.github.artcraftandroid.procraft.gallery.SubjectPreview
+import io.github.artcraftandroid.procraft.gallery.SUBJECT_SIDE
+import io.github.artcraftandroid.procraft.gallery.cutSubject
+import io.github.artcraftandroid.procraft.gallery.subjectSampleSize
+import io.github.artcraftandroid.procraft.core.BackgroundInfo
+import io.github.artcraftandroid.procraft.core.BlendModeInfo
+import io.github.artcraftandroid.procraft.ui.GradientPreset
 import io.github.artcraftandroid.procraft.core.BrushInfo
 import io.github.artcraftandroid.procraft.core.BrushSetInfo
 import io.github.artcraftandroid.procraft.core.RecentBrush
@@ -9263,6 +9263,85 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
 
     /**
      * The colours the photo at [uri] gives, six of them, shown in the sheet before any are kept (the
+     * shared core's palette.rs, picture_set): its lightest, its darkest and its commonest, then the
+     * colours furthest from those and from each other.
+     */
+    /** The subject a photo gave, while the sheet shows it: nothing is added until the sheet's button. */
+    var subjectPreview by mutableStateOf<SubjectPreview?>(null)
+        private set
+
+    /** Reads [uri] and cuts its subject out, Hard edge first, and shows it in the sheet. */
+    fun removeBackgroundFrom(uri: android.net.Uri) {
+        val app = getApplication<Application>()
+        val resolver = app.contentResolver
+        val assets = app.assets
+        viewModelScope.launch {
+            val made = withContext(Dispatchers.IO) {
+                runCatching {
+                    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                    resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+                    if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@runCatching null
+                    val options = BitmapFactory.Options().apply {
+                        inSampleSize = subjectSampleSize(bounds.outWidth, bounds.outHeight)
+                        inPreferredConfig = Bitmap.Config.ARGB_8888
+                    }
+                    val photo = resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
+                        ?: return@runCatching null
+                    val mask = SubjectModel.mask(assets, photo)
+                    if (mask == null) {
+                        photo.recycle()
+                        return@runCatching null
+                    }
+                    SubjectPreview(photo, mask, SUBJECT_SIDE, cutSubject(photo, mask, SUBJECT_SIDE, soft = false), soft = false)
+                }.getOrNull()
+            }
+            if (made == null) {
+                message = "This picture's subject couldn't be found."
+                return@launch
+            }
+            subjectPreview = made
+        }
+    }
+
+    /** The edge the sheet shows: Hard, a clean cut, or Soft, a pixel or two of feather. */
+    fun setSubjectEdge(soft: Boolean) {
+        val shown = subjectPreview ?: return
+        if (shown.soft == soft) return
+        viewModelScope.launch {
+            val cut = withContext(Dispatchers.Default) { cutSubject(shown.photo, shown.mask, shown.side, soft) }
+            subjectPreview = SubjectPreview(shown.photo, shown.mask, shown.side, cut, soft)
+        }
+    }
+
+    /** Nothing kept: the photo stays as it was, no layer, no undo step. */
+    fun dismissSubject() {
+        subjectPreview = null
+    }
+
+    /** The cut kept as its own new layer, through the same path a photo takes: one undo takes it off. */
+    fun addSubjectLayer() {
+        val shown = subjectPreview ?: return
+        viewModelScope.launch {
+            val uri = withContext(Dispatchers.IO) {
+                runCatching {
+                    val app = getApplication<Application>()
+                    val file = java.io.File(app.cacheDir, "subject.png")
+                    java.io.FileOutputStream(file).use { out -> shown.cut.compress(Bitmap.CompressFormat.PNG, 100, out) }
+                    androidx.core.content.FileProvider.getUriForFile(app, app.packageName + ".files", file)
+                }.getOrNull()
+            }
+            if (uri == null) {
+                message = "The subject couldn't be kept."
+                return@launch
+            }
+            insertPicture(uri, false)
+            subjectPreview = null
+        }
+    }
+
+    fun palettePreviewFromImage(uri: android.net.Uri) {
+        val resolver = getApplication<Application>().contentResolver
+        viewModelScope.launch {
             val shown = withContext(Dispatchers.IO) {
                 runCatching {
                     val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
