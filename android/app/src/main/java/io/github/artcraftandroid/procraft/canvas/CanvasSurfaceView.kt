@@ -459,10 +459,13 @@ class CanvasSurfaceView(context: Context, private val vm: CanvasViewModel) : Sur
         if (skipping) return true
         if (vm.numbered != null) {
             val still = numberedTap(e)
-            // A colour armed from the page's strip owns every still touch on the page: a tap that
-            // misses the shapes fills nothing and leaves nothing, instead of falling through to the
-            // brush and stamping a dot (a drag is his own stroke, and still paints).
-            if (still && (vm.numberedPicked >= 0 || vm.numberedCustom)) {
+            // Every still touch on a page is the page's, never the brush's: it fills the shape under
+            // it, or it is refused and leaves nothing. It used to fall through to the brush unless a
+            // colour was armed from the strip, and the brush stamped a dab of the current colour at
+            // the touch, which showed as a small dot on every shape the page refused - the page's
+            // colours then covered the dabs of the taps that did fill, which is why only the refused
+            // ones were seen. A drag is his own stroke and still paints.
+            if (still) {
                 runCatching { s.touchCancel() }
                 return true
             }
