@@ -79,6 +79,9 @@ jobs:
         run: |
           base64 -d tools/theme/theme-room.b64 > android/app/src/main/res/drawable-nodpi/theme_room.jpg
           test -s android/app/src/main/res/drawable-nodpi/theme_room.jpg
+          mkdir -p android/app/src/main/assets/theme
+          base64 -d tools/theme/theme-room.b64 > android/app/src/main/assets/theme/theme_room.jpg
+          test -s android/app/src/main/assets/theme/theme_room.jpg
       - name: Onboarding art and fonts
         run: |
           mkdir -p android/app/src/main/assets/onboarding android/app/src/main/assets/fonts
