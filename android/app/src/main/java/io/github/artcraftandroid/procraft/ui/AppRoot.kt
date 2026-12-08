@@ -555,7 +555,7 @@ private fun ScreensShown(vm: CanvasViewModel, keptClear: Clearance) {
                 }
                 // on a tablet the colour and the layers dock against an edge, out of the drawing's
                 // way, instead of hanging from their button over it (a phone docks nothing)
-                val dock = if (isDockWidth(maxWidth) && (shown == Panel.LAYERS || shown == Panel.COLOR)) {
+                val dock = if (isTabletWidth(maxWidth) && (shown == Panel.LAYERS || shown == Panel.COLOR)) {
                     tabletDock(maxWidth, maxHeight, vm.rightHanded, Pc.barShown)
                 } else {
                     null
