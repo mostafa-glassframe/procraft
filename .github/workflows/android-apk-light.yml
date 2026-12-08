@@ -105,6 +105,24 @@ jobs:
           done
           ls -l android/app/src/main/assets/onboarding android/app/src/main/assets/fonts
 
+      # The background-removal model is a binary, so it is fetched here rather than kept in the
+      # repository: pinned by size and SHA-256, and the build stops if either is off. There is
+      # deliberately no fallback URL and no continuing past a failed download.
+      - name: Background removal model
+        run: |
+          out=android/app/src/main/assets/models/u2netp.onnx
+          mkdir -p "$(dirname "$out")"
+          curl -fsSL --retry 2 --retry-delay 5 -o "$out" \
+            "https://github.com/danielgatis/rembg/releases/download/v0.0.0/u2netp.onnx"
+          want_size=4574861
+          want_sha=309c8469258dda742793dce0ebea8e6dd393174f89934733ecc8b14c76f4ddd8
+          size="$(stat -c %s "$out")"
+          sha="$(sha256sum "$out" | awk '{print $1}')"
+          echo "u2netp.onnx: $size bytes, sha256 $sha"
+          test "$size" = "$want_size" || { echo "::error::u2netp.onnx is $size bytes, expected $want_size"; exit 1; }
+          test "$sha" = "$want_sha" || { echo "::error::u2netp.onnx sha256 is $sha, expected $want_sha"; exit 1; }
+          echo "u2netp.onnx checked: size $size, sha256 $sha"
+
       - id: v
         name: Resolve version
         run: |
