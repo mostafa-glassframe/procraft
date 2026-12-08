@@ -28,4 +28,4 @@ ProCraft is an open-source painting app for Android tablets, made for drawing wi
 <li>Optional plugins, each off until you turn it on in Prefs › Plugins, and sandboxed</li>
 </ul>
 
-ProCraft has no ads, no tracking and no internet access: the app doesn't ask for the internet permission. It is for tablets; phones are to get an app of their own.
+ProCraft has no ads and no tracking. The app itself never goes online; the internet permission is there only for plugins you turn on yourself. It is for tablets; phones are to get an app of their own.
