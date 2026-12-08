@@ -159,6 +159,43 @@ impl Palettes {
     pub fn add_from_argb(&self, argb: Vec<u8>) -> bool {
         self.add_picture_colours(argb.as_chunks::<4>().0.iter().map(|p| u32::from_be_bytes(*p)))
     }
+    /// The colours a palette made from a picture would hold, six of them (see
+    /// [`palette::picture_set`]), without keeping any of them: what the sheet shows before they are
+    /// added. Empty if the picture has no colours (all see-through).
+    pub fn picture_set_from_argb(&self, argb: Vec<u8>) -> Vec<u32> {
+        let opaque: Vec<u32> = argb
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .map(|p| u32::from_be_bytes(*p))
+            .filter(|p| *p >> 24 > 128)
+            .map(|p| p & 0xFF_FFFF)
+            .collect();
+        palette::picture_set(&opaque)
+    }
+
+    /// The colours the sheet showed kept as a palette named `name`, at the end; `active` makes it
+    /// the one the colour pickers show. False if there are none to keep.
+    pub fn add_picture_set(&self, colours: Vec<u32>, name: String, active: bool) -> bool {
+        if colours.is_empty() {
+            return false;
+        }
+        let name = {
+            let trimmed = name.trim();
+            if trimmed.is_empty() {
+                "Palette from photo".to_owned()
+            } else {
+                trimmed.to_owned()
+            }
+        };
+        self.change(|p, default| {
+            p.push(Palette::new(name, colours.into_iter().map(|c| Some(c & 0xFF_FFFF))));
+            if active {
+                *default = p.len() - 1;
+            }
+        });
+        true
+    }
 }
 
 impl Palettes {
@@ -340,5 +377,43 @@ mod tests {
         assert_eq!(colour_name(0x0000FF), "Blue");
         assert_eq!(colour_name(0xA0C8FF), "Light Sky Blue");
         assert_eq!(colour_name(0x8C7A7A), "Grayish Red");
+    }
+}
+
+#[cfg(test)]
+mod set_tests {
+    use super::*;
+
+    fn argb(colours: &[u32]) -> Vec<u8> {
+        let mut out = Vec::new();
+        for c in colours {
+            out.extend_from_slice(&[0xFF, (c >> 16) as u8, (c >> 8) as u8, *c as u8]);
+        }
+        out
+    }
+
+    /// A picture gives its six colours; showing them keeps nothing, and keeping them keeps six, under
+    /// the name it was given and as the palette to paint with.
+    #[test]
+    fn a_picture_gives_six_colours_and_keeps_them_when_asked() {
+        let palettes = Palettes::in_memory();
+        let six = [0xE8E0D8u32, 0x9C3B3B, 0x2A6E4F, 0x3B4F8C, 0xE0C060, 0x202024];
+        let mut pixels = Vec::new();
+        for c in six {
+            for _ in 0..500 {
+                pixels.push(c);
+            }
+        }
+        let shown = palettes.picture_set_from_argb(argb(&pixels));
+        assert_eq!(shown.len(), 6, "{shown:06X?}");
+        assert!(palettes.list().iter().all(|p| p.name != "Palette from photo"), "showing kept something");
+        assert!(palettes.add_picture_set(shown.clone(), "  ".into(), true));
+        let list = palettes.list();
+        let added = list.last().unwrap();
+        assert_eq!(added.name, "Palette from photo");
+        assert_eq!(added.colors.iter().filter(|c| c.is_some()).count(), 6);
+        assert_eq!(palettes.default_palette() as usize, list.len() - 1);
+        // and a picture with nothing in it keeps nothing
+        assert!(!palettes.add_picture_set(Vec::new(), "Nothing".into(), false));
     }
 }
