@@ -75,6 +75,10 @@ jobs:
       # android/app/src/main/assets/fonts/*.b64), for the same reason as the icon art, and are
       # decoded into the assets the screens load. The art sections are named without their
       # extension: all but the icon are WebP, and the icon is the PNG the row draws.
+      - name: Theme art
+        run: |
+          base64 -d tools/theme/theme-room.b64 > android/app/src/main/res/drawable-nodpi/theme_room.jpg
+          test -s android/app/src/main/res/drawable-nodpi/theme_room.jpg
       - name: Onboarding art and fonts
         run: |
           mkdir -p android/app/src/main/assets/onboarding android/app/src/main/assets/fonts
