@@ -3006,7 +3006,10 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
         }
         val atEdge = barMoved(io.github.artcraftandroid.procraft.core.LayoutBar.SIDE_BAR) == null
         val side = if (showSideBar && atEdge) (io.github.artcraftandroid.procraft.ui.Pc.sideBarShown.value + io.github.artcraftandroid.procraft.ui.Pc.PopoverGap.value) * density else 0f
-        s.setFitInsets(if (rightHanded) 0f else side, io.github.artcraftandroid.procraft.ui.Pc.barShown.value * density, if (rightHanded) side else 0f, 0f)
+        // a docked panel on a tablet: the page fits beside it, not under it
+        val dockRight = if (rightHanded) 0f else io.github.artcraftandroid.procraft.ui.TabletRoom.right * density
+        val dockBottom = io.github.artcraftandroid.procraft.ui.TabletRoom.bottom * density
+        s.setFitInsets((if (rightHanded) 0f else side) + dockRight, io.github.artcraftandroid.procraft.ui.Pc.barShown.value * density, if (rightHanded) side else 0f, dockBottom)
     }
 
     /** A new artwork just started: without time-lapse if it is turned off. */
