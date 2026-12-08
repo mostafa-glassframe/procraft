@@ -3553,7 +3553,10 @@ impl StrokeBuilder {
         // stroke, which is for touch; relative to the stroke, it turns from the stroke's way
         let follow = self.follow();
         let made_turn = self.made_turn();
-        for _ in 0..count {
+        // the stroke's first stamp lands where the input did: a brush that throws its stamps off
+        // the line throws the rest of the stroke, never the mark a tap leaves under the finger
+        let landing = distance <= 0.0;
+        for n in 0..count {
             let size = 1.0 - shape.size_jitter.clamp(0.0, 1.0) * size_jitter_by * self.random.next();
             let fade = 1.0 - shape.opacity_jitter.clamp(0.0, 1.0) * opacity_jitter_by * self.random.next();
             let mut center = p.pos + cap;
@@ -3570,7 +3573,10 @@ impl StrokeBuilder {
             if shape.throw > 0.0 {
                 let a = self.random.next() * std::f32::consts::TAU;
                 let r = self.random.next().sqrt() * shape.throw * diameter;
-                center = center + Vec2::new(a.cos() * r, a.sin() * r);
+                // (drawn from the random stream either way, so a stroke's stamps stay as they were)
+                if !(landing && n == 0) {
+                    center = center + Vec2::new(a.cos() * r, a.sin() * r);
+                }
             }
             // (in the canvas's own frame: its fixed turn turned with it, all but the share that
             // follows the stroke's way or the pen's, which are told as they go on the canvas)
