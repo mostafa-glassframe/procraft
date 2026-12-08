@@ -5958,8 +5958,13 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
                     if (text.startsWith("{\"place\":[")) {
                         val cut = text.indexOf("],\"page\":")
                         if (cut > 0) {
-                            val v = text.substring(9, cut).split(',')
-                            if (v.size == 4) held = NumberedPlace(v[0].toInt(), v[1].toFloat(), v[2].toFloat(), v[3].toFloat())
+                            // the value starts after "{\"place\":[", which is ten characters:
+                            // reading from nine takes the bracket with it, and a page that will not
+                            // read its own placement used to be thrown away whole
+                            val v = text.substring(10, cut).split(',')
+                            if (v.size == 4) held = runCatching {
+                                NumberedPlace(v[0].toInt(), v[1].toFloat(), v[2].toFloat(), v[3].toFloat())
+                            }.getOrNull()
                             json = text.substring(cut + 9)
                         }
                     }
