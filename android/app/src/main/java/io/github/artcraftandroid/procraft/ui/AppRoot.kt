@@ -210,6 +210,8 @@ private fun ScreensShown(vm: CanvasViewModel, keptClear: Clearance) {
             if (Pc.sideBarShift.value != clearOfCutouts.sideShift) Pc.sideBarShift = clearOfCutouts.sideShift.dp
             // fitting the canvas inside the interface keeps clear of the bars where they now are
             androidx.compose.runtime.LaunchedEffect(clearOfCutouts) { vm.applyFitInsets() }
+            // a docked panel takes its room from the drawing as it opens and gives it back as it closes
+            androidx.compose.runtime.LaunchedEffect(TabletRoom.right, TabletRoom.bottom) { vm.applyFitInsets() }
             AndroidView(factory = { CanvasSurfaceView(it, vm) }, modifier = Modifier.fillMaxSize())
             // the drawing guide is the canvas's: under every bar and panel
             GuideOverlay(vm)
@@ -551,11 +553,30 @@ private fun ScreensShown(vm: CanvasViewModel, keptClear: Clearance) {
                     io.github.artcraftandroid.procraft.core.HangSide.RIGHT -> ArrowSide.LEFT
                     io.github.artcraftandroid.procraft.core.HangSide.LEFT -> ArrowSide.RIGHT
                 }
-                val panelLeft = hang?.x?.dp ?: place.left
+                // on a tablet the colour and the layers dock against an edge, out of the drawing's
+                // way, instead of hanging from their button over it (a phone docks nothing)
+                val dock = if (isTabletWidth(maxWidth) && (shown == Panel.LAYERS || shown == Panel.COLOR)) {
+                    tabletDock(maxWidth, maxHeight, vm.rightHanded, Pc.barShown)
+                } else {
+                    null
+                }
+                // (the drawing fits beside it while it is out, and to the whole window again after)
+                androidx.compose.runtime.SideEffect {
+                    if (dock == null) {
+                        TabletRoom.clear()
+                    } else if (maxHeight > maxWidth) {
+                        TabletRoom.right = 0f
+                        TabletRoom.bottom = dock.height.value
+                    } else {
+                        TabletRoom.right = dock.width.value
+                        TabletRoom.bottom = 0f
+                    }
+                }
+                val panelLeft = dock?.left ?: hang?.x?.dp ?: place.left
                 // its top; hanging over the bar, its bottom
-                val panelTop = hang?.y?.dp ?: Pc.barShown
+                val panelTop = dock?.top ?: hang?.y?.dp ?: Pc.barShown
                 // the arrow's tip along its edge, as it shows
-                val arrowShown = hang?.arrow?.dp ?: place.arrowX
+                val arrowShown = if (dock != null) 0.dp else hang?.arrow?.dp ?: place.arrowX
                 val sideways = hangSide == ArrowSide.LEFT || hangSide == ArrowSide.RIGHT
                 val density = androidx.compose.ui.platform.LocalDensity.current
                 val pivot = with(density) {
@@ -605,10 +626,10 @@ private fun ScreensShown(vm: CanvasViewModel, keptClear: Clearance) {
                 // the screen as a panel at its size measures it: the room under the top bar
                 // as it shows, in the panel's own dp (the panels take the bar's height off it)
                 // (hanging from a moved button, the room the core leaves it)
-                val room = (hang?.room?.dp ?: (maxHeight - Pc.barShown)) / k + Pc.BarHeight
+                val room = if (dock != null) dock.height + Pc.BarHeight else (hang?.room?.dp ?: (maxHeight - Pc.barShown)) / k + Pc.BarHeight
                 val arrowX = arrowShown / k
                 PartScaled(io.github.artcraftandroid.procraft.core.InterfacePart.PANELS) {
-                androidx.compose.runtime.CompositionLocalProvider(LocalHang provides hang?.let { Hang(hangSide, arrowX) }) {
+                androidx.compose.runtime.CompositionLocalProvider(LocalHang provides hang?.let { Hang(hangSide, arrowX) }, LocalDock provides (dock != null)) {
                 ProvidePanelLook(PanelLook(seen, scale, pivot)) {
                     when (shown) {
                         Panel.LAYERS -> if (vm.backgroundPicking) {
