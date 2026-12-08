@@ -367,6 +367,9 @@ private fun ScreensShown(vm: CanvasViewModel, keptClear: Clearance) {
                 // than the height worked out here, and a scale taken from the wrong height leaves
                 // the last of it past the bottom edge
                 var railTall by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(0.dp) }
+                // the density as it is here: a composable read, so it cannot live in the measure
+                // callback below
+                val railDensity = androidx.compose.ui.platform.LocalDensity.current
                 // a window too short for even the shortest tracks (a phone on its side): the whole
                 // rail shrinks to the room it has, so nothing of it is ever left past the bottom edge
                 val railReal = if (railTall > 0.dp) railTall else barTall
@@ -420,7 +423,7 @@ private fun ScreensShown(vm: CanvasViewModel, keptClear: Clearance) {
                             // (a press on its glass never the canvas's, wherever it is and however it is turned)
                             Modifier.then(aside).then(fade)
                                 // slid into its side by its tab: off the screen, its tab the way back
-                                .onSizeChanged { railTall = with(androidx.compose.ui.platform.LocalDensity.current) { it.height.toDp() } }
+                                .onSizeChanged { railTall = with(railDensity) { it.height.toDp() } }
                                 .graphicsLayer {
                                     translationX = Pc.SideBarWidth.toPx() * sideAway * if (vm.rightHanded) 1f else -1f
                                     scaleX = barScale
