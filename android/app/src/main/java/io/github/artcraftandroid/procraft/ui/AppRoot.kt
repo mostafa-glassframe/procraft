@@ -515,7 +515,7 @@ private fun ScreensShown(vm: CanvasViewModel, keptClear: Clearance) {
                         ToolKind.SMUDGE -> 3
                         else -> 4
                     }
-                    Panel.ACTIONS -> 390.dp to 0
+                    Panel.ACTIONS -> (if (isTabletWidth(maxWidth)) 470.dp else 390.dp) to 0
                     Panel.ADJUSTMENTS -> 330.dp to 1
                     Panel.NONE -> 0.dp to 0
                 }
