@@ -305,15 +305,21 @@ fun GalleryScreen(vm: CanvasViewModel) {
     }
     // the band kept clear of the status bar and camera in the gallery's own colour
     ClearBandShows(Pc.GalleryBackground)
-    BoxWithConstraints(Modifier.fillMaxSize().background(Pc.GalleryBackground)) {
-        // the theme: his wave behind the cards, with the light interface left exactly as it is
+    BoxWithConstraints(
+        Modifier.fillMaxSize().background(if (Pc.light) Pc.GalleryBackground else Color.Transparent),
+    ) {
+        // the theme: his wave behind the cards, with the light interface left exactly as it is. It is
+        // given the whole window by a box of its own rather than the parent's size, so nothing that
+        // measures this screen small can crop it to a band
         if (!Pc.light) {
-            Image(
-                androidx.compose.ui.res.painterResource(io.github.artcraftandroid.procraft.R.drawable.theme_room),
-                contentDescription = null,
-                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-                modifier = Modifier.matchParentSize(),
-            )
+            Box(Modifier.fillMaxSize()) {
+                Image(
+                    androidx.compose.ui.res.painterResource(io.github.artcraftandroid.procraft.R.drawable.theme_room),
+                    contentDescription = null,
+                    contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
         }
         val (screenWidth, screenHeight) = maxWidth to maxHeight
         vm.windowPx = androidx.compose.ui.unit.IntSize(constraints.maxWidth, constraints.maxHeight)
