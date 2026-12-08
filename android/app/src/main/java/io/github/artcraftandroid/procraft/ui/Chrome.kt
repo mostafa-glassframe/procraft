@@ -201,7 +201,10 @@ fun TopBar(vm: CanvasViewModel, modifier: Modifier = Modifier, drop: Dp = 0.dp) 
                 .padding(horizontal = Pc.BarFloat + fit.margin),
             // one gap between every pair, the halves and the middle alike: no SpaceBetween, which
             // would leave whatever the buttons did not take piled up at the two seams
-            horizontalArrangement = Arrangement.spacedBy(fit.gap),
+            // spread evenly rather than one gap between every pair: the bar is one row of related
+            // controls, so the space it has left goes between them all, not into three islands with
+            // the insert pair stranded in the middle
+            horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Row(
@@ -215,7 +218,7 @@ fun TopBar(vm: CanvasViewModel, modifier: Modifier = Modifier, drop: Dp = 0.dp) 
             // gap, which the row used to leave piled at the far end, with the colour dot left
             // standing in the middle of the bar). What is in the slot - the +, the divide and the
             // arrow - stays on the bar's own centre, as the sheet has it.
-            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 // then 9dp, then the arrow, so its centre is 24dp right of the divide (the sheet
                 // measures 25.5dp)
                 Row(verticalAlignment = Alignment.CenterVertically) {
