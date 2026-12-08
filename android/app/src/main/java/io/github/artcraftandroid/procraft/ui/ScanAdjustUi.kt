@@ -99,15 +99,10 @@ fun ScanAdjust(vm: CanvasViewModel) {
         onDismissRequest = { if (!busy) ScanAsk.job.value = null },
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
-        Column(
-            Modifier.fillMaxSize().background(Color(0xFF101010)).padding(horizontal = 18.dp, vertical = 14.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Text("Line up the page's corners", color = ink, fontSize = 17.sp)
-            Spacer(Modifier.height(4.dp))
-            Text("Drag a corner onto the page's own", color = dim, fontSize = 13.sp)
-            Spacer(Modifier.height(12.dp))
-            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+        val wide = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 600
+        // the picture on one side and its controls beside it, on a window wide enough for both
+        val picturePane: @androidx.compose.runtime.Composable (Modifier) -> Unit = { pane ->
+            BoxWithConstraints(pane, contentAlignment = Alignment.Center) {
                 val ratio = picture.width.toFloat() / picture.height.toFloat()
                 val byWidth = maxWidth
                 val byWidthHeight = byWidth / ratio
@@ -170,6 +165,9 @@ fun ScanAdjust(vm: CanvasViewModel) {
                     }
                 }
             }
+        }
+        val controls: @androidx.compose.runtime.Composable (Modifier) -> Unit = { pane ->
+            Column(pane, horizontalAlignment = Alignment.CenterHorizontally) {
             Spacer(Modifier.height(12.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 for (choice in listOf(
@@ -216,6 +214,27 @@ fun ScanAdjust(vm: CanvasViewModel) {
                         }
                     }.padding(horizontal = 14.dp, vertical = 10.dp),
                 )
+            }
+        
+            }
+        }
+        Column(
+            Modifier.fillMaxSize().background(Color(0xFF101010)).padding(horizontal = 18.dp, vertical = 14.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+
+            Text("Line up the page's corners", color = ink, fontSize = 17.sp)
+            Spacer(Modifier.height(4.dp))
+            Text("Drag a corner onto the page's own", color = dim, fontSize = 13.sp)
+            Spacer(Modifier.height(12.dp))
+            if (wide) {
+                Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+                    picturePane(Modifier.weight(1f).fillMaxWidth())
+                    controls(Modifier.width(320.dp).fillMaxHeight())
+                }
+            } else {
+                picturePane(Modifier.weight(1f).fillMaxWidth())
+                controls(Modifier.fillMaxWidth())
             }
         }
     }
