@@ -1219,12 +1219,16 @@ impl State {
     pub(crate) fn surround_grid(&self, by: Vec2) -> procraft_gpu::SurroundGrid {
         let s = self.display_scale;
         let [x, y] = self.grid_origin.unwrap_or([0.5 * s, 0.5 * s]);
+        // the lines read against the surround they are drawn on, not against the interface flag: a
+        // light app background under a pale chrome wants pale lines, whichever flag is set
+        let around = self.surround();
+        let pale = 0.2126 * around[0] + 0.7152 * around[1] + 0.0722 * around[2] > 0.5;
         procraft_gpu::SurroundGrid {
             spacing: GRID_SPACING_PT * s,
             origin: [x + by.x, y + by.y],
             top: GRID_TOP_PT * self.interface_scale() + by.y,
             width: GRID_WIDTH_PT * s,
-            color: if self.light { GRID_LINE_LIGHT } else { GRID_LINE },
+            color: if pale { GRID_LINE_LIGHT } else { GRID_LINE },
             // a plugin's picture covering the window in place of the lines
             picture: self.surround_picture.as_ref().map(|p| surround::cover(self.window_size, (p.width, p.height), by)),
             border: self.canvas_border(),
