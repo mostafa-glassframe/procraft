@@ -735,8 +735,13 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
     private fun appBackground(s: CanvasSession) {
         // the chrome's own background, as the chrome itself decides it: the interface setting or a pale
         // paper on screen (Pc.light), never the setting alone, or a white page would sit on a dark room
-        if (io.github.artcraftandroid.procraft.ui.Pc.light) s.setSurroundColour(0xF3 / 255f, 0xF3 / 255f, 0xF5 / 255f)
-        else s.setSurroundColour(0x0B / 255f, 0x0B / 255f, 0x0C / 255f)
+        if (io.github.artcraftandroid.procraft.ui.Pc.light) {
+            s.setSurroundColour(0xF3 / 255f, 0xF3 / 255f, 0xF5 / 255f)
+            s.setSurroundPicture(null)
+        } else {
+            s.setSurroundColour(0x0B / 255f, 0x0B / 255f, 0x0C / 255f)
+            s.setSurroundPicture(themePicture())
+        }
     }
 
     /** The workspace round the canvas follows the chrome's background again: the paper on screen, or
@@ -744,6 +749,17 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
     fun refreshSurround() {
         session?.let { appBackground(it) }
     }
+
+    /** The theme's wave image as a file the engine can read: written out of the app's own assets once,
+     *  then the same file each time. None if it cannot be written, and the room keeps its colour. */
+    private fun themePicture(): String? = runCatching {
+        val app = getApplication<Application>()
+        val file = File(app.cacheDir, "theme-room.jpg")
+        if (!file.isFile || file.length() == 0L) {
+            app.assets.open("theme/theme_room.jpg").use { input -> file.outputStream().use { input.copyTo(it) } }
+        }
+        if (file.length() > 0L) file.absolutePath else null
+    }.getOrNull()
 
     /** The light interface: light grey panels and bars with dark text. */
     var lightInterface by mutableStateOf(interfacePrefs.getBoolean(LIGHT_INTERFACE, false).also { io.github.artcraftandroid.procraft.ui.Pc.light = it })
