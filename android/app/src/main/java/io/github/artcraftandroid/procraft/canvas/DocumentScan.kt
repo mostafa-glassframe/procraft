@@ -2,7 +2,6 @@ package io.github.artcraftandroid.procraft.canvas
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import kotlin.math.pow
 import kotlin.math.sqrt
 import java.io.File
 import java.io.FileOutputStream
@@ -298,7 +297,7 @@ object DocumentScan {
         val out = IntArray(w * h)
         if (mode == Mode.INK) {
             val page = FloatArray(w * h)
-            for (i in page.indices) page[i] = 255f * pow((lit[i] * toWhite / 255f).coerceIn(0f, 1f), 1.15f)
+            for (i in page.indices) page[i] = 255f * Math.pow((lit[i] * toWhite / 255f).coerceIn(0f, 1f).toDouble(), 1.15).toFloat()
             // the cut under each pixel is its neighbourhood's own, so a shadow and a bright patch
             // are read the same way; the soft edge keeps the strokes from stair-stepping
             val cutCell = maxOf(8, minOf(w, h) / 96)
@@ -379,7 +378,7 @@ object DocumentScan {
     /** [v] with a little depth taken back into the ink, the way a page reads rather than flat. */
     private fun shade(v: Float): Int {
         val t = (v / 255f).coerceIn(0f, 1f)
-        return (255f * pow(t, 1.15f)).toInt().coerceIn(0, 255)
+        return (255f * Math.pow(t.toDouble(), 1.15).toFloat()).toInt().coerceIn(0, 255)
     }
 
     /** The [p] quantile of the first [n] values of [values], sorting it in place. */
