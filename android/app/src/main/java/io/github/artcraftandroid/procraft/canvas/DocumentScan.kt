@@ -2,6 +2,8 @@ package io.github.artcraftandroid.procraft.canvas
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import kotlin.math.pow
+import kotlin.math.sqrt
 import java.io.File
 import java.io.FileOutputStream
 
@@ -84,11 +86,34 @@ object DocumentScan {
         if (size.outWidth <= 0 || size.outHeight <= 0) return null
         var sample = 1
         while (maxOf(size.outWidth, size.outHeight) / (sample * 2) >= most) sample *= 2
-        val decoded = BitmapFactory.decodeFile(src.path, BitmapFactory.Options().apply { inSampleSize = sample }) ?: return null
+        val raw = BitmapFactory.decodeFile(src.path, BitmapFactory.Options().apply { inSampleSize = sample }) ?: return null
+        val decoded = turned(raw, src)
         if (decoded.config == Bitmap.Config.ARGB_8888) return decoded
         val copy = decoded.copy(Bitmap.Config.ARGB_8888, false)
         decoded.recycle()
         return copy
+    }
+
+    /**
+     * [bitmap] the way the camera held the phone, from the photo's EXIF orientation.
+     *
+     * The decode used to ignore the tag, so a photo whose EXIF says "turn this" was laid out
+     * sideways: the same sheet could come out a quarter turn from one shot to the next.
+     */
+    private fun turned(bitmap: Bitmap, src: File): Bitmap {
+        val degrees = runCatching {
+            when (android.media.ExifInterface(src.path).getAttributeInt(android.media.ExifInterface.TAG_ORIENTATION, android.media.ExifInterface.ORIENTATION_NORMAL)) {
+                android.media.ExifInterface.ORIENTATION_ROTATE_90 -> 90f
+                android.media.ExifInterface.ORIENTATION_ROTATE_180 -> 180f
+                android.media.ExifInterface.ORIENTATION_ROTATE_270 -> 270f
+                else -> 0f
+            }
+        }.getOrDefault(0f)
+        if (degrees == 0f) return bitmap
+        val matrix = android.graphics.Matrix().apply { postRotate(degrees) }
+        val out = Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true)
+        if (out != bitmap) bitmap.recycle()
+        return out
     }
 
     /** [src]'s page, [quad] of its sides (0..1), laid out as a rectangle: each of its pixels read back out of [src]. */
@@ -200,7 +225,17 @@ object DocumentScan {
 
     private fun mix(a: Int, b: Int, t: Float): Int = (a + (b - a) * t).toInt().coerceIn(0, 255)
 
-    /** [src] with the light over it evened out and its levels stretched, as [mode] has it. */
+    /**
+     * [src] with the light over it evened out and the paper taken to white, as [mode] has it.
+     *
+     * The order matters and it is the whole of the scanner's look. The light is read as a coarse
+     * grid of what is behind the page, and each cell is its HIGH percentile, not its mean: a mean
+     * is dragged down by the ink in the cell, the gain then rises around every stroke, and that is
+     * the bright ring that used to follow the writing. The page's white point is then taken from
+     * the page itself, so the paper lands white whatever the light was and whatever else is in the
+     * frame. Black and white is a local cut on that page rather than one number for the whole
+     * sheet, with a soft edge, so a pencil line survives and the paper does not go black.
+     */
     private fun cleaned(src: Bitmap, mode: Mode): Bitmap {
         val w = src.width
         val h = src.height
@@ -211,82 +246,148 @@ object DocumentScan {
             val p = pixels[i]
             lum[i] = 0.299f * ((p shr 16) and 0xFF) + 0.587f * ((p shr 8) and 0xFF) + 0.114f * (p and 0xFF)
         }
-        // the light over the page, as a coarse grid of what is behind it: read small enough that a
-        // shadow across the page shows, and fine enough that the ink does not
+
+        // what is behind the page, cell by cell: the cell's high percentile, so the ink inside the
+        // cell cannot drag it down
         val cell = maxOf(8, minOf(w, h) / 20)
         val gw = (w + cell - 1) / cell
         val gh = (h + cell - 1) / cell
         val grid = FloatArray(gw * gh)
-        val seen = IntArray(gw * gh)
-        for (y in 0 until h) {
-            val gy = y / cell
-            for (x in 0 until w) {
-                val g = gy * gw + x / cell
-                grid[g] += lum[y * w + x]
-                seen[g]++
+        val scratch = FloatArray(cell * cell)
+        for (gy in 0 until gh) {
+            for (gx in 0 until gw) {
+                var n = 0
+                val yEnd = minOf(h, (gy + 1) * cell)
+                val xEnd = minOf(w, (gx + 1) * cell)
+                for (y in gy * cell until yEnd) {
+                    val base = y * w
+                    for (x in gx * cell until xEnd) scratch[n++] = lum[base + x]
+                }
+                grid[gy * gw + gx] = if (n == 0) 255f else percentile(scratch, n, 0.85f)
             }
         }
         var total = 0.0
-        var counted = 0
-        for (g in grid.indices) {
-            if (seen[g] == 0) continue
-            grid[g] /= seen[g]
-            total += grid[g].toDouble() * seen[g]
-            counted += seen[g]
-        }
-        val mean = if (counted > 0) (total / counted).toFloat() else 128f
-        val gains = FloatArray(w * h)
-        val hist = IntArray(256)
+        for (g in grid.indices) total += grid[g]
+        val mean = if (grid.isNotEmpty()) (total / grid.size).toFloat() else 128f
+
+        // the page under even light: every pixel divided by what is behind it. The gain is read
+        // again where it is used rather than kept in a page-sized array: at 2400 px one FloatArray
+        // of this size is 23 MB, and the phone has to hold the bitmap as well.
+        val lit = FloatArray(w * h)
         for (y in 0 until h) {
             val fy = (y + 0.5f) / cell - 0.5f
+            val base = y * w
             for (x in 0 until w) {
                 val fx = (x + 0.5f) / cell - 0.5f
                 val behind = background(grid, gw, gh, fx, fy)
-                var gain = mean / maxOf(behind, 16f)
-                if (gain < 0.55f) gain = 0.55f
-                if (gain > 1.9f) gain = 1.9f
-                val lit = lum[y * w + x] * gain
-                gains[y * w + x] = gain
-                hist[lit.toInt().coerceIn(0, 255)]++
+                lit[base + x] = lum[base + x] * gainOf(mean, behind)
             }
         }
-        // where the paper sits and where the ink does, so the one comes out white and the other dark
-        val lowCut = (w * h * 0.02f).toInt()
-        val highCut = (w * h * 0.985f).toInt()
-        var acc = 0
-        var low = 0f
-        var high = 255f
-        for (b in 0 until 256) {
-            acc += hist[b]
-            if (acc <= lowCut) low = b.toFloat()
-            if (acc <= highCut) high = b.toFloat()
+        // the paper is most of a page: its 90th percentile is the white point, so the paper comes
+        // out white and the ink keeps the distance from it that it had
+        val sample = FloatArray((lit.size + 6) / 7)
+        var taken = 0
+        var at = 0
+        while (at < lit.size) {
+            sample[taken++] = lit[at]
+            at += 7
         }
-        var scale = if (high - low > 24f) 255f / (high - low) else 1f
-        if (!scale.isFinite() || scale <= 0f) scale = 1f
+        val paper = maxOf(percentile(sample, taken, 0.90f), 24f)
+        val toWhite = 252f / paper
+
         val out = IntArray(w * h)
-        for (i in out.indices) {
-            val gain = gains[i]
-            val p = pixels[i]
-            val r = level((((p shr 16) and 0xFF) * gain - low) * scale)
-            val g = level((((p shr 8) and 0xFF) * gain - low) * scale)
-            val b = level(((p and 0xFF) * gain - low) * scale)
-            out[i] = when (mode) {
-                Mode.COLOUR -> (0xFF shl 24) or (r shl 16) or (g shl 8) or b
-                Mode.GREY -> {
-                    val l = ((r * 299 + g * 587 + b * 114) / 1000).coerceIn(0, 255)
-                    (0xFF shl 24) or (l shl 16) or (l shl 8) or l
+        if (mode == Mode.INK) {
+            val page = FloatArray(w * h)
+            for (i in page.indices) page[i] = 255f * pow((lit[i] * toWhite / 255f).coerceIn(0f, 1f), 1.15f)
+            // the cut under each pixel is its neighbourhood's own, so a shadow and a bright patch
+            // are read the same way; the soft edge keeps the strokes from stair-stepping
+            val cutCell = maxOf(8, minOf(w, h) / 96)
+            val cw = (w + cutCell - 1) / cutCell
+            val ch = (h + cutCell - 1) / cutCell
+            val cutGrid = FloatArray(cw * ch)
+            for (cy in 0 until ch) {
+                for (cx in 0 until cw) {
+                    var n = 0.0
+                    var sum = 0.0
+                    var sumSq = 0.0
+                    val yEnd = minOf(h, (cy + 1) * cutCell)
+                    val xEnd = minOf(w, (cx + 1) * cutCell)
+                    for (y in cy * cutCell until yEnd) {
+                        val base = y * w
+                        for (x in cx * cutCell until xEnd) {
+                            val v = page[base + x].toDouble()
+                            sum += v
+                            sumSq += v * v
+                            n += 1.0
+                        }
+                    }
+                    val m = if (n > 0) (sum / n).toFloat() else 255f
+                    val sd = if (n > 0) sqrt(maxOf(sumSq / n - (sum / n) * (sum / n), 0.0)).toFloat() else 0f
+                    // Sauvola: the cut sits below the local mean, further below where the patch has
+                    // texture (ink) and close to it where the patch is blank paper
+                    cutGrid[cy * cw + cx] = m * (1f + 0.20f * (sd / 64f - 1f))
                 }
-                Mode.INK -> {
-                    val l = (r * 299 + g * 587 + b * 114) / 1000
-                    // the paper is white where the light says so and the ink black: no grey left between
-                    val ink = if (l > 200) 255 else 0
-                    (0xFF shl 24) or (ink shl 16) or (ink shl 8) or ink
+            }
+            for (y in 0 until h) {
+                val fy = (y + 0.5f) / cutCell - 0.5f
+                val base = y * w
+                for (x in 0 until w) {
+                    val fx = (x + 0.5f) / cutCell - 0.5f
+                    val cut = background(cutGrid, cw, ch, fx, fy)
+                    val soft = ((page[base + x] - cut) / 12f + 0.5f).coerceIn(0f, 1f)
+                    val g = (255f * soft).toInt().coerceIn(0, 255)
+                    out[base + x] = (0xFF shl 24) or (g shl 16) or (g shl 8) or g
+                }
+            }
+            val made = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+            made.setPixels(out, 0, w, 0, 0, w, h)
+            return made
+        }
+
+        for (y in 0 until h) {
+            val fy = (y + 0.5f) / cell - 0.5f
+            val base = y * w
+            for (x in 0 until w) {
+                val i = base + x
+                val gain = gainOf(mean, background(grid, gw, gh, (x + 0.5f) / cell - 0.5f, fy)) * toWhite
+                val p = pixels[i]
+                val r = shade(((p shr 16) and 0xFF) * gain)
+                val g = shade(((p shr 8) and 0xFF) * gain)
+                val b = shade((p and 0xFF) * gain)
+                out[i] = when (mode) {
+                    Mode.COLOUR -> (0xFF shl 24) or (r shl 16) or (g shl 8) or b
+                    else -> {
+                        val l = ((r * 299 + g * 587 + b * 114) / 1000).coerceIn(0, 255)
+                        (0xFF shl 24) or (l shl 16) or (l shl 8) or l
+                    }
                 }
             }
         }
         val made = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         made.setPixels(out, 0, w, 0, 0, w, h)
         return made
+    }
+
+    /** How much the light behind a pixel is lifted, kept inside the range a page is lit in. */
+    private fun gainOf(mean: Float, behind: Float): Float {
+        var gain = mean / maxOf(behind, 16f)
+        if (gain < 0.75f) gain = 0.75f
+        if (gain > 1.6f) gain = 1.6f
+        return gain
+    }
+
+    /** [v] with a little depth taken back into the ink, the way a page reads rather than flat. */
+    private fun shade(v: Float): Int {
+        val t = (v / 255f).coerceIn(0f, 1f)
+        return (255f * pow(t, 1.15f)).toInt().coerceIn(0, 255)
+    }
+
+    /** The [p] quantile of the first [n] values of [values], sorting it in place. */
+    private fun percentile(values: FloatArray, n: Int, p: Float): Float {
+        if (n <= 0) return 0f
+        java.util.Arrays.sort(values, 0, n)
+        val i = ((n - 1) * p).toInt().coerceIn(0, n - 1)
+        return values[i]
     }
 
     /**
@@ -317,15 +418,20 @@ object DocumentScan {
         if (aroundCount == 0 || insideCount == 0) return whole
         val surround = (around / aroundCount).toFloat()
         val middle = (inside / insideCount).toFloat()
-        // no page standing out of its surround: the picture is the page
-        if (middle < surround + 18f) return whole
+        // a page stands out of its surround either way: a sheet is darker than the desk around it
+        // as often as it is lighter, and this test only ever looked for a brighter one, so a sheet
+        // on a white desk was never found and the frame came through whole
+        val difference = middle - surround
+        if (kotlin.math.abs(difference) < 18f) return whole
+        val brighter = difference > 0f
         val between = (surround + middle) / 2f
         val rowCount = IntArray(h)
         val colCount = IntArray(w)
         for (y in 0 until h) {
             val base = y * w
             for (x in 0 until w) {
-                if (lum[base + x] > between) {
+                val onPage = if (brighter) lum[base + x] > between else lum[base + x] < between
+                if (onPage) {
                     rowCount[y]++
                     colCount[x]++
                 }
