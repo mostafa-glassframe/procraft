@@ -147,20 +147,6 @@ fun NumberedNumbers(vm: CanvasViewModel) {
                 // which he read as a smear on the line art. It is still a region: tapping it fills it, its
                 // colour is in the strip, and the count above the strip counts it.
             }
-            // a tap that found no shape: a cross where the app took it for, on the page, so one
-            // screenshot says by how much the point it computed and the paper disagree
-            val miss = vm.numberedMiss
-            if (miss != null && now - vm.numberedMissAt < MissMs) {
-                val on = vm.numberedToCanvas(miss.x, miss.y)?.let { vm.canvasToWindow(it) }
-                if (on != null) {
-                    val r = 11f * density.density
-                    paint.color = 0xFFD02020.toInt()
-                    paint.alpha = 255
-                    paint.strokeWidth = 2.5f * density.density
-                    native.drawLine(on.x - r, on.y - r, on.x + r, on.y + r, paint)
-                    native.drawLine(on.x - r, on.y + r, on.x + r, on.y - r, paint)
-                }
-            }
         }
     }
 }

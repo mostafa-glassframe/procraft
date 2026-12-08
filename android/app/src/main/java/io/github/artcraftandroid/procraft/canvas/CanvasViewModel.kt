@@ -5996,10 +5996,6 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
         val region = page.regionAt(x, y).takeIf { it != 0 } ?: page.regionNear(x, y, NUMBERED_TAP_REACH)
         // every tap answers: off the shapes, and on a shape already coloured, each says why
         if (region == 0) {
-            // where the tap was taken for, on the page: a cross marks it for a moment, so one
-            // screenshot says by how much the point and the paper disagree
-            numberedMiss = Offset(x.toFloat(), y.toFloat())
-            numberedMissAt = android.os.SystemClock.uptimeMillis()
             message = "Tap inside one of the shapes to colour it."
             return
         }
@@ -6039,7 +6035,9 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
             ((colour shr 16) and 0xFF) / 255f, ((colour shr 8) and 0xFF) / 255f, (colour and 0xFF) / 255f, NUMBERED_FILL_THRESHOLD,
         )
         assertTemplateReference()
-        tapFill(at, fill)
+        val atShape = numberedToCanvas(page.poles[region * 2], page.poles[region * 2 + 1])
+            ?.let { canvasToWindow(it) } ?: at
+        tapFill(atShape, fill)
         tapFillEnd(true)
         filled()
         if (page.markFilled(region)) {
