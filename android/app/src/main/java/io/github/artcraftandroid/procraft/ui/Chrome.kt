@@ -231,7 +231,12 @@ fun TopBar(vm: CanvasViewModel, modifier: Modifier = Modifier, drop: Dp = 0.dp) 
                         upright = false,
                         selected = InsertAsk.open.value,
                         onHold = { ToolHelp.showing.value = "Insert" to toolWhat("Insert") },
-                    ) { InsertAsk.open.value = !InsertAsk.open.value }
+                     ) {
+                        // the bar's popups are one at a time: the arrow's pane goes before this one comes
+                        val opening = !InsertAsk.open.value
+                        if (opening) BarMore.open.value = false
+                        InsertAsk.open.value = opening
+                    }
                     // the divide sits in the middle of its own gap: the same space either side of it
                     // as between any two buttons
                     Spacer(Modifier.width(fit.gap / 2f))
@@ -239,7 +244,12 @@ fun TopBar(vm: CanvasViewModel, modifier: Modifier = Modifier, drop: Dp = 0.dp) 
                     Spacer(Modifier.width(fit.gap / 2f))
                     // the small arrow in the middle: the bar's other buttons come out under it, and go again
                     Box(
-                        Modifier.size(30.dp).clip(CircleShape).tap { BarMore.open.value = !more },
+                        Modifier.size(30.dp).clip(CircleShape).tap {
+                            // and the + menu goes before this pane comes
+                            val opening = !more
+                            if (opening) InsertAsk.open.value = false
+                            BarMore.open.value = opening
+                        },
                         contentAlignment = Alignment.Center,
                     ) {
                         BarTile(lit = if (more) 1f else 0f, k = 0.82f, width = 30.dp) {
@@ -326,7 +336,7 @@ private fun MoreButtons(vm: CanvasViewModel, fit: Pc.BarFit, upright: Boolean) {
         selected = vm.panel == Panel.BRUSHES,
         upright = upright,
         onHold = { ToolHelp.showing.value = "Brushes" to toolWhat("Brushes") },
-    ) { vm.toggle(Panel.BRUSHES) }
+    ) { barPanelsClose(); vm.toggle(Panel.BRUSHES) }
     ActionButton(
         MaterialSymbols.Apps,
         "Actions",
@@ -334,7 +344,7 @@ private fun MoreButtons(vm: CanvasViewModel, fit: Pc.BarFit, upright: Boolean) {
         selected = vm.panel == Panel.ACTIONS,
         upright = upright,
         onHold = { ToolHelp.showing.value = "Actions" to toolWhat("Actions") },
-    ) { vm.toggle(Panel.ACTIONS) }
+    ) { barPanelsClose(); vm.toggle(Panel.ACTIONS) }
     ActionButton(
         MaterialSymbols.Tune,
         "Adjustments",
@@ -342,7 +352,7 @@ private fun MoreButtons(vm: CanvasViewModel, fit: Pc.BarFit, upright: Boolean) {
         selected = vm.panel == Panel.ADJUSTMENTS || vm.adjustment != null || vm.opacityLayer != null || vm.recoloring,
         upright = upright,
         onHold = { ToolHelp.showing.value = "Adjustments" to toolWhat("Adjustments") },
-    ) { vm.adjustmentsPressed() }
+    ) { barPanelsClose(); vm.adjustmentsPressed() }
     // lit while the selection tool is open, or while something is selected; held, it selects
     // again the selection last made
     ActionButton(
@@ -405,8 +415,17 @@ private fun ToolButtons(vm: CanvasViewModel, fit: Pc.BarFit, upright: Boolean) {
     ToolButton(MaterialSymbols.InkEraser, "Erase", fit.button, selected = !panelOpen && vm.tool == ToolKind.ERASE, onHold = { ToolHelp.showing.value = "Erase" to toolWhat("Erase") }, upright = upright) {
         vm.toolPressed(ToolKind.ERASE)
     }
-    ToolButton(MaterialSymbols.Layers, "Layers", fit.button, selected = vm.panel == Panel.LAYERS, onHold = { ToolHelp.showing.value = "Layers" to toolWhat("Layers") }, upright = upright) { vm.toggle(Panel.LAYERS) }
+    ToolButton(MaterialSymbols.Layers, "Layers", fit.button, selected = vm.panel == Panel.LAYERS, onHold = { ToolHelp.showing.value = "Layers" to toolWhat("Layers") }, upright = upright) { barPanelsClose(); vm.toggle(Panel.LAYERS) }
     ColorButton(vm, fit.button, upright)
+}
+
+/**
+ * The bar's popups are one at a time: a panel opening closes the + menu and the arrow's pane, so two
+ * of them can never stand over the canvas together.
+ */
+internal fun barPanelsClose() {
+    InsertAsk.open.value = false
+    BarMore.open.value = false
 }
 
 /** How much narrower a bar button's tile is drawn than the button, so two side by side never touch. */
@@ -661,7 +680,7 @@ private fun ColorButton(vm: CanvasViewModel, width: Dp, upright: Boolean = false
     val rgb = vm.colorRgb()
     // held a moment, the previous colour (and held again, back)
     // dragged out onto the canvas, it fills there (ColorDrop)
-    Box(Modifier.buttonSize(width, upright).dropSource(vm, onHold = { vm.previousColor() }) { vm.toggle(Panel.COLOR) }, contentAlignment = Alignment.Center) {
+    Box(Modifier.buttonSize(width, upright).dropSource(vm, onHold = { vm.previousColor() }) { barPanelsClose(); vm.toggle(Panel.COLOR) }, contentAlignment = Alignment.Center) {
         val dot = Modifier.size(Pc.ColorDot * Pc.barGlyphScale(width)).clip(CircleShape).background(CanvasSpace.color(rgb))
         // the well is ringed always, as the sheet has it: the ring is what holds the colour on black
         // glass and on white, so it never reads as a bare dot stuck on the end of the bar
