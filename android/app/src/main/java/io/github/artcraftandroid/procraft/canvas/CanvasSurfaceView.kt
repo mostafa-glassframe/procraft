@@ -165,14 +165,6 @@ class CanvasSurfaceView(context: Context, private val vm: CanvasViewModel) : Sur
     /** When the last pointer landed on the canvas (event time, ms). */
     private var landedAt = 0L
 
-    /** A touch held back while the interface is hidden (Full view): lifted as a tap it brings the bars back, moved it paints. */
-    private var heldTap: MotionEvent? = null
-    // a stroke that began by handing a held touch on: the rest of its gesture is the stroke's
-    private var strokeFromHeld = false
-
-    /** Whether the held touch is being handed on, as the stroke it turned out to be. */
-    private var handingOnHeld = false
-
     /** Whether pointer [i] of [e] is a palm (see [palmContact]). */
     private fun isPalm(e: MotionEvent, i: Int): Boolean =
         palmContact(e.getToolType(i), kindOf(e, i), e.getTouchMajor(i), resources.displayMetrics.xdpi)
@@ -359,56 +351,11 @@ class CanvasSurfaceView(context: Context, private val vm: CanvasViewModel) : Sur
         // Edit Layout moves the bars: the canvas takes no touch (no colour picked, nothing painted)
         if (vm.editingLayout) return true
         if (penButton(e)) return true
-        // Full view: the first touch is held back. Lifted where it landed, it brings the interface back and
-        // paints nothing; moved, it paints as any stroke does, from where it landed.
-        // (held only while nothing is held yet: once the touch is down, the events after it are the
-        // held touch's own, and are what tell a tap from a drag)
-        if (vm.barsHidden && !handingOnHeld && !strokeFromHeld && heldTap == null) {
-            when (e.actionMasked) {
-                MotionEvent.ACTION_DOWN -> {
-                    heldTap?.recycle()
-                    heldTap = MotionEvent.obtain(e)
-                    return true
-                }
-                else -> return true
-            }
-        }
-        heldTap?.let { held ->
-            when (e.actionMasked) {
-                MotionEvent.ACTION_MOVE -> {
-                    val slop = android.view.ViewConfiguration.get(context).scaledTouchSlop.toFloat()
-                    if (kotlin.math.abs(e.x - held.x) > slop || kotlin.math.abs(e.y - held.y) > slop) {
-                        heldTap = null
-                        // moved, it paints: the held touch goes on as the stroke's own start, and the
-                        // rest of the gesture is the stroke's (not held back again)
-                        strokeFromHeld = true
-                        handingOnHeld = true
-                        try {
-                            onTouchEvent(held)
-                        } finally {
-                            handingOnHeld = false
-                        }
-                        held.recycle()
-                    } else {
-                        return true
-                    }
-                }
-                MotionEvent.ACTION_UP -> {
-                    heldTap = null
-                    held.recycle()
-                    vm.toggleBars()
-                    return true
-                }
-                MotionEvent.ACTION_CANCEL -> {
-                    heldTap = null
-                    held.recycle()
-                    return true
-                }
-                else -> return true
-            }
-        }
-        // (a stroke that began in Full view ends with its gesture: the next touch is held again)
-        if (e.actionMasked == MotionEvent.ACTION_UP || e.actionMasked == MotionEvent.ACTION_CANCEL) strokeFromHeld = false
+        // Full view: the interface is hidden and the canvas is the whole screen. A touch on it is the
+        // canvas's own, a tap or a drag alike: it paints, fills or picks as the tool says, and never
+        // brings the bars back over the drawing. The way back is the handle on the window's top edge
+        // (and the four-finger tap), so a page filled by tapping stays full view from the first fill
+        // to the last.
         predictor.record(e)
         if (e.actionMasked == MotionEvent.ACTION_DOWN) {
             // the strokes' sound, resting while none was drawn, wakes for this one
@@ -643,8 +590,6 @@ class CanvasSurfaceView(context: Context, private val vm: CanvasViewModel) : Sur
     private fun letGoTouches() {
         removeCallbacks(touchTick)
         palms.clear()
-        heldTap?.recycle()
-        heldTap = null
         val s = session ?: return
         try {
             obey(s.touchCancel())

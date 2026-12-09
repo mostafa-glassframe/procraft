@@ -228,8 +228,22 @@ private fun ScreensShown(vm: CanvasViewModel, keptClear: Clearance) {
             }
             // the bars fade out as the interface hides, and back
             val barsShown = androidx.compose.animation.core.animateFloatAsState(if (vm.barsHidden) 0f else 1f, Motion.bars(), label = "bars").value
-            // (with the interface hidden nothing is drawn over the canvas: a tap on the canvas itself brings
-            // the bars back, and paints nothing: see CanvasSurfaceView)
+            // Full view: the canvas is the whole screen, and the one thing left on it is a thin handle on
+            // the top edge. It is the way back, so the canvas itself keeps every touch: a tap paints or
+            // fills where it lands rather than putting the whole interface back over the drawing.
+            if (vm.barsHidden) {
+                Box(
+                    Modifier.align(Alignment.TopCenter).padding(top = 8.dp).zIndex(20f)
+                        .size(104.dp, 6.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(3.dp))
+                        .background(Color.White.copy(alpha = 0.42f))
+                        .clickable(
+                            interactionSource = androidx.compose.runtime.remember { MutableInteractionSource() },
+                            indication = null,
+                        ) { vm.toggleBars() },
+                )
+            }
+            // (with the interface hidden nothing else is drawn over the canvas: a tap on it is the
+            // canvas's own: see CanvasSurfaceView)
             // a tap anywhere but an open popup closes it, before it reaches the canvas and paints:
             // the + menu and the arrow's pane are one at a time, and either goes on a tap outside it
             if (InsertAsk.open.value || BarMore.open.value) {

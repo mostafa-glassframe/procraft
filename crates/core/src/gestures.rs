@@ -463,8 +463,10 @@ impl GestureSettings {
         };
         let general = |key: &str| self.is_on(GesturePurpose::General, key.to_owned());
         let hold = self.purpose_of(Trigger::Hold);
-        // moving the canvas with one finger, the finger neither paints nor does a page's Touch
-        let pan = general("ONE_FINGER_PAN");
+        // moving the canvas with one finger, the finger neither paints nor does a page's Touch.
+        // A finger that does not paint has nothing else to do with a drag, so it moves the canvas:
+        // turning painting with a finger off used to leave one finger doing nothing at all.
+        let pan = general("ONE_FINGER_PAN") || !general("FINGER_PAINT");
         TouchSettings {
             finger_paint: general("FINGER_PAINT") && !pan,
             one_finger_pan: pan,
@@ -534,6 +536,23 @@ mod tests {
         // a page's own setting touches nothing else
         assert_eq!(g.set(GesturePurpose::General, "NO_UNDO".into(), true).len(), 1);
         assert!(!g.touch_settings(650.0).undo_taps);
+    }
+
+    #[test]
+    fn a_finger_that_does_not_paint_moves_the_canvas() {
+        let g = GestureSettings::new(KeptGestures::default());
+        // as shipped, one finger paints and the canvas is moved with two
+        let shipped = g.touch_settings(650.0);
+        assert!(shipped.finger_paint && !shipped.one_finger_pan);
+        // painting with a finger turned off leaves one finger with nothing to do but move the canvas
+        g.set(GesturePurpose::General, "FINGER_PAINT".into(), false);
+        let off = g.touch_settings(650.0);
+        assert!(!off.finger_paint && off.one_finger_pan, "a finger that does not paint moves the canvas");
+        assert!(off.touch.is_none(), "and does not do a page's Touch instead");
+        // turning it back on gives painting back and leaves the canvas to two fingers
+        g.set(GesturePurpose::General, "FINGER_PAINT".into(), true);
+        let on = g.touch_settings(650.0);
+        assert!(on.finger_paint && !on.one_finger_pan);
     }
 
     #[test]
