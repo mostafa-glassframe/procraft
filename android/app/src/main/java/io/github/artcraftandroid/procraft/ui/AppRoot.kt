@@ -284,7 +284,12 @@ private fun ScreensShown(vm: CanvasViewModel, keptClear: Clearance) {
                             // distance is divided back out by that size and the density)
                             val windowPx = maxWidth.value * rootDensity
                             val plusPx = InsertAsk.centre.value ?: (windowPx / 2f)
-                            val underPlus = ((plusPx - windowPx / 2f) / (rootDensity * barK)).dp
+                            // (and kept inside the window: near an edge the card slides in under the +
+                            // rather than running off the screen, the room being what the window has
+                            // left once the card - at most 260 wide - and a margin are taken out)
+                            val halfWindow = maxWidth.value / barK / 2f
+                            val room = (halfWindow - 130f - 8f).coerceAtLeast(0f)
+                            val underPlus = ((plusPx - windowPx / 2f) / (rootDensity * barK)).coerceIn(-room, room).dp
                             InsertMenu(
                                 vm,
                                 // (the bar's own bottom, in the units this box is drawn in: barShown is
