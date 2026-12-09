@@ -35,6 +35,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
@@ -78,6 +79,21 @@ private val OnbDot = Color(0xFF5A5A63)
 private val OnbDotPill = Color(0xCC0B0B0C)
 // the icon's own field, the colour the launcher's adaptive icon uses behind its picture
 private val OnbIconField = Color(0xFF0B0B0C)
+
+/**
+ * The first run's surfaces, named so the app's own interface can take the same ones: the ground it
+ * sits on, the card's lit rim, and the glossy face of the one primary button. Gloss belongs to the
+ * hero number and that button only; everything else stays clean, or nothing pulls the eye.
+ */
+// the ground picture's own shape: a window close to it fills and crops, a wider one keeps the dark
+private const val OnbSilkShape = 841f / 1870f
+// the card's rim, lit along its top and left and dark along its bottom and right, as the icons are lit
+private val OnbCardRim = Brush.linearGradient(listOf(Color(0xA6FFFFFF), Color(0x14FFFFFF), Color(0x33000000)))
+// the primary button: a specular sweep across its top third over the red, and an edge that holds it
+private val OnbButtonGloss = Brush.verticalGradient(0.00f to Color(0x4DFFFFFF), 0.34f to Color(0x00FFFFFF), 1.00f to Color(0x3D000000))
+private val OnbButtonEdge = Brush.verticalGradient(listOf(Color(0x6BFFFFFF), Color(0x1F000000)))
+// the hero number's sheen, and only the hero number's
+private val OnbNumberSheen = Brush.verticalGradient(listOf(Color(0xFFFF7C7C), OnbRed, Color(0xFF8E0010)))
 
 /** The design's pixels, as this window's: one base pixel is 1/582 of the width. */
 private class Onb(val width: Dp) {
@@ -160,9 +176,14 @@ fun Onboarding(onDone: () -> Unit) {
             fontWeight = FontWeight.Bold,
             fontSize = m.t(21f),
         )
-        // the ground: his red slabs behind where the card sits, drawn once per screen shape
-        val ground = remember(page) { asset(context, if (page < screens) "onboarding/bg.webp" else "onboarding/bg5.webp") }
-        ground?.let { Image(it, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+        // the ground: his own red silk, filled to the window and cropped, the black taking the
+        // overflow; a window far from the picture's own shape keeps the flat dark rather than
+        // stretching the ribbons into a smear
+        val silk = remember { asset(context, "onboarding/silk.webp") }
+        val windowShape = maxWidth / maxHeight
+        if (silk != null && windowShape > OnbSilkShape * 0.82f && windowShape < OnbSilkShape * 1.30f) {
+            Image(silk, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        }
         Column(Modifier.fillMaxSize()) {
             if (page < first) {
                 EpicIntro(m, bold, medium, epic)
@@ -182,7 +203,8 @@ fun Onboarding(onDone: () -> Unit) {
                                 shape = RoundedCornerShape(m.d(26f))
                                 clip = true
                             }
-                            .background(Color.White),
+                            .background(Color.White)
+                            .border(m.d(2f), OnbCardRim, RoundedCornerShape(m.d(26f))),
                     ) {
                         art?.let { Image(it, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
                         // the numbered page's legend is drawn here, from the palette itself, so the
@@ -273,7 +295,8 @@ private fun EpicIntro(m: Onb, bold: FontFamily, medium: FontFamily, epic: List<S
                     shape = RoundedCornerShape(m.d(26f))
                     clip = true
                 }
-                .background(Color.White),
+                .background(Color.White)
+                .border(m.d(2f), OnbCardRim, RoundedCornerShape(m.d(26f))),
         ) {
             art?.let { Image(it, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Fit) }
         }
@@ -320,7 +343,8 @@ private fun EpicIntro(m: Onb, bold: FontFamily, medium: FontFamily, epic: List<S
 private fun Headline(m: Onb, bold: FontFamily, count: String?, rest: String) {
     Text(
         text = buildAnnotatedString {
-            if (count != null) withStyle(SpanStyle(color = OnbRed)) { append(count) }
+            // the sheen is the number's alone: the small copy stays clean
+            if (count != null) withStyle(SpanStyle(brush = OnbNumberSheen)) { append(count) }
             withStyle(SpanStyle(color = OnbInk)) {
                 if (count != null) append(" ")
                 append(rest)
@@ -532,6 +556,8 @@ private fun Bottom(m: Onb, bold: FontFamily, page: Int, label: String, onNext: (
             Modifier
                 .height(m.d(76f))
                 .background(OnbRed, RoundedCornerShape(m.d(38f)))
+                .background(OnbButtonGloss, RoundedCornerShape(m.d(38f)))
+                .border(m.d(1.5f), OnbButtonEdge, RoundedCornerShape(m.d(38f)))
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onNext() }
                 .padding(horizontal = m.d(32f)),
             verticalAlignment = Alignment.CenterVertically,
