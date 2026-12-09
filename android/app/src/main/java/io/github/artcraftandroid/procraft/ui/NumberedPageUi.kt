@@ -26,6 +26,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
@@ -347,16 +348,58 @@ fun NumberedLegendAt(vm: CanvasViewModel) {
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
         val top = 96.dp
         val room = (maxHeight - top - 12.dp).coerceAtLeast(200.dp)
-        NumberedLegend(
-            vm,
-            Modifier.align(if (vm.rightHanded) Alignment.TopStart else Alignment.TopEnd)
-                .padding(top = top, start = 12.dp, end = 12.dp),
-            tall = if (room < 470.dp) room else 470.dp,
-        )
+        val tall = if (room < 470.dp) room else 470.dp
+        // the side the strip is on: the side the side bar is not
+        val right = !vm.rightHanded
+        Row(
+            Modifier.align(if (right) Alignment.TopEnd else Alignment.TopStart)
+                .padding(top = top, start = 12.dp, end = 12.dp)
+                .height(tall),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            // the tab is on the strip's inner edge, so it comes before it on the right and after it on
+            // the left, and it stays there while the strip is put away
+            if (right) PaletteTab(vm, right)
+            if (!vm.paletteAway) NumberedLegend(vm, Modifier, tall = tall)
+            if (!right) PaletteTab(vm, right)
+        }
         // the ball's grid, over the page while he picks from the whole palette
         if (vm.numberedBallOpen) NumberedColourGrid(vm)
     }
 }
+
+/**
+ * The tab on the palette's edge: a tap puts the strip away and leaves the tab against the page's edge,
+ * another brings it back, as the side bar's tab does.
+ */
+@Composable
+private fun PaletteTab(vm: CanvasViewModel, right: Boolean) {
+    val tab = if (right) RoundedCornerShape(topStart = PaletteTabCorner, bottomStart = PaletteTabCorner)
+        else RoundedCornerShape(topEnd = PaletteTabCorner, bottomEnd = PaletteTabCorner)
+    Box(
+        Modifier.size(PaletteTabOut, PaletteTabTall)
+            .keepsItsTouches()
+            .clip(tab)
+            .background(Pc.Bar)
+            .tap { vm.togglePaletteAway() }
+            .drawBehind {
+                // a chevron pointing into the strip while it shows, and out of the edge while it is put
+                // away, the way the side bar's tab points
+                val ink = Pc.BarGlyph
+                val reach = 4.dp.toPx()
+                val wide = 1.8.dp.toPx()
+                val way = (if (vm.paletteAway) -1f else 1f) * (if (right) 1f else -1f)
+                val tip = Offset(center.x + way * reach * 0.5f, center.y)
+                drawLine(ink, Offset(tip.x - way * reach, tip.y - reach), tip, wide)
+                drawLine(ink, tip, Offset(tip.x - way * reach, tip.y + reach), wide)
+            },
+    )
+}
+
+/** The palette's tab: how far it stands out of the strip, how tall it is, and the round of its corners. */
+private val PaletteTabOut = 20.dp
+private val PaletteTabTall = 48.dp
+private val PaletteTabCorner = 10.dp
 
 /**
  * A neon page's strip: the ramp it fills from, top of the page to bottom, and how many shapes are

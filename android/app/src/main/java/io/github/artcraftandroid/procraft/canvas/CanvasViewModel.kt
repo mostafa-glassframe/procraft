@@ -5818,6 +5818,19 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
     var numbered: NumberedPage? by mutableStateOf(null)
 
     /**
+     * The numbered page's palette put away by the tab on its edge: the strip gone and its tab left
+     * against the page's edge, the way the side bar's tab works. The strip covers the drawing while it
+     * shows, and in full view there is nothing else to move it off the artwork.
+     */
+    var paletteAway by mutableStateOf(false)
+        private set
+
+    /** The palette put away or brought back by the tab on its edge. */
+    fun togglePaletteAway() {
+        paletteAway = !paletteAway
+    }
+
+    /**
      * The open page is painted in the neon style: its colours come from [Neon]'s ramp by where a
      * shape sits, not from the page's palette, and the page carries no numbers. A style chosen when
      * the artwork is made, so a plain or a numbered page is left exactly as it was.
