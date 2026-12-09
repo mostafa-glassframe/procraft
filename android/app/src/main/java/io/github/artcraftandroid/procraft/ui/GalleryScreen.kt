@@ -3253,7 +3253,28 @@ private fun TemplatesPage(vm: CanvasViewModel) {
                         .clickable { },
                 ) {
                     Text(t.name, color = HomeInk, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text("How do you want to paint it?", color = HomeDim, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp, bottom = 14.dp))
+                    Text("How do you want to paint it?", color = HomeDim, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp, bottom = 10.dp))
+                    // the colour the template's lines are drawn in, kept for the next template: plain
+                    // and numbered keep the template's own lines, so it is their colour; neon draws its
+                    // own from its ramp, so it takes none
+                    Row(
+                        Modifier.fillMaxWidth().padding(bottom = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text("Line colour", color = HomeDim, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                        for ((rgb, name) in io.github.artcraftandroid.procraft.canvas.LineColour.swatches) {
+                            Box(
+                                Modifier.size(24.dp).clip(CircleShape)
+                                    .background(Color(0xFF000000.toInt() or rgb))
+                                    .then(
+                                        if (vm.lineColour == rgb) Modifier.border(2.dp, HomeAccent, CircleShape)
+                                        else Modifier.border(1.dp, HomeRecess, CircleShape)
+                                    )
+                                    .clickable { vm.pickLineColour(rgb) },
+                            )
+                        }
+                    }
                     TemplateChoice("Plain", "Opens as it is: paint over the lines.", true) {
                         choosing = null
                         making = t.file

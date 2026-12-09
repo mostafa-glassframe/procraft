@@ -1454,6 +1454,22 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
     var transformBox by mutableStateOf<TransformBox?>(null)
         private set
     private val transformPrefs = app.getSharedPreferences("transform", android.content.Context.MODE_PRIVATE)
+
+    private val lineColourPrefs = app.getSharedPreferences("line_colour", android.content.Context.MODE_PRIVATE)
+
+    /**
+     * The colour a template's lines are drawn in, for the styles that keep the template's own lines:
+     * plain and numbered. Black until he picks another, and kept for the next template he opens, so
+     * the colour carries on from page to page without being set again.
+     */
+    var lineColour by androidx.compose.runtime.mutableIntStateOf(lineColourPrefs.getInt(LINE_COLOUR, 0))
+        private set
+
+    /** Picks the colour the lines are drawn in, for this template and the ones after it. */
+    fun pickLineColour(rgb: Int) {
+        lineColour = rgb
+        lineColourPrefs.edit().putInt(LINE_COLOUR, rgb).apply()
+    }
     /** The brushes in use and what has shipped, kept between artworks and launches. */
     private val brushPrefs = app.getSharedPreferences("brushes", android.content.Context.MODE_PRIVATE)
     /** The brush library as edited, in a file: brought-in brushes' images make it too big for preferences. */
@@ -3033,7 +3049,8 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
         if (opening || session != null) return
         opening = true
         viewModelScope.launch {
-            val image = frameImage(picture)
+            // the template's lines in the colour he picked, black by default
+            val image = frameImage(LineColour.tint(picture, lineColour))
             val s = withContext(Dispatchers.IO) {
                 CanvasSession.fromImage(image, title).also { loadBrushes(it) }
             }
@@ -3057,7 +3074,9 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
         if (opening || session != null) return
         opening = true
         viewModelScope.launch {
-            val image = frameImage(picture)
+            // the layer is the template's lines in the colour he picked; the page itself is read from
+            // the clean picture, so the shapes it finds are the same whatever colour the lines are
+            val image = frameImage(LineColour.tint(picture, lineColour))
             val s = withContext(Dispatchers.IO) {
                 CanvasSession.fromImage(image, title).also { loadBrushes(it) }
             }
@@ -12323,3 +12342,5 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
     }
 }
 
+/** The key the line colour is kept under, in its own preferences file. */
+private const val LINE_COLOUR = "line_colour"
