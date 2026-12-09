@@ -94,6 +94,10 @@ private val OnbButtonGloss = Brush.verticalGradient(0.00f to Color(0x4DFFFFFF), 
 private val OnbButtonEdge = Brush.verticalGradient(listOf(Color(0x6BFFFFFF), Color(0x1F000000)))
 // the hero number's sheen, and only the hero number's
 private val OnbNumberSheen = Brush.verticalGradient(listOf(Color(0xFFFF7C7C), OnbRed, Color(0xFF8E0010)))
+// the way out of the first run: a dark pill, because the top ribbon runs behind it
+private val OnbSkipPill = Color(0xE60C0C0E)
+private val OnbSkipEdge = Color(0x1EFFFFFF)
+private val OnbSkipInk = Color(0xFFE8E8EC)
 
 /** The design's pixels, as this window's: one base pixel is 1/582 of the width. */
 private class Onb(val width: Dp) {
@@ -163,27 +167,30 @@ fun Onboarding(onDone: () -> Unit) {
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { next() },
     ) {
         val m = Onb(maxWidth)
-        // a way out of the first run from its first screen, without tapping through all of it
-        Text(
-            "Skip",
-            modifier = Modifier
-                .align(Alignment.TopEnd)
-                .padding(top = m.d(30f), end = m.d(34f))
-                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onDone() }
-                .padding(horizontal = m.d(16f), vertical = m.d(12f)),
-            color = OnbDim,
-            fontFamily = bold,
-            fontWeight = FontWeight.Bold,
-            fontSize = m.t(21f),
-        )
         // the ground: his own red silk, filled to the window and cropped, the black taking the
         // overflow; a window far from the picture's own shape keeps the flat dark rather than
-        // stretching the ribbons into a smear
+        // stretching the ribbons into a smear. It goes down before anything that sits on it.
         val silk = remember { asset(context, "onboarding/silk.webp") }
         val windowShape = maxWidth / maxHeight
         if (silk != null && windowShape > OnbSilkShape * 0.82f && windowShape < OnbSilkShape * 1.30f) {
             Image(silk, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         }
+        // a way out of the first run from its first screen, without tapping through all of it; the
+        // pill is there because the ribbons run behind it, and plain text on them cannot be read
+        Text(
+            "Skip",
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .padding(top = m.d(26f), end = m.d(30f))
+                .background(OnbSkipPill, RoundedCornerShape(percent = 50))
+                .border(m.d(1.2f), OnbSkipEdge, RoundedCornerShape(percent = 50))
+                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onDone() }
+                .padding(horizontal = m.d(26f), vertical = m.d(12f)),
+            color = OnbSkipInk,
+            fontFamily = bold,
+            fontWeight = FontWeight.Bold,
+            fontSize = m.t(21f),
+        )
         Column(Modifier.fillMaxSize()) {
             if (page < first) {
                 EpicIntro(m, bold, medium, epic)
