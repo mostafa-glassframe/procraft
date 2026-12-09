@@ -737,6 +737,22 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /**
+     * The paper the page shows on screen, which the chrome and the room round it follow: a numbered
+     * page's own sheet, black on a neon page, else the artwork's background colour.
+     *
+     * A numbered page's sheet covers the background layer, so the background's colour is not what he
+     * sees on the page there. Following it repainted the app's own surface - the bars and the room -
+     * for a colour the page never showed, which is how a black background landed on the interface
+     * instead of on the page.
+     */
+    val paperShown: BackgroundInfo
+        get() = when {
+            numberedNeon -> BackgroundInfo(0f, 0f, 0f, true)
+            numbered != null -> BackgroundInfo(1f, 1f, 1f, true)
+            else -> background
+        }
+
+    /**
      * The app's own background, as the workspace round the canvas takes it: the same colour the
      * gallery and the panels sit on, so the room round the page is the interface's own rather than a
      * dark fixed here.

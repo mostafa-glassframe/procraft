@@ -116,8 +116,10 @@ private fun ScreensShown(vm: CanvasViewModel, keptClear: Clearance) {
         return
     }
     // the panels follow the paper under them, not the phone's own theme: over light paper they are
-    // pale with dark ink, over a dark canvas dark with light ink (see Pc.canvasPale)
-    val paper = vm.background
+    // pale with dark ink, over a dark canvas dark with light ink (see Pc.canvasPale). The paper is the
+    // one the page shows, not the background layer: a numbered page's sheet covers that (see
+    // CanvasViewModel.paperShown), so its colour must not repaint the chrome and the room
+    val paper = vm.paperShown
     androidx.compose.runtime.SideEffect {
         val luminance = 0.2126f * paper.r + 0.7152f * paper.g + 0.0722f * paper.b
         Pc.canvasPale = paper.visible && luminance > 0.5f
