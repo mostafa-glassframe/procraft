@@ -17,6 +17,7 @@ import io.github.artcraftandroid.procraft.core.CompanionMode
 import io.github.artcraftandroid.procraft.core.PointerKind
 import io.github.artcraftandroid.procraft.core.TouchCommand
 import io.github.artcraftandroid.procraft.core.TouchMove
+import io.github.artcraftandroid.procraft.core.TouchSettings
 import io.github.artcraftandroid.procraft.core.TransformHandle
 import io.github.artcraftandroid.procraft.core.Adjustment
 
@@ -377,7 +378,7 @@ class CanvasSurfaceView(context: Context, private val vm: CanvasViewModel) : Sur
             }
             // every sample as it arrives, not batched to the frame
             requestUnbufferedDispatch(e)
-            s.setTouchSettings(vm.touchSettings())
+            s.setTouchSettings(canvasTouchSettings())
             // with a panel open, the touch waits to be a tap or a drag
             s.setTouchPanelOpen(vm.panel != Panel.NONE)
             // Continue filling: each touch fills where it lands; slid, it changes the threshold
@@ -425,15 +426,35 @@ class CanvasSurfaceView(context: Context, private val vm: CanvasViewModel) : Sur
         return true
     }
 
+    /**
+     * The shared touches' settings for what the canvas is showing. A page is coloured from its
+     * palette and never painted, so a page's settings have one finger moving the canvas: the finger
+     * the page hands to the core once it has travelled pans rather than paints, and a finger that
+     * stays put still fills.
+     */
+    private fun canvasTouchSettings(): TouchSettings {
+        val set = vm.touchSettings()
+        if (vm.numbered == null) return set
+        return set.copy(fingerPaint = false, oneFingerPan = true, touch = null)
+    }
+
     /** The touch that landed on the page, waiting to be filled: its pointer, its kind and its samples. */
     private var pageHeld: Triple<ULong, PointerKind, List<PenSample>>? = null
     private var pageHeldAt = 0f to 0f
 
+    /** The page's finger has travelled past its slop: it moves the canvas now, and fills nothing. */
+    private var pagePans = false
+
+    /** How far a finger on a page may travel and still be filling it: about 10 dp, the usual touch slop. */
+    private val pageSlop: Float by lazy { 10f * resources.displayMetrics.density }
+
     /**
      * A page takes every touch and paints none of them. One finger fills the shape it landed on when
-     * it lifts, however far it wandered and however long it stayed; two fingers are the canvas's, for
-     * zoom and pan, and the finger that began them is handed to the core where it was left so the
-     * gesture works, the page itself taking nothing.
+     * it lifts without having travelled; a finger that travels past [pageSlop] is moving the canvas
+     * instead, and is handed to the core where it went down so it pans from there, the shape it
+     * began in left unfilled. Two fingers are the canvas's, for zoom and pan, and the finger that
+     * began them is handed to the core where it was left so the gesture works, the page itself
+     * taking nothing.
      *
      * Answers whether the touch was the page's and the caller is done with it.
      */
@@ -443,6 +464,7 @@ class CanvasSurfaceView(context: Context, private val vm: CanvasViewModel) : Sur
                 val i = e.actionIndex
                 pageHeld = Triple(e.getPointerId(i).toULong(), kindOf(e, i), samples(e, i))
                 pageHeldAt = e.x to e.y
+                pagePans = false
                 return true
             }
             MotionEvent.ACTION_POINTER_DOWN -> {
@@ -450,12 +472,32 @@ class CanvasSurfaceView(context: Context, private val vm: CanvasViewModel) : Sur
                 // core where it went down, so a pinch and a two-finger pan work as they always did
                 pageHeld?.let { (id, kind, held) -> runCatching { s.touchDown(id, kind, held) } }
                 pageHeld = null
+                pagePans = false
                 return false
             }
-            MotionEvent.ACTION_MOVE -> return pageHeld != null
+            MotionEvent.ACTION_MOVE -> {
+                // a finger already moving the canvas: the core's, as every other move is
+                if (pagePans) return false
+                val (id, kind, held) = pageHeld ?: return false
+                val dx = e.x - pageHeldAt.first
+                val dy = e.y - pageHeldAt.second
+                if (dx * dx + dy * dy <= pageSlop * pageSlop) return true
+                // it has travelled: it moves the canvas, and the shape it began in is not filled. The
+                // down it gave the page is handed to the core where it landed, so the pan starts
+                // there rather than at this move, and this move is the caller's to route as usual
+                pageHeld = null
+                pagePans = true
+                runCatching { s.touchDown(id, kind, held) }.getOrNull()?.let { obey(it) }
+                return false
+            }
             MotionEvent.ACTION_UP -> {
                 val held = pageHeld
                 pageHeld = null
+                // the finger that was moving the canvas lets go of it: the core's up, as any other
+                if (pagePans) {
+                    pagePans = false
+                    return false
+                }
                 if (held == null) return false
                 val (x, y) = pageHeldAt
                 // filled only if the lift is inside the shape the touch began in: a finger that
@@ -470,6 +512,7 @@ class CanvasSurfaceView(context: Context, private val vm: CanvasViewModel) : Sur
             }
             MotionEvent.ACTION_CANCEL -> {
                 pageHeld = null
+                pagePans = false
                 return false
             }
         }
@@ -519,7 +562,7 @@ class CanvasSurfaceView(context: Context, private val vm: CanvasViewModel) : Sur
     /** A side button went down with the pen at ([x], [y]); a fault in the core costs the press, not the app. */
     private fun penPressed(s: CanvasSession, second: Boolean, x: Float, y: Float) = penFault {
         // as they are now: nothing has told the session if no touch has come since they were set
-        s.setTouchSettings(vm.touchSettings())
+        s.setTouchSettings(canvasTouchSettings())
         obey(s.touchPenButton(second, x, y))
         vm.penButtonDone()
     }
@@ -553,7 +596,7 @@ class CanvasSurfaceView(context: Context, private val vm: CanvasViewModel) : Sur
                 PenKeyAction.PRESSED -> if (penButtons.key(button, down = true).first != 0) penPressed(s, second, at.x, at.y)
                 PenKeyAction.LET_GO -> if (penButtons.key(button, down = false).second != 0) penLetGo(s, second)
                 PenKeyAction.DOUBLE_TAPPED -> penFault {
-                    s.setTouchSettings(vm.touchSettings())
+                    s.setTouchSettings(canvasTouchSettings())
                     obey(s.touchPenDoubleTap(PenPreferred.SWITCH_ERASER, at.x, at.y))
                     vm.penButtonDone()
                 }
