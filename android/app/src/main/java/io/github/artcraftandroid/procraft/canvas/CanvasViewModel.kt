@@ -742,6 +742,13 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
      * dark fixed here.
      */
     private fun appBackground(s: CanvasSession) {
+        // a neon page's room is black, as its paper is: the glow is read against black, and the
+        // theme's wave behind the page made the style look like a mistake on the phone
+        if (numberedNeon) {
+            s.setSurroundColour(0f, 0f, 0f)
+            s.setSurroundPicture(null)
+            return
+        }
         // the chrome's own background, as the chrome itself decides it: the interface setting or a pale
         // paper on screen (Pc.light), never the setting alone, or a white page would sit on a dark room
         if (io.github.artcraftandroid.procraft.ui.Pc.light) {
@@ -3144,6 +3151,8 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
                 markNumberedShown()
                 numberedRev += 1
                 keepNumbered()
+                // the room turns black with the paper
+                refreshSurround()
             } else {
                 message = "This template has no closed areas to colour."
             }
@@ -5765,6 +5774,7 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
                 // the page is painted over its template, not into it
                 protectTemplate(s, brought)
                 numberedNeon = false
+                refreshSurround()
                 numbered = page
                 numberedFill.clear()
                 numberedCustomRegions.clear()
@@ -6173,6 +6183,7 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
                 numberedPlace = loaded.second
                 numbered = loaded.first
                 numberedNeon = File(dir, "neon.txt").isFile
+                refreshSurround()
                 markNumberedShown()
                 numberedRev += 1
                 protectedTemplate = layers.firstOrNull { it.reference && it.locked }?.id

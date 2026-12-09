@@ -3295,7 +3295,7 @@ private fun TemplatesPage(vm: CanvasViewModel) {
                         }
                     }
                     Spacer(Modifier.height(10.dp))
-                    TemplateChoice("نيون", "Lit lines on black paper: every shape fills from one colour ramp. No numbers.", true) {
+                    TemplateChoice("Neon", "Lit lines on black paper: every shape fills from one colour ramp. No numbers.", true) {
                         choosing = null
                         making = t.file
                         scope.launch {

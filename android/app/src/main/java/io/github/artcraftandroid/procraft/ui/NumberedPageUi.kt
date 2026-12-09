@@ -389,7 +389,7 @@ private fun NeonLegend(
                 Box(
                     Modifier.size(width = 22.dp, height = 17.dp)
                         .clip(RoundedCornerShape(5.dp))
-                        .background(Color(io.github.artcraftandroid.procraft.canvas.Neon.colour(i / 13f))),
+                        .background(Color(0xFF000000.toInt() or io.github.artcraftandroid.procraft.canvas.Neon.colour(i / 13f))),
                 )
                 Spacer(Modifier.height(3.dp))
             }
