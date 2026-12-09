@@ -30,6 +30,8 @@ import androidx.compose.ui.input.pointer.changedToDownIgnoreConsumed
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -228,6 +230,20 @@ private fun ScreensShown(vm: CanvasViewModel, keptClear: Clearance) {
             val barsShown = androidx.compose.animation.core.animateFloatAsState(if (vm.barsHidden) 0f else 1f, Motion.bars(), label = "bars").value
             // (with the interface hidden nothing is drawn over the canvas: a tap on the canvas itself brings
             // the bars back, and paints nothing: see CanvasSurfaceView)
+            // a tap anywhere but an open popup closes it, before it reaches the canvas and paints:
+            // the + menu and the arrow's pane are one at a time, and either goes on a tap outside it
+            if (InsertAsk.open.value || BarMore.open.value) {
+                Box(
+                    Modifier.fillMaxSize().zIndex(8f)
+                        .clickable(
+                            interactionSource = androidx.compose.runtime.remember { MutableInteractionSource() },
+                            indication = null,
+                        ) {
+                            InsertAsk.open.value = false
+                            BarMore.open.value = false
+                        },
+                )
+            }
             if (barsShown > 0f) {
                 // the top bar slides up off the screen and the side bar out to its side as they fade
                 val fade = Modifier.graphicsLayer { alpha = barsShown }
