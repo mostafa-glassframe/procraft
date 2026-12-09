@@ -188,6 +188,19 @@ fun Onboarding(onDone: () -> Unit) {
                         // the numbered page's legend is drawn here, from the palette itself, so the
                         // count in the row and the numbers on this card cannot drift apart
                         if (p.card.endsWith("card3.webp")) PaletteColumn()
+                        // the style the card shows, named on the card itself: the same pill the formats
+                        // card's badges are drawn in, in the interface's own text so it stays sharp at any
+                        // density and can be reworded without exporting the art again
+                        if (p.card.endsWith("card2.webp")) {
+                            Box(
+                                Modifier.align(Alignment.TopEnd).padding(top = m.d(25f), end = m.d(19f))
+                                    .clip(RoundedCornerShape(m.d(15f)))
+                                    .background(Color(0xFFF2F2F5))
+                                    .padding(horizontal = m.d(13f), vertical = m.d(8f)),
+                            ) {
+                                Text("Neon", color = Color(0xFF3D3C41), fontFamily = bold, fontWeight = FontWeight.Bold, fontSize = m.t(13.5f))
+                            }
+                        }
                     }
                 }
                 Spacer(Modifier.height(m.d(16f)))
