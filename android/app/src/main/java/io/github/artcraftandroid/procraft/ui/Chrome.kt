@@ -231,6 +231,12 @@ fun TopBar(vm: CanvasViewModel, modifier: Modifier = Modifier, drop: Dp = 0.dp) 
                         upright = false,
                         selected = InsertAsk.open.value,
                         onHold = { ToolHelp.showing.value = "Insert" to toolWhat("Insert") },
+                        // the + says where it is, so its menu can hang under it
+                        modifier = Modifier.onGloballyPositioned { at ->
+                            val centre = at.positionInRoot().x + at.size.width / 2f
+                            val was = InsertAsk.centre.value
+                            if (was == null || kotlin.math.abs(was - centre) > 0.5f) InsertAsk.centre.value = centre
+                        },
                      ) {
                         // the bar's popups are one at a time: the arrow's pane goes before this one comes
                         val opening = !InsertAsk.open.value
@@ -557,6 +563,7 @@ private fun ActionButton(
     upright: Boolean = false,
     onHold: (() -> Unit)? = null,
     enabled: Boolean = true,
+    modifier: Modifier = Modifier,
     onClick: () -> Unit = {},
 ) {
     val lit = animateHighlight(selected && enabled)
@@ -566,7 +573,7 @@ private fun ActionButton(
         onHold != null -> Modifier.tapOrHold(onClick, onHold)
         else -> Modifier.tap(onClick = onClick)
     }
-    Box(Modifier.buttonSize(width, upright).then(touch), contentAlignment = Alignment.Center) {
+    Box(modifier.buttonSize(width, upright).then(touch), contentAlignment = Alignment.Center) {
         BarTile(lit = lit, k = k, width = width) {
             // the glyph is drawn in a 24 frame, shown [glyph] across; dimmed with nothing to do
             val ink = if (enabled) lerp(Pc.BarTileGlyph, Color.White, lit) else Pc.BarTileGlyph.copy(alpha = 0.34f)

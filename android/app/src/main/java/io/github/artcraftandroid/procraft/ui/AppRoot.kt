@@ -277,13 +277,22 @@ private fun ScreensShown(vm: CanvasViewModel, keptClear: Clearance) {
                         TopBar(vm, Modifier.align(Alignment.TopCenter).then(rememberFrost(0.dp, topGlass)).then(up).then(fade), drop = barDrop)
                         // the bar's +: what it can bring in, just under it
                         if (InsertAsk.open.value) {
+                            // (across: the menu hangs under the + itself. The bar's halves are not the
+                            // same width, so the + sits off the middle of the bar and a menu centred on
+                            // the bar stood beside it, its arrow pointing at nothing. The + says where
+                            // it is in root pixels; this box is drawn at the bar's own size, so the
+                            // distance is divided back out by that size and the density)
+                            val windowPx = maxWidth.value * rootDensity
+                            val plusPx = InsertAsk.centre.value ?: (windowPx / 2f)
+                            val underPlus = ((plusPx - windowPx / 2f) / (rootDensity * barK)).dp
                             InsertMenu(
                                 vm,
                                 // (the bar's own bottom, in the units this box is drawn in: barShown is
                                 // already scaled by the bar's part, so it is divided back out here, or the
                                 // menu starts inside the bar - its first row under the glass - whenever
                                 // Edit layout has the bar at a size other than its own)
-                                Modifier.align(Alignment.TopCenter).offset(y = Pc.barShown / barK + 8.dp).zIndex(9f)
+                                Modifier.align(Alignment.TopCenter)
+                                    .offset(x = underPlus, y = Pc.barShown / barK + 8.dp).zIndex(9f)
                                     .then(fade),
                             )
                         }

@@ -142,6 +142,12 @@ private val ModelTabs = Tabs.map { if (it.label == "Video") Tab("3D", PcIcons.Ta
 /** Whether the bar's + has its choices out: a photo, a file, or the camera. */
 internal object InsertAsk {
     val open = androidx.compose.runtime.mutableStateOf(false)
+    /**
+     * Where the + itself stands across the window, in root pixels, put there by the button as it is
+     * laid out: the menu hangs under the + rather than under the middle of the bar, because the
+     * bar's two halves are not the same width and the + does not sit on its centre.
+     */
+    val centre = androidx.compose.runtime.mutableStateOf<Float?>(null)
 }
 
 /**
