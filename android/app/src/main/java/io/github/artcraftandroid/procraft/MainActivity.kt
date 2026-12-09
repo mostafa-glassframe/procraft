@@ -168,6 +168,8 @@ class MainActivity : ComponentActivity() {
         DeviceWatch.stop()
         vm.appInFront(false)
         vm.saveNow()
+        // out of sight, the gallery's decoded thumbnails go too: they are read again from their files
+        io.github.artcraftandroid.procraft.ui.letGoOfGalleryThumbnails()
         displays.unregisterDisplayListener(displayListener)
         projection?.dismiss()
         projection = null

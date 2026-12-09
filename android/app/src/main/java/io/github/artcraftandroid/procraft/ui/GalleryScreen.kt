@@ -2136,8 +2136,21 @@ private val ThumbShadowDrop = 5.dp
 private val ThumbShadow get() = if (Pc.light) Color(0x1D000000) else Color(0x45000000)
 private val ThumbRim get() = if (Pc.light) Color(0xFFB0B0B0) else Color(0xFF6E6E6E)
 
-/** The thumbnails last decoded, by file: shown while one loads again. */
-private val ThumbnailsShown = android.util.LruCache<String, ImageBitmap>(128)
+/**
+ * The thumbnails last decoded, by file: shown while one loads again. Held to a share of the heap
+ * rather than to a count of pictures: a 512 square thumbnail is a megabyte, so the 128 pictures it
+ * used to keep could come to 128 MB, and how many are worth keeping depends on the phone.
+ */
+private val ThumbnailsShown = object : android.util.LruCache<String, ImageBitmap>(
+    (Runtime.getRuntime().maxMemory() / 16).coerceIn(16L shl 20, 64L shl 20).toInt(),
+) {
+    override fun sizeOf(key: String, value: ImageBitmap): Int = value.width * value.height * 4
+}
+
+/** Lets go of every thumbnail decoded so far: each is read again from its file as the gallery asks. */
+internal fun letGoOfGalleryThumbnails() {
+    ThumbnailsShown.evictAll()
+}
 
 /**
  * An artwork's thumbnail, as large as fits in its cell's box, with a soft shadow; while selecting,
