@@ -35,6 +35,12 @@ val appVersionCode: Int = run {
             "gradle.properties: procraft.versionCode=$listed, but version $appVersion's is $base (set both before tagging)"
         }
     }
+    // a sideloaded build carries the run that built it, so two builds of one version can never
+    // share a version code: Android refuses to install one over the other, which is what happened
+    // to 119 and 121 (both 8012)
+    val builtBy = providers.gradleProperty("procraft.buildNumber").orNull?.trim()?.toIntOrNull()
+        ?: providers.environmentVariable("GITHUB_RUN_NUMBER").orNull?.trim()?.toIntOrNull()
+    if (builtBy != null) return@run base * 100000 + (builtBy % 100000)
     val abi = when (rustAbis.singleOrNull()) {
         "armeabi-v7a" -> 1
         "arm64-v8a" -> 2
