@@ -67,4 +67,37 @@ object LineColour {
         }
         return Bitmap.createBitmap(out, w, h, Bitmap.Config.ARGB_8888)
     }
+
+    /**
+     * [picture] as ink and nothing else: each pixel comes back in [rgb], as opaque as its ink is dark,
+     * and the paper round it is left clear. A page drawn from this carries no sheet of its own, so the
+     * sheet it shows is the canvas's background colour, whatever he sets that to, and a background
+     * left with no colour leaves the page with none either. The clear paper is kept white under its
+     * clearness rather than black: a fill reads the paper's tone to know where a shape stops, and a
+     * black it read as the ink's would walk straight through the lines.
+     */
+    fun inkOnly(picture: Bitmap, rgb: Int): Bitmap {
+        val w = picture.width
+        val h = picture.height
+        val px = IntArray(w * h)
+        picture.getPixels(px, 0, w, 0, 0, w, h)
+        val r = (rgb shr 16) and 0xFF
+        val g = (rgb shr 8) and 0xFF
+        val b = rgb and 0xFF
+        val out = IntArray(w * h)
+        for (i in px.indices) {
+            if (rgb == NONE) {
+                out[i] = 0
+                continue
+            }
+            val c = px[i]
+            val a = (c ushr 24) and 0xFF
+            val lum = (((c shr 16) and 0xFF) * 299 + ((c shr 8) and 0xFF) * 587 + (c and 0xFF) * 114) / 1000
+            // clear paper reads as white, as tint reads it
+            val v = (lum * a + 255 * (255 - a)) / 255
+            val ink = 255 - v
+            out[i] = if (ink <= 0) 0x00FFFFFF else (ink shl 24) or (r shl 16) or (g shl 8) or b
+        }
+        return Bitmap.createBitmap(out, w, h, Bitmap.Config.ARGB_8888)
+    }
 }

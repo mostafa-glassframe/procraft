@@ -126,8 +126,17 @@ fun NumberedNumbers(vm: CanvasViewModel) {
                     val numberSize = minOf(fits, biggest)
                     // the digits take their colour from what they sit on: dark on a light fill, light on
                     // a dark one, so the number reads whatever colour the region is given, whether that
-                    // colour is the page's own or one he picked
-                    val under = if (page.filled.getOrElse(r) { false }) (page.colourOf(r) ?: 0xFFFFFFFF.toInt()) else 0xFFFFFFFF.toInt()
+                    // colour is the page's own or one he picked. A shape not yet filled sits on the
+                    // page's sheet, and the sheet is the background's own colour now, so the ink is
+                    // taken from that as well: on a black sheet the numbers go light
+                    val sheet = vm.paperShown
+                    val sheetInk = if (!sheet.visible) 0xFF000000.toInt() else {
+                        val sr = (sheet.r * 255f).toInt().coerceIn(0, 255)
+                        val sg = (sheet.g * 255f).toInt().coerceIn(0, 255)
+                        val sb = (sheet.b * 255f).toInt().coerceIn(0, 255)
+                        (sr shl 16) or (sg shl 8) or sb
+                    }
+                    val under = if (page.filled.getOrElse(r) { false }) (page.colourOf(r) ?: 0xFFFFFFFF.toInt()) else sheetInk
                     val light = ((under shr 16 and 0xFF) * 299 + (under shr 8 and 0xFF) * 587 + (under and 0xFF) * 114) / 1000
                     paint.color = if (light < 140) 0xFFFFFFFF.toInt() else 0xFF1A1A1A.toInt()
                     paint.textSize = numberSize

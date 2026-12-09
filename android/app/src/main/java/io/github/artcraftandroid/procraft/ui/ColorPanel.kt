@@ -270,6 +270,45 @@ internal class ModelColor(val c: ColorPick, val model: ColourModel, private val 
 private fun ColourTrack.paints(): List<Color> = colours.map { rgbColor(it.toInt()) }
 
 /**
+ * The background's other choice, at the top of its panel: a sheet with no colour at all. A page whose
+ * sheet has none carries none into a PNG either, so it is the colour that is no colour rather than one
+ * more swatch in the picker, and it is where he cannot miss it.
+ */
+@Composable
+private fun BackgroundTransparentRow(vm: CanvasViewModel) {
+    val clear = !vm.background.visible
+    Row(
+        Modifier.padding(start = 20.dp, end = 20.dp, top = 10.dp).fillMaxWidth().height(48.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(if (clear) Pc.Accent else Pc.Row)
+            .clickable { vm.setBackgroundVisible(clear) },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        // the chequerboard: the colour that is no colour
+        Column(Modifier.padding(start = 14.dp).size(24.dp).clip(RoundedCornerShape(6.dp))) {
+            Row {
+                Box(Modifier.size(12.dp).background(Color(0xFFE4E4E4)))
+                Box(Modifier.size(12.dp).background(Color(0xFFAFAFAF)))
+            }
+            Row {
+                Box(Modifier.size(12.dp).background(Color(0xFFAFAFAF)))
+                Box(Modifier.size(12.dp).background(Color(0xFFE4E4E4)))
+            }
+        }
+        Text(
+            "Transparent",
+            color = if (clear) Color.White else Pc.PanelTitle,
+            fontSize = 16.sp,
+            maxLines = 1,
+            modifier = Modifier.padding(start = 12.dp).weight(1f),
+        )
+        if (clear) Box(Modifier.padding(end = 14.dp).size(18.dp)) {
+            Icon(PcIcons.DoneTick, contentDescription = null, tint = Color.White, modifier = Modifier.fillMaxSize())
+        }
+    }
+}
+
+/**
  * The colour panel: the current and second colours, a picker per mode, the history and the mode
  * tabs. With [background] it sets the canvas's background colour instead, titled so, with a tick
  * that closes it. On a screen less than [ShortScreen] tall it leaves the history out and tightens
@@ -339,6 +378,9 @@ fun ColorPanel(vm: CanvasViewModel, arrowX: Dp, screenHeight: Dp, modifier: Modi
             if (!background) UndockHandle(vm, Modifier.align(Alignment.TopCenter))
             if (vm.colorMode == ColorMode.HARMONY) HarmonyKindButton(vm)
         }
+        // the background's second choice, above the pickers and never scrolled away: the sheet takes
+        // the colour picked below, or no colour at all
+        if (background) BackgroundTransparentRow(vm)
         if (vm.colorMode == ColorMode.PALETTES) {
             Palettes(vm, c, (screenHeight - PalettesRest).coerceIn(40.dp, if (short) 458.dp else 577.dp))
         } else Column(Modifier.weight(1f, fill = false).kineticVerticalScroll(rememberScrollState())) {

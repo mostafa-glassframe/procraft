@@ -748,7 +748,8 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
     val paperShown: BackgroundInfo
         get() = when {
             numberedNeon -> BackgroundInfo(0f, 0f, 0f, true)
-            numbered != null -> BackgroundInfo(1f, 1f, 1f, true)
+            // a numbered page carries no sheet of its own: the sheet it shows is the background's own
+            // colour, so that colour is the paper the chrome and the room have to follow
             else -> background
         }
 
@@ -3097,9 +3098,12 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
         if (opening || session != null) return
         opening = true
         viewModelScope.launch {
-            // the layer is the template's lines in the colour he picked; the page itself is read from
-            // the clean picture, so the shapes it finds are the same whatever colour the lines are
-            val image = frameImage(LineColour.tint(picture, lineColour))
+            // the layer is the template's ink in the colour he picked, with no paper under it: the sheet
+            // the page shows is the canvas's background, so the colour he sets there reaches the page
+            // itself instead of being covered by a white sheet of the template's own; the page itself
+            // is read from the clean picture, so the shapes it finds are the same whatever colour the
+            // lines are
+            val image = frameImage(LineColour.inkOnly(picture, lineColour))
             val s = withContext(Dispatchers.IO) {
                 CanvasSession.fromImage(image, title).also { loadBrushes(it) }
             }
@@ -3108,6 +3112,10 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
             keepKind(folder.path, KIND_DESIGN)
             start(s, folder, brushesLoaded = true)
             startedNew()
+            // white to open on, as the sheet the page used to carry was: from here the sheet is the
+            // background's own colour, and the background panel is where he sets it
+            s.setBackgroundColor(1f, 1f, 1f, false)
+            s.setBackgroundVisible(true)
             // the template is the artwork's one layer: kept as the protected base, an empty layer above it
             s.layers().firstOrNull()?.let { protectTemplate(s, it.id) }
             withContext(Dispatchers.IO) { told(runCatching { s.save(folder.path) }.map { true }) }
@@ -11972,6 +11980,17 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
 
     fun toggleBackground() = layerChange(thumbs = false) { it.setBackgroundVisible(!background.visible) }
 
+    /**
+     * The background with a colour ([visible]) or with none at all. None leaves a numbered page's
+     * sheet with no colour either, and a PNG exported from it carries none.
+     */
+    fun setBackgroundVisible(visible: Boolean) {
+        val s = session ?: return
+        if (background.visible == visible) return
+        s.setBackgroundVisible(visible)
+        refresh()
+    }
+
     /** The Layers panel shows the colour panel, picking the background's colour. */
     var backgroundPicking by mutableStateOf(false)
         private set
@@ -11992,6 +12011,8 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
     fun setBackgroundRgb(rgb: Int, done: Boolean) {
         val s = session ?: return
         s.setBackgroundColor(((rgb shr 16) and 0xFF) / 255f, ((rgb shr 8) and 0xFF) / 255f, (rgb and 0xFF) / 255f, done)
+        // a colour picked for the background is a sheet with a colour: one left with none shows it again
+        if (!background.visible) s.setBackgroundVisible(true)
         if (done) refresh() else background = s.background()
     }
 
