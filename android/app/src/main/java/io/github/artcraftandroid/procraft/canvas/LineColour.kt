@@ -33,8 +33,8 @@ object LineColour {
     /**
      * [picture] with its ink in [rgb]: each pixel is mixed towards the colour by how dark it is, so
      * black lines come out the colour whole, a soft edge keeps its softness, and the paper is left
-     * as it was. Black is the picture itself, given back untouched. [NONE] takes the ink out instead:
-     * its opacity falls by how dark it was, so the lines go and the paper stays.
+     * as it was. Black is the picture itself, given back untouched. [NONE] paints the ink out to the
+     * paper instead: every pixel with ink in it comes back white, so no line and no soft edge is left.
      */
     fun tint(picture: Bitmap, rgb: Int): Bitmap {
         if (rgb == 0) return picture
@@ -57,8 +57,9 @@ object LineColour {
             val v = (lum * a + 255 * (255 - a)) / 255
             val t = 1f - v / 255f
             out[i] = if (t <= 0.02f) c else if (rgb == NONE) {
-                // no outline: the ink goes rather than changes colour, so the paper is all that is left
-                ((a - (a * t).toInt()).coerceIn(0, 255) shl 24) or (red shl 16) or (green shl 8) or blue
+                // no outline: the ink is painted out to the paper rather than coloured, so not even a
+                // soft edge of it is left. Fading its opacity instead left a grey ghost of every line
+                (a shl 24) or 0x00FFFFFF
             } else {
                 fun mix(base: Int, to: Int): Int = (base + (to - base) * t).toInt().coerceIn(0, 255)
                 (a shl 24) or (mix(red, r) shl 16) or (mix(green, g) shl 8) or mix(blue, b)
