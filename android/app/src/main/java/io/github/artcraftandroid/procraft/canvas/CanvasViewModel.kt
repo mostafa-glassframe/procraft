@@ -5146,7 +5146,7 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
             }
             // a mask that takes what is pasted has no use for a copy of the picture
             if (!private && !(modelOpen && !modelFlat) && s.pastesIntoMask()) {
-                val image = withContext(Dispatchers.IO) { decodePicture(uri, io.github.artcraftandroid.procraft.ui.CanvasSpace.p3) }
+                val image = withContext(Dispatchers.IO) { decodePicture(uri, io.github.artcraftandroid.procraft.ui.CanvasSpace.p3, most = pictureMostForThisCanvas()) }
                 if (image != null && withContext(Dispatchers.Default) { s.pastePictureIntoMask(image) }) {
                     refresh()
                     return@launch
@@ -6276,7 +6276,7 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
                 return !done.full
             }
         }
-        val image = withContext(Dispatchers.IO) { decodePicture(uri, io.github.artcraftandroid.procraft.ui.CanvasSpace.p3) }
+        val image = withContext(Dispatchers.IO) { decodePicture(uri, io.github.artcraftandroid.procraft.ui.CanvasSpace.p3, most = pictureMostForThisCanvas()) }
         if (image == null) {
             message = "This picture can't be opened."
             return false
@@ -6400,14 +6400,27 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
     }.getOrDefault(false)
 
     /**
-     * A picture's straight RGBA pixels, at most [MAX_PICTURE] pixels on a side, its colours turned
-     * into Display P3 ([p3]) or sRGB.
+     * The side a picture brought into the open canvas is read at most: twice the canvas's longer side,
+     * so a picture scaled up once it is in still has the pixels for it, and never more than [MAX_PICTURE].
+     * A 1080 canvas reads a 12 megapixel photo at 2160 rather than 4096: a 16 MB bitmap rather than 64.
      */
-    private fun decodePicture(uri: android.net.Uri, p3: Boolean): io.github.artcraftandroid.procraft.core.ThumbnailImage? = runCatching {
+    private fun pictureMostForThisCanvas(): Int {
+        val info = session?.info() ?: return MAX_PICTURE
+        val side = maxOf(info.width, info.height).toInt().coerceAtLeast(1)
+        return (side * 2).coerceAtMost(MAX_PICTURE)
+    }
+
+    /**
+     * A picture's straight RGBA pixels, at most [MAX_PICTURE] pixels on a side, its colours turned
+     * into Display P3 ([p3]) or sRGB. [most] is the side it is read at most: a picture brought into
+     * an open canvas is read at that canvas's size rather than at the largest a canvas may be, since
+     * anything bigger is thrown away in the placing.
+     */
+    private fun decodePicture(uri: android.net.Uri, p3: Boolean, most: Int = MAX_PICTURE): io.github.artcraftandroid.procraft.core.ThumbnailImage? = runCatching {
         val resolver = getApplication<Application>().contentResolver
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
-        val sample = halvingsToFit(bounds.outWidth, bounds.outHeight, MAX_PICTURE)
+        val sample = halvingsToFit(bounds.outWidth, bounds.outHeight, most)
         val options = BitmapFactory.Options().apply {
             inSampleSize = sample
             inPremultiplied = false
