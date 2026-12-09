@@ -1252,9 +1252,7 @@ impl State {
     /// interface's own.
     #[cfg_attr(not(target_os = "android"), allow(dead_code))]
     pub(crate) fn surround(&self) -> [f32; 3] {
-        self.app_surround
-            .or(self.plugin_surround)
-            .unwrap_or(if self.light { SURROUND_LIGHT } else { SURROUND })
+        self.app_surround.or(self.plugin_surround).unwrap_or(if self.light { SURROUND_LIGHT } else { SURROUND })
     }
 
     /// Places the canvas in the window the first time: fitted, turned as the gallery shows it (its

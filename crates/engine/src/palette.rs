@@ -526,11 +526,7 @@ fn from_oklab(lab: [f64; 3]) -> u32 {
     ];
     let gamma = |c: f64| {
         let c = c.clamp(0.0, 1.0);
-        if c <= 0.003_130_8 {
-            12.92 * c
-        } else {
-            1.055 * c.powf(1.0 / 2.4) - 0.055
-        }
+        if c <= 0.003_130_8 { 12.92 * c } else { 1.055 * c.powf(1.0 / 2.4) - 0.055 }
     };
     let [r, g, b] = rgb.map(|c| (gamma(c).clamp(0.0, 1.0) * 255.0).round() as u32);
     r << 16 | g << 8 | b
@@ -575,7 +571,7 @@ pub fn picture_set(pixels: &[u32]) -> Vec<u32> {
     // the groups: the commonest colour, then each colour furthest from those taken (its share
     // counting), to as many as the picture has
     let groups = SET_GROUPS.min(points.len());
-    let first = points.iter().enumerate().max_by(|a, b| a.1 .1.total_cmp(&b.1 .1)).map_or(0, |(i, _)| i);
+    let first = points.iter().enumerate().max_by(|a, b| a.1.1.total_cmp(&b.1.1)).map_or(0, |(i, _)| i);
     let mut taken = vec![first];
     let mut centres = vec![points[first].0];
     while centres.len() < groups {

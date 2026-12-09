@@ -182,11 +182,7 @@ impl Palettes {
         }
         let name = {
             let trimmed = name.trim();
-            if trimmed.is_empty() {
-                "Palette from photo".to_owned()
-            } else {
-                trimmed.to_owned()
-            }
+            if trimmed.is_empty() { "Palette from photo".to_owned() } else { trimmed.to_owned() }
         };
         self.change(|p, default| {
             p.push(Palette::new(name, colours.into_iter().map(|c| Some(c & 0xFF_FFFF))));
