@@ -5983,16 +5983,19 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
         else "Colour ${index + 1} picked: tap a shape to fill it with it."
     }
 
-    /** A tap at window point [at] on the page: the region under it, if still to do, filled with its colour. */
-    fun numberTap(at: Offset) {
-        val page = numbered ?: return
+    /**
+     * The shape at window point [at]: 0 when the point is on no shape, and -1 when there is no page
+     * to ask (a page whose place on the canvas was not kept says so).
+     */
+    private fun numberedRegionAt(at: Offset): Int {
+        val page = numbered ?: return -1
         val p = numberedPlace
         if (p == null) {
             // the page is here but where it sits on the canvas was not kept: said, not left silent
             message = "This page was saved without its place on the canvas, so a tap cannot fill it. Insert the template again to colour it."
-            return
+            return -1
         }
-        val c = windowToCanvas(at) ?: return
+        val c = windowToCanvas(at) ?: return -1
         val step = p.block * p.scale
         var px = (c.x - p.originX) / step
         var py = (c.y - p.originY) / step
@@ -6010,14 +6013,42 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
         }
         val x = kotlin.math.floor(px).toInt()
         val y = kotlin.math.floor(py).toInt()
-        // the shape the tap means: the one under it, or the nearest within a finger's width of page
-        // pixels, so a tap on the line between two shapes still colours one of them
-        val region = page.regionAt(x, y).takeIf { it != 0 } ?: page.regionNear(x, y, NUMBERED_TAP_REACH)
-        // every tap answers: off the shapes, and on a shape already coloured, each says why
+        // the shape the point means: the one under it, or the nearest within a finger's width of page
+        // pixels, so a tap on the line between two shapes still means one of them
+        return page.regionAt(x, y).takeIf { it != 0 } ?: page.regionNear(x, y, NUMBERED_TAP_REACH)
+    }
+
+    /** A tap at [at]: the shape under it, if it is still to do, filled with its colour. */
+    fun numberTap(at: Offset) {
+        val region = numberedRegionAt(at)
+        if (region < 0) return
         if (region == 0) {
             message = "Tap inside one of the shapes to colour it."
             return
         }
+        fillNumberedRegion(region)
+    }
+
+    /**
+     * A touch that went down at [down] and lifted at [up]. The shape under it is filled only when the
+     * lift is inside the shape the touch began in, so a sloppy tap inside a small petal still fills
+     * the petal while a finger that leaves its shape - as a pan does - paints nothing anywhere.
+     */
+    fun numberTapFrom(down: Offset, up: Offset) {
+        if (numbered == null) return
+        val started = numberedRegionAt(down)
+        if (started < 0) return
+        if (started == 0) {
+            message = "Tap inside one of the shapes to colour it."
+            return
+        }
+        if (numberedRegionAt(up) != started) return
+        fillNumberedRegion(started)
+    }
+
+    /** Fills shape [region] with the colour the page asks for, as one undo step. */
+    private fun fillNumberedRegion(region: Int) {
+        val page = numbered ?: return
         if (page.filled[region]) {
             message = "That shape is already coloured."
             return
@@ -6037,7 +6068,9 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
         val colour: Int? = when {
             // a neon page takes its colour from the ramp by where the shape sits, so neighbours step
             // along the ramp and the page reads as one light rather than as a palette
-            numberedNeon -> Neon.fill(y / (page.height - 1).coerceAtLeast(1).toFloat(), region)
+            numberedNeon -> Neon.fill(
+                page.poles[region * 2 + 1] / (page.height - 1).coerceAtLeast(1).toFloat(), region,
+            )
             custom -> colorRgb()
             else -> page.colourOfNumber(numberedPicked) ?: page.colourOf(region)
         }
@@ -6054,8 +6087,10 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
             ((colour shr 16) and 0xFF) / 255f, ((colour shr 8) and 0xFF) / 255f, (colour and 0xFF) / 255f, NUMBERED_FILL_THRESHOLD,
         )
         assertTemplateReference()
+        // the fill goes into the shape at its own middle, never at the point the touch was taken for:
+        // a point on a line would fill the line and leave the shape counted done with no colour
         val atShape = numberedToCanvas(page.poles[region * 2], page.poles[region * 2 + 1])
-            ?.let { canvasToWindow(it) } ?: at
+            ?.let { canvasToWindow(it) } ?: return
         tapFill(atShape, fill)
         tapFillEnd(true)
         filled()

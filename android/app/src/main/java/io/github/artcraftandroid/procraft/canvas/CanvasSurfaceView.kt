@@ -511,7 +511,12 @@ class CanvasSurfaceView(context: Context, private val vm: CanvasViewModel) : Sur
                 pageHeld = null
                 if (held == null) return false
                 val (x, y) = pageHeldAt
-                vm.numberTap(androidx.compose.ui.geometry.Offset(x, y))
+                // filled only if the lift is inside the shape the touch began in: a finger that
+                // leaves its shape, as a pan does, colours nothing at all
+                vm.numberTapFrom(
+                    androidx.compose.ui.geometry.Offset(x, y),
+                    androidx.compose.ui.geometry.Offset(e.x, e.y),
+                )
                 // the page paints nothing, so anything the core took of the touch is let go
                 runCatching { s.touchCancel() }
                 return true

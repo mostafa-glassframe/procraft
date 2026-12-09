@@ -67,75 +67,85 @@ object Neon {
     fun lineLayer(picture: Bitmap): Bitmap {
         val w = picture.width
         val h = picture.height
-        val px = IntArray(w * h)
-        picture.getPixels(px, 0, w, 0, 0, w, h)
+        // the ink is read a row at a time: no full-size copy of the picture is ever held
         val ink = ByteArray(w * h)
-        for (i in 0 until w * h) {
-            val c = px[i]
-            val a = c ushr 24 and 0xFF
-            val lum = (((c shr 16 and 0xFF) * 299 + (c shr 8 and 0xFF) * 587 + (c and 0xFF) * 114) / 1000)
-            val v = (lum * a + 255 * (255 - a)) / 255
-            ink[i] = if (v < 128) 1 else 0
-        }
-        val reach = (HaloReach * maxOf(w, h) / HaloSide).toInt().coerceAtLeast(1)
-        val halo = blur(ink, w, h, reach)
-        // the ramp down the page, one row at a time: the line's colour and its halo are the same row's
-        val out = IntArray(w * h)
+        val row = IntArray(w)
         for (y in 0 until h) {
-            val base = brighter(colour(y / (h - 1).toFloat().coerceAtLeast(1f)))
-            val line = (0xFF shl 24) or base
+            picture.getPixels(row, 0, w, 0, y, w, 1)
+            val base = y * w
             for (x in 0 until w) {
-                val i = y * w + x
-                if (ink[i].toInt() != 0) {
-                    out[i] = line
-                    continue
-                }
-                val glow = (halo[i] * HaloStrength).coerceIn(0f, 1f) * HaloUnder
-                if (glow <= 0f) {
-                    out[i] = 0xFF000000.toInt()
-                    continue
-                }
-                fun mix(v: Int): Int = (v * glow).toInt().coerceIn(0, 255)
-                out[i] = (0xFF shl 24) or (mix(base shr 16 and 0xFF) shl 16) or
-                    (mix(base shr 8 and 0xFF) shl 8) or mix(base and 0xFF)
+                val c = row[x]
+                val a = c ushr 24 and 0xFF
+                val lum = ((c shr 16 and 0xFF) * 299 + (c shr 8 and 0xFF) * 587 + (c and 0xFF) * 114) / 1000
+                val v = (lum * a + 255 * (255 - a)) / 255
+                ink[base + x] = if (v < 128) 1 else 0
             }
         }
-        return Bitmap.createBitmap(out, w, h, Bitmap.Config.ARGB_8888)
+        // the halo comes back as bytes: the two float buffers the blur needs are let go of before
+        // the page is drawn, which is what keeps a neon page from being the heaviest thing the app does
+        val halo = blur(ink, w, h, (HaloReach * maxOf(w, h) / HaloSide).toInt().coerceAtLeast(1))
+        val layer = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        for (y in 0 until h) {
+            val base = brighter(colour(y / (h - 1).toFloat().coerceAtLeast(1f)))
+            val lr = base shr 16 and 0xFF
+            val lg = base shr 8 and 0xFF
+            val lb = base and 0xFF
+            val line = (0xFF shl 24) or (lr shl 16) or (lg shl 8) or lb
+            val base2 = y * w
+            for (x in 0 until w) {
+                val i = base2 + x
+                row[x] = if (ink[i].toInt() != 0) {
+                    line
+                } else {
+                    val lit = (halo[i].toInt() and 0xFF) / 255f * HaloStrength
+                    val glow = (if (lit > 1f) 1f else lit) * HaloUnder
+                    if (glow <= 0f) 0xFF000000.toInt()
+                    else (0xFF shl 24) or
+                        ((lr * glow).toInt().coerceIn(0, 255) shl 16) or
+                        ((lg * glow).toInt().coerceIn(0, 255) shl 8) or
+                        (lb * glow).toInt().coerceIn(0, 255)
+                }
+            }
+            layer.setPixels(row, 0, w, 0, y, w, 1)
+        }
+        return layer
     }
 
-    /** [mask] (1 where ink) blurred to a 0..1 falloff over [reach] pixels: a box blur, twice. */
-    private fun blur(mask: ByteArray, w: Int, h: Int, reach: Int): FloatArray {
-        val one = FloatArray(w * h)
-        for (i in mask.indices) one[i] = if (mask[i].toInt() != 0) 1f else 0f
-        var a = one
-        repeat(2) { a = box(a, w, h, reach) }
-        return a
+    /** [mask] (1 where ink) blurred to a 0..255 falloff over [reach] pixels: a box blur, twice. */
+    private fun blur(mask: ByteArray, w: Int, h: Int, reach: Int): ByteArray {
+        var a = FloatArray(w * h)
+        for (i in mask.indices) a[i] = if (mask[i].toInt() != 0) 1f else 0f
+        val b = FloatArray(w * h)
+        // each pass leaves its result in a, so the two buffers serve both passes and nothing else is held
+        repeat(2) { box(a, b, w, h, reach) }
+        val out = ByteArray(w * h)
+        for (i in out.indices) out[i] = (a[i].coerceIn(0f, 1f) * 255f).toInt().toByte()
+        return out
     }
 
-    /** [src] blurred across and down by [reach] pixels, edges held. */
-    private fun box(src: FloatArray, w: Int, h: Int, reach: Int): FloatArray {
-        val across = FloatArray(w * h)
+    /** [src] blurred across and down by [reach] pixels into [dst], edges held. */
+    private fun box(src: FloatArray, dst: FloatArray, w: Int, h: Int, reach: Int) {
         val span = reach * 2 + 1
+        // across, into dst, a row at a time
         for (y in 0 until h) {
             val row = y * w
             var sum = 0f
             for (x in -reach..reach) sum += src[row + x.coerceIn(0, w - 1)]
             for (x in 0 until w) {
-                across[row + x] = sum / span
+                dst[row + x] = sum / span
                 sum -= src[row + (x - reach).coerceIn(0, w - 1)]
                 sum += src[row + (x + reach + 1).coerceIn(0, w - 1)]
             }
         }
-        val down = FloatArray(w * h)
+        // down, back into src, a column at a time
         for (x in 0 until w) {
             var sum = 0f
-            for (y in -reach..reach) sum += across[y.coerceIn(0, h - 1) * w + x]
+            for (y in -reach..reach) sum += dst[y.coerceIn(0, h - 1) * w + x]
             for (y in 0 until h) {
-                down[y * w + x] = sum / span
-                sum -= across[(y - reach).coerceIn(0, h - 1) * w + x]
-                sum += across[(y + reach + 1).coerceIn(0, h - 1) * w + x]
+                src[y * w + x] = sum / span
+                sum -= dst[(y - reach).coerceIn(0, h - 1) * w + x]
+                sum += dst[(y + reach + 1).coerceIn(0, h - 1) * w + x]
             }
         }
-        return down
     }
 }
