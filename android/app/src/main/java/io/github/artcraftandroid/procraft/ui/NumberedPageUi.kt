@@ -102,9 +102,29 @@ fun NumberedNumbers(vm: CanvasViewModel) {
             val paperTop = originOn?.y ?: 0f
             val paperRight = farOn?.x ?: size.width
             val paperBottom = farOn?.y ?: size.height
+            // the sheet's edge: a line just inside the paper, in an ink that reads on it and only part
+            // solid, so the page's end is seen against the room whatever colour the sheet is
+            run {
+                val sheet = vm.paperShown
+                val lightSheet = !sheet.visible || (sheet.r * 299f + sheet.g * 587f + sheet.b * 114f) / 1000f > 0.5f
+                val w = 1.5f * density.density
+                paint.color = if (lightSheet) 0xFF1A1A1A.toInt() else 0xFFFFFFFF.toInt()
+                paint.alpha = 120
+                paint.style = Paint.Style.STROKE
+                paint.strokeWidth = w
+                native.drawRect(paperLeft + w / 2f, paperTop + w / 2f, paperRight - w / 2f, paperBottom - w / 2f, paint)
+                paint.style = Paint.Style.FILL
+                paint.strokeWidth = 0f
+                paint.alpha = 255
+            }
             // a neon page carries no numbers: its colour comes from where the shape sits, not from a palette
             val labels = if (vm.numberedNeon) IntRange.EMPTY else 1..page.count
-            for (r in labels) {
+            // the shapes with the most room say their number first, so a small one gives way to a big one
+            // and never the other way round
+            val order = labels.sortedByDescending { page.radii.getOrElse(it) { 0f } }
+            // the boxes the numbers have taken on the screen, so that no two ever touch
+            val taken = ArrayList<FloatArray>(order.size)
+            for (r in order) {
                 var alpha = 235
                 // a shape filled with a mixed colour keeps its number: it was not the page's colour
                 if (page.filled.getOrElse(r) { false } && !vm.numberedIsCustom(r)) {
@@ -113,49 +133,90 @@ fun NumberedNumbers(vm: CanvasViewModel) {
                     if (k >= 1f) continue
                     alpha = (235 * (1f - k)).toInt()
                 }
-                val onCanvas = vm.numberedToCanvas(page.poles[r * 2], page.poles[r * 2 + 1]) ?: continue
-                val at = vm.canvasToWindow(onCanvas)
-                if (at.x < -80f || at.y < -80f || at.x > size.width + 80f || at.y > size.height + 80f) continue
                 val label = (page.colours[r] + 1).toString()
                 // the room the region has, in screen pixels: its widest circle, less a margin off the line
                 val room = page.radii.getOrElse(r) { 0f } * 2f * screen - 4f * density.density
                 val wide = 0.62f * label.length
                 val fits = if (wide > 0f) minOf(room / wide, room / 0.80f) else 0f
-                if (fits >= legible) {
-                    // a number at a size that reads, at the region's widest point inside its lines
-                    val numberSize = minOf(fits, biggest)
-                    // the digits take their colour from what they sit on: dark on a light fill, light on
-                    // a dark one, so the number reads whatever colour the region is given, whether that
-                    // colour is the page's own or one he picked. A shape not yet filled sits on the
-                    // page's sheet, and the sheet is the background's own colour now, so the ink is
-                    // taken from that as well: on a black sheet the numbers go light
-                    val sheet = vm.paperShown
-                    val sheetInk = if (!sheet.visible) 0xFF000000.toInt() else {
-                        val sr = (sheet.r * 255f).toInt().coerceIn(0, 255)
-                        val sg = (sheet.g * 255f).toInt().coerceIn(0, 255)
-                        val sb = (sheet.b * 255f).toInt().coerceIn(0, 255)
-                        (sr shl 16) or (sg shl 8) or sb
-                    }
-                    val under = if (page.filled.getOrElse(r) { false }) (page.colourOf(r) ?: 0xFFFFFFFF.toInt()) else sheetInk
-                    val light = ((under shr 16 and 0xFF) * 299 + (under shr 8 and 0xFF) * 587 + (under and 0xFF) * 114) / 1000
-                    paint.color = if (light < 140) 0xFFFFFFFF.toInt() else 0xFF1A1A1A.toInt()
-                    paint.textSize = numberSize
-                    paint.alpha = alpha
-                    // the glyph box stays inside the page: a region against the edge would otherwise
-                    // put half its number outside the paper
-                    val halfW = paint.measureText(label) / 2f
-                    val halfH = numberSize * 0.5f
-                    val leftEdge = paperLeft + halfW
-                    val rightEdge = paperRight - halfW
-                    val topEdge = paperTop + halfH
-                    val bottomEdge = paperBottom - halfH
-                    val nx = if (leftEdge <= rightEdge) at.x.coerceIn(leftEdge, rightEdge) else (paperLeft + paperRight) / 2f
-                    val ny = if (topEdge <= bottomEdge) at.y.coerceIn(topEdge, bottomEdge) else (paperTop + paperBottom) / 2f
-                    native.drawText(label, nx, ny + numberSize * 0.36f, paint)
-                }
                 // a region too thin to hold a digit at a size that reads carries no mark at all: no dot,
                 // which he read as a smear on the line art. It is still a region: tapping it fills it, its
                 // colour is in the strip, and the count above the strip counts it.
+                if (fits < legible) continue
+                // a number at a size that reads
+                val numberSize = minOf(fits, biggest)
+                // the digits take their colour from what they sit on: dark on a light fill, light on
+                // a dark one, so the number reads whatever colour the region is given, whether that
+                // colour is the page's own or one he picked. A shape not yet filled sits on the
+                // page's sheet, and the sheet is the background's own colour now, so the ink is
+                // taken from that as well: on a black sheet the numbers go light
+                val sheet = vm.paperShown
+                val sheetInk = if (!sheet.visible) 0xFF000000.toInt() else {
+                    val sr = (sheet.r * 255f).toInt().coerceIn(0, 255)
+                    val sg = (sheet.g * 255f).toInt().coerceIn(0, 255)
+                    val sb = (sheet.b * 255f).toInt().coerceIn(0, 255)
+                    (sr shl 16) or (sg shl 8) or sb
+                }
+                val under = if (page.filled.getOrElse(r) { false }) (page.colourOf(r) ?: 0xFFFFFFFF.toInt()) else sheetInk
+                val light = ((under shr 16 and 0xFF) * 299 + (under shr 8 and 0xFF) * 587 + (under and 0xFF) * 114) / 1000
+                paint.color = if (light < 140) 0xFFFFFFFF.toInt() else 0xFF1A1A1A.toInt()
+                paint.textSize = numberSize
+                paint.alpha = alpha
+                // the glyph box stays inside the page: a region against the edge would otherwise
+                // put half its number outside the paper
+                val halfW = paint.measureText(label) / 2f
+                val halfH = numberSize * 0.5f
+                val leftEdge = paperLeft + halfW
+                val rightEdge = paperRight - halfW
+                val topEdge = paperTop + halfH
+                val bottomEdge = paperBottom - halfH
+                // where the number stands: the region's widest point first, then rings out from it that
+                // are still inside the shape, taking the first place no other number has taken, so two
+                // numbers never touch whatever the page is drawn in
+                val gap = 2f * density.density
+                val reach = page.radii.getOrElse(r) { 0f } * 0.75f
+                var spot: FloatArray? = null
+                for (step in 0..3) {
+                    if (spot != null) break
+                    val ring = if (step == 0) 0f else reach * (step / 3f)
+                    val ways = if (step == 0) 1 else 8
+                    for (i in 0 until ways) {
+                        val px: Float
+                        val py: Float
+                        if (step == 0) {
+                            px = page.poles[r * 2]
+                            py = page.poles[r * 2 + 1]
+                        } else {
+                            val angle = i * (Math.PI / 4.0)
+                            px = page.poles[r * 2] + (ring * kotlin.math.cos(angle)).toFloat()
+                            py = page.poles[r * 2 + 1] + (ring * kotlin.math.sin(angle)).toFloat()
+                            // only where it is still the same shape's own paper
+                            if (page.regionAt(px.toInt(), py.toInt()) != r) continue
+                        }
+                        val on = vm.numberedToCanvas(px, py)?.let { vm.canvasToWindow(it) } ?: continue
+                        if (on.x < -80f || on.y < -80f || on.x > size.width + 80f || on.y > size.height + 80f) continue
+                        val nx = if (leftEdge <= rightEdge) on.x.coerceIn(leftEdge, rightEdge) else (paperLeft + paperRight) / 2f
+                        val ny = if (topEdge <= bottomEdge) on.y.coerceIn(topEdge, bottomEdge) else (paperTop + paperBottom) / 2f
+                        val l = nx - halfW - gap
+                        val t = ny - halfH - gap
+                        val rt = nx + halfW + gap
+                        val bt = ny + halfH + gap
+                        var clear = true
+                        for (box in taken) {
+                            if (rt > box[0] && l < box[2] && bt > box[1] && t < box[3]) {
+                                clear = false
+                                break
+                            }
+                        }
+                        if (!clear) continue
+                        spot = floatArrayOf(nx, ny, l, t, rt, bt)
+                        break
+                    }
+                }
+                // no place it could stand without touching another number: it says nothing rather than
+                // print two numbers over each other
+                val at = spot ?: continue
+                taken.add(floatArrayOf(at[2], at[3], at[4], at[5]))
+                native.drawText(label, at[0], at[1] + numberSize * 0.36f, paint)
             }
         }
     }
@@ -360,33 +421,38 @@ fun NumberedLegendAt(vm: CanvasViewModel) {
         val tall = if (room < 470.dp) room else 470.dp
         // the side the strip is on: the side the side bar is not
         val right = !vm.rightHanded
-        Row(
-            Modifier.align(if (right) Alignment.TopEnd else Alignment.TopStart)
-                .padding(top = top, start = 12.dp, end = 12.dp)
-                .height(tall),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            // the tab is on the strip's inner edge, so it comes before it on the right and after it on
-            // the left, and it stays there while the strip is put away
-            if (right) PaletteTab(vm, right)
-            if (!vm.paletteAway) NumberedLegend(vm, Modifier, tall = tall)
-            if (!right) PaletteTab(vm, right)
+        if (!vm.paletteAway) {
+            NumberedLegend(
+                vm,
+                Modifier.align(if (right) Alignment.TopEnd else Alignment.TopStart)
+                    .padding(top = top, start = 12.dp, end = 12.dp),
+                tall = tall,
+            )
         }
+        // the tab against the window's own edge on the strip's side, at the strip's middle, as the side
+        // bar's tab sits against its own: a tap puts the strip away and leaves the tab there to bring it
+        // back, so it is never adrift over the page
+        PaletteTab(
+            vm,
+            right,
+            Modifier.align(if (right) Alignment.TopEnd else Alignment.TopStart)
+                .padding(top = top + (tall - PaletteTabTall) / 2f),
+        )
         // the ball's grid, over the page while he picks from the whole palette
         if (vm.numberedBallOpen) NumberedColourGrid(vm)
     }
 }
 
 /**
- * The tab on the palette's edge: a tap puts the strip away and leaves the tab against the page's edge,
- * another brings it back, as the side bar's tab does.
+ * The tab on the palette's edge: a tap puts the strip away and leaves the tab against the window's
+ * edge, another brings it back, as the side bar's tab does.
  */
 @Composable
-private fun PaletteTab(vm: CanvasViewModel, right: Boolean) {
+private fun PaletteTab(vm: CanvasViewModel, right: Boolean, modifier: Modifier = Modifier) {
     val tab = if (right) RoundedCornerShape(topStart = PaletteTabCorner, bottomStart = PaletteTabCorner)
         else RoundedCornerShape(topEnd = PaletteTabCorner, bottomEnd = PaletteTabCorner)
     Box(
-        Modifier.size(PaletteTabOut, PaletteTabTall)
+        modifier.size(PaletteTabOut, PaletteTabTall)
             .keepsItsTouches()
             .clip(tab)
             .background(Pc.Bar)
@@ -405,8 +471,8 @@ private fun PaletteTab(vm: CanvasViewModel, right: Boolean) {
     )
 }
 
-/** The palette's tab: how far it stands out of the strip, how tall it is, and the round of its corners. */
-private val PaletteTabOut = 20.dp
+/** The palette's tab: how far it stands out of the window's edge, how tall it is, and its corners. */
+private val PaletteTabOut = 24.dp
 private val PaletteTabTall = 48.dp
 private val PaletteTabCorner = 10.dp
 

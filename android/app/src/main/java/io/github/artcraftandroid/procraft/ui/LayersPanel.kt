@@ -993,6 +993,17 @@ private fun LayerRow(
         Modifier.fillMaxWidth().height(if (mask || masked) MaskedRowHeight else RowHeight).clip(shape)
             // the layer a selected mask belongs to shows a darker blue
             .background(if (selected) Pc.RowSelected else if (l.picked) PickedRow else if (owner) MaskOwnerRow else Pc.LayerRow)
+            // the layer he is standing on wears a bright bar on its edge: a tint alone reads as one more
+            // row of the panel, and a stroke lands on this one
+            .drawBehind {
+                if (selected) {
+                    drawRect(
+                        Color.White.copy(alpha = 0.92f),
+                        topLeft = Offset(0f, size.height * 0.16f),
+                        size = Size(3.dp.toPx(), size.height * 0.68f),
+                    )
+                }
+            }
             .labelled(l)
             .clickable(onClick = onTap)
             .padding(start = indent + (if (l.clipped) 18.dp else 0.dp) + GroupIndent * l.depth.toInt()),
