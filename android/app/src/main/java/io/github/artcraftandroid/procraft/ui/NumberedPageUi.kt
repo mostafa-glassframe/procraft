@@ -429,14 +429,18 @@ fun NumberedLegendAt(vm: CanvasViewModel) {
                 tall = tall,
             )
         }
-        // the tab against the window's own edge on the strip's side, at the strip's middle, as the side
-        // bar's tab sits against its own: a tap puts the strip away and leaves the tab there to bring it
-        // back, so it is never adrift over the page
+        // the tab under the strip's own bottom edge, centred on the strip: a tap puts the strip away and
+        // leaves the tab there to bring it back. It is the strip's, not the window's, so it never sits
+        // out over the page the way a tab on the window's edge did. Held inside the window when the
+        // strip runs the window's full height, so it stays tappable on a short screen
         PaletteTab(
             vm,
-            right,
             Modifier.align(if (right) Alignment.TopEnd else Alignment.TopStart)
-                .padding(top = top + (tall - PaletteTabTall) / 2f),
+                .padding(
+                    top = (top + tall).coerceAtMost(maxHeight - PaletteTabTall - 4.dp),
+                    start = if (right) 0.dp else PaletteTabInset,
+                    end = if (right) PaletteTabInset else 0.dp,
+                ),
         )
         // the ball's grid, over the page while he picks from the whole palette
         if (vm.numberedBallOpen) NumberedColourGrid(vm)
@@ -444,37 +448,42 @@ fun NumberedLegendAt(vm: CanvasViewModel) {
 }
 
 /**
- * The tab on the palette's edge: a tap puts the strip away and leaves the tab against the window's
- * edge, another brings it back, as the side bar's tab does.
+ * The tab under the palette's bottom edge: a tap puts the strip away and leaves the tab there to
+ * bring it back. It hangs under the strip, centred on it, so it reads as the strip's own handle.
  */
 @Composable
-private fun PaletteTab(vm: CanvasViewModel, right: Boolean, modifier: Modifier = Modifier) {
-    val tab = if (right) RoundedCornerShape(topStart = PaletteTabCorner, bottomStart = PaletteTabCorner)
-        else RoundedCornerShape(topEnd = PaletteTabCorner, bottomEnd = PaletteTabCorner)
+private fun PaletteTab(vm: CanvasViewModel, modifier: Modifier = Modifier) {
+    // the top corners stay square so the tab meets the strip's bottom edge without a seam
+    val tab = RoundedCornerShape(bottomStart = PaletteTabCorner, bottomEnd = PaletteTabCorner)
     Box(
-        modifier.size(PaletteTabOut, PaletteTabTall)
+        modifier.size(PaletteTabWide, PaletteTabTall)
             .keepsItsTouches()
             .clip(tab)
             .background(Pc.Bar)
             .tap { vm.togglePaletteAway() }
             .drawBehind {
-                // a chevron pointing into the strip while it shows, and out of the edge while it is put
-                // away, the way the side bar's tab points
+                // a chevron pointing down the way the strip goes while it shows, and up the way it comes
+                // back while it is put away
                 val ink = Pc.BarGlyph
                 val reach = 4.dp.toPx()
                 val wide = 1.8.dp.toPx()
-                val way = (if (vm.paletteAway) -1f else 1f) * (if (right) 1f else -1f)
-                val tip = Offset(center.x + way * reach * 0.5f, center.y)
-                drawLine(ink, Offset(tip.x - way * reach, tip.y - reach), tip, wide)
-                drawLine(ink, tip, Offset(tip.x - way * reach, tip.y + reach), wide)
+                val way = if (vm.paletteAway) -1f else 1f
+                val tip = Offset(center.x, center.y + way * reach * 0.5f)
+                drawLine(ink, Offset(tip.x - reach, tip.y - way * reach), tip, wide)
+                drawLine(ink, tip, Offset(tip.x + reach, tip.y - way * reach), wide)
             },
     )
 }
 
-/** The palette's tab: how far it stands out of the window's edge, how tall it is, and its corners. */
-private val PaletteTabOut = 24.dp
-private val PaletteTabTall = 48.dp
+/**
+ * The palette's tab: its width and height, its corners, and how far it is held in from the window's
+ * edge so it is centred on the strip, which is [PaletteTabPanelWide] wide and 12dp in from that edge.
+ */
+private val PaletteTabWide = 40.dp
+private val PaletteTabTall = 22.dp
 private val PaletteTabCorner = 10.dp
+private val PaletteTabPanelWide = 56.dp
+private val PaletteTabInset = 12.dp + (PaletteTabPanelWide - PaletteTabWide) / 2
 
 /**
  * A neon page's strip: the ramp it fills from, top of the page to bottom, and how many shapes are
