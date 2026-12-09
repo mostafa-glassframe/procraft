@@ -251,12 +251,19 @@ fun TopBar(vm: CanvasViewModel, modifier: Modifier = Modifier, drop: Dp = 0.dp) 
                     Spacer(Modifier.width(fit.gap / 2f))
                     // the small arrow in the middle: the bar's other buttons come out under it, and go again
                     Box(
-                        Modifier.size(30.dp).clip(CircleShape).tap {
-                            // and the + menu goes before this pane comes
-                            val opening = !more
-                            if (opening) InsertAsk.open.value = false
-                            BarMore.open.value = opening
-                        },
+                        Modifier.size(30.dp).clip(CircleShape).tapOrHold(
+                            onClick = {
+                                // and the + menu goes before this pane comes
+                                val opening = !more
+                                if (opening) InsertAsk.open.value = false
+                                BarMore.open.value = opening
+                            },
+                            // held: the bars away, in one gesture rather than two
+                            onHold = {
+                                BarMore.open.value = false
+                                vm.toggleBars()
+                            },
+                        ),
                         contentAlignment = Alignment.Center,
                     ) {
                         BarTile(lit = if (more) 1f else 0f, k = 0.82f, width = 30.dp) {

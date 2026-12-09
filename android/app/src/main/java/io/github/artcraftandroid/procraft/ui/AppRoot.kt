@@ -256,6 +256,8 @@ private fun ScreensShown(vm: CanvasViewModel, keptClear: Clearance) {
                         },
                 )
             }
+            // a hint, the first time only: it takes no touch but its own dismiss
+            if (!vm.barsHidden) HintNote(Modifier.align(Alignment.TopCenter).padding(top = 108.dp).zIndex(14f))
             // (with the interface hidden nothing else is drawn over the canvas: a tap on it is the
             // canvas's own: see CanvasSurfaceView)
             // a tap anywhere but an open popup closes it, before it reaches the canvas and paints:
