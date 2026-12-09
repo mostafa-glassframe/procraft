@@ -325,8 +325,17 @@ private fun ActionButtons(vm: CanvasViewModel, fit: Pc.BarFit, upright: Boolean)
 /** The bar's other buttons, out under it while its arrow says so: the panels and the two tools' modes. */
 @Composable
 private fun MoreButtons(vm: CanvasViewModel, fit: Pc.BarFit, upright: Boolean) {
-    // (Full view has moved into the bar's own row, where it is one tap and not one under the arrow:
-    // hiding the interface behind a second press is how it came to look like it did nothing)
+    // the bars away and the canvas alone; a swipe down from the top of the canvas brings them back,
+    // and so does a four-finger tap (the bar's row has no room for another button at the size it
+    // fits: see barFit's needs)
+    ActionButton(
+        PcIcons.FullScreen,
+        "Full view",
+        fit.button,
+        selected = vm.barsHidden,
+        upright = upright,
+        onHold = { ToolHelp.showing.value = "Full view" to toolWhat("Full view") },
+    ) { vm.toggleBars() }
     // the brushes, in the open: tapping the tool a second time no longer brings them up
     ActionButton(
         MaterialSymbols.Brush,
@@ -416,17 +425,6 @@ private fun ToolButtons(vm: CanvasViewModel, fit: Pc.BarFit, upright: Boolean) {
     }
     ToolButton(MaterialSymbols.Layers, "Layers", fit.button, selected = vm.panel == Panel.LAYERS, onHold = { ToolHelp.showing.value = "Layers" to toolWhat("Layers") }, upright = upright) { barPanelsClose(); vm.toggle(Panel.LAYERS) }
     ColorButton(vm, fit.button, upright)
-    // the bars away and the canvas alone: the bar's tenth slot, out where it is one tap. The way back
-    // is the handle on the window's top edge (and the four-finger tap), so a tap on the canvas paints
-    // or fills as it always does instead of bringing the whole interface back over the drawing.
-    ActionButton(
-        PcIcons.FullScreen,
-        "Full view",
-        fit.button,
-        selected = vm.barsHidden,
-        upright = upright,
-        onHold = { ToolHelp.showing.value = "Full view" to toolWhat("Full view") },
-    ) { vm.toggleBars() }
 }
 
 /**
@@ -641,7 +639,7 @@ internal fun toolWhat(label: String): String = when (label) {
     "Undo" -> "Takes back the last thing you did. Dimmed when there is nothing to take back."
     "Redo" -> "Puts back what undo took away. Dimmed when there is nothing to put back."
     "Insert" -> "Brings something in: a photo or a video, a file, or the camera."
-    "Full view" -> "Takes the bars away, so the canvas is all there is. The thin handle on the top edge brings them back, and so does a four-finger tap."
+    "Full view" -> "Takes the bars away, so the canvas is all there is. A tap on the canvas brings them back."
     "Text" -> "Puts type on the canvas: it lands in the middle and you type into it. It stays a layer you can move."
     "Fill" -> "Fills what you tap with the colour panel's colour. Tap as many places as you like, then the tick ends it."
     "Eyedropper" -> "Takes the colour under your finger off the canvas and makes it the colour you paint with."

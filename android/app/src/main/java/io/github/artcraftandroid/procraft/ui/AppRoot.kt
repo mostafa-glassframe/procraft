@@ -10,6 +10,7 @@ import androidx.compose.material3.Text
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
@@ -52,6 +53,12 @@ import io.github.artcraftandroid.procraft.core.LayerInfo
 import io.github.artcraftandroid.procraft.core.ToolKind
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
+
+/** Full view's way back: a swipe down that starts in this band at the top of the canvas, this far. */
+private object FullViewSwipe {
+    val zone = 40.dp
+    val travel = 64.dp
+}
 
 /** The canvas screen: the canvas, the bars over it, and the panel that is open. */
 @Composable
@@ -228,18 +235,25 @@ private fun ScreensShown(vm: CanvasViewModel, keptClear: Clearance) {
             }
             // the bars fade out as the interface hides, and back
             val barsShown = androidx.compose.animation.core.animateFloatAsState(if (vm.barsHidden) 0f else 1f, Motion.bars(), label = "bars").value
-            // Full view: the canvas is the whole screen, and the one thing left on it is a thin handle on
-            // the top edge. It is the way back, so the canvas itself keeps every touch: a tap paints or
-            // fills where it lands rather than putting the whole interface back over the drawing.
+            // Full view: the canvas is the whole screen and nothing is drawn over it. The way back is a
+            // swipe down that starts at the top of the canvas: a band across the top, invisible, that
+            // takes that swipe and nothing else, so the drawing keeps every touch below it. (A swipe
+            // that starts on the very edge of the screen is Android's own, for the notification shade:
+            // the band is tall enough that a start a little below the edge is still the app's.)
             if (vm.barsHidden) {
                 Box(
-                    Modifier.align(Alignment.TopCenter).padding(top = 8.dp).zIndex(20f)
-                        .size(104.dp, 6.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(3.dp))
-                        .background(Color.White.copy(alpha = 0.42f))
-                        .clickable(
-                            interactionSource = androidx.compose.runtime.remember { MutableInteractionSource() },
-                            indication = null,
-                        ) { vm.toggleBars() },
+                    Modifier.align(Alignment.TopCenter).fillMaxWidth().height(FullViewSwipe.zone).zIndex(20f)
+                        .pointerInput(Unit) {
+                            var travelled = 0f
+                            detectVerticalDragGestures(
+                                onDragStart = { travelled = 0f },
+                                onDragCancel = { travelled = 0f },
+                                onDragEnd = { if (travelled >= FullViewSwipe.travel.toPx()) vm.toggleBars() },
+                            ) { change, dy ->
+                                travelled += dy
+                                change.consume()
+                            }
+                        },
                 )
             }
             // (with the interface hidden nothing else is drawn over the canvas: a tap on it is the
