@@ -3260,19 +3260,34 @@ private fun TemplatesPage(vm: CanvasViewModel) {
                     Row(
                         Modifier.fillMaxWidth().padding(bottom = 14.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         Text("Line colour", color = HomeDim, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                        // a colour is a filled disc; None is an empty one with a slash through it, so the
+                        // outline can be switched off as well as coloured
                         for ((rgb, name) in io.github.artcraftandroid.procraft.canvas.LineColour.swatches) {
+                            val none = rgb == io.github.artcraftandroid.procraft.canvas.LineColour.NONE
                             Box(
-                                Modifier.size(24.dp).clip(CircleShape)
-                                    .background(Color(0xFF000000.toInt() or rgb))
+                                Modifier.size(22.dp).clip(CircleShape)
+                                    .background(if (none) HomeCard else Color(0xFF000000.toInt() or rgb))
                                     .then(
                                         if (vm.lineColour == rgb) Modifier.border(2.dp, HomeAccent, CircleShape)
                                         else Modifier.border(1.dp, HomeRecess, CircleShape)
                                     )
                                     .clickable { vm.pickLineColour(rgb) },
-                            )
+                            ) {
+                                if (none) {
+                                    Canvas(Modifier.fillMaxSize()) {
+                                        drawLine(
+                                            HomeDim,
+                                            Offset(size.width * 0.24f, size.height * 0.76f),
+                                            Offset(size.width * 0.76f, size.height * 0.24f),
+                                            strokeWidth = 1.4.dp.toPx(),
+                                            cap = StrokeCap.Round,
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
                     TemplateChoice("Plain", "Opens as it is: paint over the lines.", true) {

@@ -11,8 +11,14 @@ import android.graphics.Bitmap
  */
 object LineColour {
     /**
+     * No outline at all: the ink is taken out of the picture rather than coloured, so a page opens as
+     * bare paper. Not a colour, so it never reaches the mix in [tint].
+     */
+    const val NONE: Int = -1
+
+    /**
      * The colours offered, black first: the one a template opens in unless he has picked another,
-     * which is remembered for the next one.
+     * which is remembered for the next one. [NONE] last: the outline switched off.
      */
     val swatches: List<Pair<Int, String>> = listOf(
         0x000000 to "Black",
@@ -21,12 +27,14 @@ object LineColour {
         0x1F5C3A to "Green",
         0x4B2A6B to "Violet",
         0x7A4A1E to "Brown",
+        NONE to "None",
     )
 
     /**
      * [picture] with its ink in [rgb]: each pixel is mixed towards the colour by how dark it is, so
      * black lines come out the colour whole, a soft edge keeps its softness, and the paper is left
-     * as it was. Black is the picture itself, given back untouched.
+     * as it was. Black is the picture itself, given back untouched. [NONE] takes the ink out instead:
+     * its opacity falls by how dark it was, so the lines go and the paper stays.
      */
     fun tint(picture: Bitmap, rgb: Int): Bitmap {
         if (rgb == 0) return picture
@@ -48,7 +56,10 @@ object LineColour {
             // clear paper reads as white, as the page's own reading of the picture does
             val v = (lum * a + 255 * (255 - a)) / 255
             val t = 1f - v / 255f
-            out[i] = if (t <= 0.02f) c else {
+            out[i] = if (t <= 0.02f) c else if (rgb == NONE) {
+                // no outline: the ink goes rather than changes colour, so the paper is all that is left
+                ((a - (a * t).toInt()).coerceIn(0, 255) shl 24) or (red shl 16) or (green shl 8) or blue
+            } else {
                 fun mix(base: Int, to: Int): Int = (base + (to - base) * t).toInt().coerceIn(0, 255)
                 (a shl 24) or (mix(red, r) shl 16) or (mix(green, g) shl 8) or mix(blue, b)
             }
