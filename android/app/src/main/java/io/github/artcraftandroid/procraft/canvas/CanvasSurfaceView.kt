@@ -457,19 +457,9 @@ class CanvasSurfaceView(context: Context, private val vm: CanvasViewModel) : Sur
             )
         }
         if (skipping) return true
-        if (vm.numbered != null) {
-            val still = numberedTap(e)
-            // Every still touch on a page is the page's, never the brush's: it fills the shape under
-            // it, or it is refused and leaves nothing. It used to fall through to the brush unless a
-            // colour was armed from the strip, and the brush stamped a dab of the current colour at
-            // the touch, which showed as a small dot on every shape the page refused - the page's
-            // colours then covered the dabs of the taps that did fill, which is why only the refused
-            // ones were seen. A drag is his own stroke and still paints.
-            if (still) {
-                runCatching { s.touchCancel() }
-                return true
-            }
-        }
+        // A page is coloured from its palette and nothing else: no touch on it paints, whatever it
+        // does and however fast. The brush is not offered there at all.
+        if (vm.numbered != null && numberedTouch(e, s)) return true
         // Liquify's brush shows as a ring of its reach where the touch presses, until it lifts
         if (vm.adjustment == Adjustment.LIQUIFY) {
             val lifted = e.actionMasked == MotionEvent.ACTION_UP || e.actionMasked == MotionEvent.ACTION_CANCEL
@@ -488,40 +478,48 @@ class CanvasSurfaceView(context: Context, private val vm: CanvasViewModel) : Sur
         return true
     }
 
-    private var numberDown: android.graphics.PointF? = null
-    private var numberDownAt = 0L
-    private var numberSpoilt = false
+    /** The touch that landed on the page, waiting to be filled: its pointer, its kind and its samples. */
+    private var pageHeld: Triple<ULong, PointerKind, List<PenSample>>? = null
+    private var pageHeldAt = 0f to 0f
 
     /**
-     * On a numbered page a quick touch that stays put and is alone fills the region under it.
+     * A page takes every touch and paints none of them. One finger fills the shape it landed on when
+     * it lifts, however far it wandered and however long it stayed; two fingers are the canvas's, for
+     * zoom and pan, and the finger that began them is handed to the core where it was left so the
+     * gesture works, the page itself taking nothing.
      *
-     * Answers whether the touch that just lifted was one that stayed put and was alone, so the
-     * caller can keep it off the brush: a tap (or a hold) that misses every shape must leave the
-     * page as it was, and an armed colour makes the page's rail, not the brush, what a still
-     * touch means.
+     * Answers whether the touch was the page's and the caller is done with it.
      */
-    private fun numberedTap(e: MotionEvent): Boolean {
+    private fun numberedTouch(e: MotionEvent, s: CanvasSession): Boolean {
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
-                numberDown = android.graphics.PointF(e.x, e.y)
-                numberDownAt = e.eventTime
-                numberSpoilt = false
-            }
-            MotionEvent.ACTION_POINTER_DOWN -> numberSpoilt = true
-            MotionEvent.ACTION_MOVE -> {
-                val d = numberDown ?: return false
-                val slop = android.view.ViewConfiguration.get(context).scaledTouchSlop
-                if (kotlin.math.abs(e.x - d.x) > slop || kotlin.math.abs(e.y - d.y) > slop) numberSpoilt = true
-            }
-            MotionEvent.ACTION_UP -> {
-                val d = numberDown
-                numberDown = null
-                if (d == null) return false
-                if (numberSpoilt) return false
-                if (e.eventTime - numberDownAt < 400L) vm.numberTap(androidx.compose.ui.geometry.Offset(d.x, d.y))
+                val i = e.actionIndex
+                pageHeld = Triple(e.getPointerId(i).toULong(), kindOf(e, i), samples(e, i))
+                pageHeldAt = e.x to e.y
                 return true
             }
-            MotionEvent.ACTION_CANCEL -> numberDown = null
+            MotionEvent.ACTION_POINTER_DOWN -> {
+                // a second finger: from here the touch is the canvas's. The first one is given to the
+                // core where it went down, so a pinch and a two-finger pan work as they always did
+                pageHeld?.let { (id, kind, held) -> runCatching { s.touchDown(id, kind, held) } }
+                pageHeld = null
+                return false
+            }
+            MotionEvent.ACTION_MOVE -> return pageHeld != null
+            MotionEvent.ACTION_UP -> {
+                val held = pageHeld
+                pageHeld = null
+                if (held == null) return false
+                val (x, y) = pageHeldAt
+                vm.numberTap(androidx.compose.ui.geometry.Offset(x, y))
+                // the page paints nothing, so anything the core took of the touch is let go
+                runCatching { s.touchCancel() }
+                return true
+            }
+            MotionEvent.ACTION_CANCEL -> {
+                pageHeld = null
+                return false
+            }
         }
         return false
     }
