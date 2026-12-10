@@ -34,6 +34,21 @@ class NumberedPage(
      * [colourOfNumber] answers with the page's colour for that number rather than with his mix.
      */
     val mixed: BooleanArray = BooleanArray(count + 1),
+    /** The angle of each region's own long axis, in radians; entry 0 is unused. */
+    val axis: FloatArray = FloatArray(count + 1),
+    /**
+     * How far a region reaches from its number's place along its own long axis, and across it, in
+     * page pixels; entry 0 is unused. A number is sized to these rather than to the region's widest
+     * circle: a petal or a palm frond has a tiny circle however long it is, which is why such a
+     * shape carried no number at all.
+     */
+    val reachMajor: FloatArray = FloatArray(count + 1),
+    val reachMinor: FloatArray = FloatArray(count + 1),
+    /**
+     * The light behind each region's number, 0..255: the page's own pixels round its place, its ink
+     * included. A number takes its colour from this, so a number on a dark head is not dark on dark.
+     */
+    val behind: FloatArray = FloatArray(count + 1),
 ) {
     /** The region under page pixel ([x], [y]), or 0 for ink, paper, or off the page. */
     fun regionAt(x: Int, y: Int): Int =
@@ -121,6 +136,11 @@ class NumberedPage(
             sb.append(if (mixed.getOrElse(r) { false }) '1' else '0')
         }
         // the labels run-length encoded: a region's own pixels are long runs, the ink between them short
+        sb.append("],\"behind\":[")
+        for (r in 1..count) {
+            if (r > 1) sb.append(',')
+            sb.append(behind.getOrElse(r) { 255f }.toInt())
+        }
         sb.append("],\"runs\":[")
         var at = 0
         var first = true
@@ -145,11 +165,12 @@ class NumberedPage(
          */
         fun from(width: Int, height: Int, luminance: IntArray, touch: Int = 5): NumberedPage {
             val page = Numbering.split(width, height, luminance, touch = touch)
-            val (poles, radii) = widestPoints(width, height, page.labels, page.count)
+            val shapes = shapesOf(width, height, page.labels, page.count, luminance)
             val argb = IntArray(page.count + 1) { r -> if (r == 0) 0 else Numbering.palette.getOrElse(page.colours[r]) { 0 } }
             return NumberedPage(
                 width, height, page.labels, page.count, page.colours,
-                BooleanArray(page.count + 1), poles, radii, argb,
+                BooleanArray(page.count + 1), shapes.poles, shapes.radii, argb,
+                BooleanArray(page.count + 1), shapes.axis, shapes.major, shapes.minor, shapes.behind,
             )
         }
 
@@ -191,19 +212,43 @@ class NumberedPage(
                     at += n
                 }
                 if (at != labels.size) null else {
-                    val (poles, radii) = widestPoints(width, height, labels, count)
-                    NumberedPage(width, height, labels, count, colours, filled, poles, radii, argb, mixed)
+                    val shapes = shapesOf(width, height, labels, count, null)
+                    val behind = FloatArray(count + 1) { 255f }
+                    val kept = o.optJSONArray("behind")
+                    if (kept != null) {
+                        for (r in 1..count) {
+                            behind[r] = if (r - 1 < kept.length()) kept.getInt(r - 1).toFloat() else 255f
+                        }
+                    } else {
+                        for (r in 1..count) behind[r] = shapes.behind[r]
+                    }
+                    NumberedPage(
+                        width, height, labels, count, colours, filled, shapes.poles, shapes.radii, argb,
+                        mixed, shapes.axis, shapes.major, shapes.minor, behind,
+                    )
                 }
             } catch (e: Exception) {
                 null
             }
         }
 
+        /** What a page's regions are, for putting a number in each: where, which way, how far, and on what. */
+        private class Shapes(
+            val poles: FloatArray,
+            val radii: FloatArray,
+            val axis: FloatArray,
+            val major: FloatArray,
+            val minor: FloatArray,
+            val behind: FloatArray,
+        )
+
         /**
-         * Each region's widest point and how wide it is there: the pixel furthest from any line art,
-         * found by a two pass chamfer distance over the page (cheap, and exact enough for a number).
+         * Each region's number's place and the room it has there: the pixel furthest from any line
+         * art (a two pass chamfer distance over the page, cheap and exact enough for a number), the
+         * region's own long axis from its second moments, how far it reaches each way along that
+         * axis and across it, and the light of the page round that place, its ink included.
          */
-        private fun widestPoints(width: Int, height: Int, labels: IntArray, count: Int): Pair<FloatArray, FloatArray> {
+        private fun shapesOf(width: Int, height: Int, labels: IntArray, count: Int, lum: IntArray?): Shapes {
             val n = width * height
             val far = 1 shl 20
             val d = IntArray(n) { if (labels[it] == 0) 0 else far }
@@ -258,7 +303,88 @@ class NumberedPage(
                     }
                 }
             }
-            return poles to radii
+            // the region's own long axis: the direction its pixels are most spread along, turned
+            // round where it would read right to left
+            val cnt = IntArray(count + 1)
+            val sx = DoubleArray(count + 1)
+            val sy = DoubleArray(count + 1)
+            val sxx = DoubleArray(count + 1)
+            val sxy = DoubleArray(count + 1)
+            val syy = DoubleArray(count + 1)
+            for (y in 0 until height) {
+                val row = y * width
+                for (x in 0 until width) {
+                    val r = labels[row + x]
+                    if (r == 0) continue
+                    cnt[r] += 1
+                    sx[r] += x
+                    sy[r] += y
+                    sxx[r] += x.toDouble() * x
+                    sxy[r] += x.toDouble() * y
+                    syy[r] += y.toDouble() * y
+                }
+            }
+            val axis = FloatArray(count + 1)
+            for (r in 1..count) {
+                val pixels = cnt[r].toDouble()
+                if (pixels < 4.0) continue
+                val mx = sx[r] / pixels
+                val my = sy[r] / pixels
+                val cxx = sxx[r] / pixels - mx * mx
+                val cyy = syy[r] / pixels - my * my
+                val cxy = sxy[r] / pixels - mx * my
+                var a = 0.5 * Math.atan2(2.0 * cxy, cxx - cyy)
+                if (Math.cos(a) < 0.0) a += Math.PI
+                axis[r] = a.toFloat()
+            }
+
+            // how far the region reaches each way from its number's place, along that axis and
+            // across it: what a number is sized to, so a long shape can hold one
+            val major = FloatArray(count + 1)
+            val minor = FloatArray(count + 1)
+            for (r in 1..count) {
+                val px = poles[r * 2]
+                val py = poles[r * 2 + 1]
+                if (px < 0f || py < 0f) continue
+                val ux = Math.cos(axis[r].toDouble()).toFloat()
+                val uy = Math.sin(axis[r].toDouble()).toFloat()
+                fun reach(dx: Float, dy: Float): Float {
+                    var d = 0f
+                    while (d < 512f) {
+                        val x = (px + dx * (d + 1f)).toInt()
+                        val y = (py + dy * (d + 1f)).toInt()
+                        if (x < 0 || y < 0 || x >= width || y >= height) break
+                        if (labels[y * width + x] != r) break
+                        d += 1f
+                    }
+                    return d
+                }
+                major[r] = minOf(reach(ux, uy), reach(-ux, -uy))
+                minor[r] = minOf(reach(-uy, ux), reach(uy, -ux))
+            }
+
+            // the light behind a number: the page's own pixels round its place, the ink in them too,
+            // so a number on a dark head is drawn light rather than dark on dark
+            val behind = FloatArray(count + 1) { 255f }
+            if (lum != null) {
+                for (r in 1..count) {
+                    val px = poles[r * 2].toInt()
+                    val py = poles[r * 2 + 1].toInt()
+                    if (px < 0 || py < 0) continue
+                    val rad = (radii[r].toInt() + 2).coerceAtLeast(2)
+                    var sum = 0L
+                    var seen = 0L
+                    for (y in maxOf(0, py - rad)..minOf(height - 1, py + rad)) {
+                        val row = y * width
+                        for (x in maxOf(0, px - rad)..minOf(width - 1, px + rad)) {
+                            sum += lum[row + x]
+                            seen += 1
+                        }
+                    }
+                    if (seen > 0) behind[r] = (sum.toDouble() / seen).toFloat()
+                }
+            }
+            return Shapes(poles, radii, axis, major, minor, behind)
         }
     }
 }
