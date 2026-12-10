@@ -2955,19 +2955,21 @@ private fun HomeSection(title: String, onSeeAll: () -> Unit) {
 }
 
 /**
- * His mark: the app icon's own picture, the same drawing the launcher uses. The picture carries the
- * launcher's safe-zone margin around the drawing, so it is drawn larger than it shows: the mark
- * itself stands about as tall as the name beside it, in the same row as the two round buttons.
+ * His mark: the app icon's whole artwork, its field and its brush together, from the drawable made
+ * for the interface (procraft_icon, tools/app-icon/make_icon.py). Not the adaptive icon's
+ * foreground: that picture is drawn to be masked by the launcher, so it carries the safe zone's
+ * clear margin and, drawn here on its own, a piece of it stood outside the row and was cut. This
+ * one is the tile as the launcher shows it with 4% of clear canvas round it, drawn at its box's own
+ * size, so it is never clipped, and its dark field carries it on the light page as well as the dark
+ * one instead of leaning on the page's colour for its edges.
  */
 @Composable
 private fun HomeLogo() {
-    Box(Modifier.size(27.dp), contentAlignment = Alignment.Center) {
-        androidx.compose.foundation.Image(
-            androidx.compose.ui.res.painterResource(io.github.artcraftandroid.procraft.R.drawable.icon_art_foreground),
-            contentDescription = null,
-            modifier = Modifier.requiredSize(58.dp),
-        )
-    }
+    androidx.compose.foundation.Image(
+        androidx.compose.ui.res.painterResource(io.github.artcraftandroid.procraft.R.drawable.procraft_icon),
+        contentDescription = null,
+        modifier = Modifier.size(30.dp),
+    )
 }
 
 /** The small marks the reference uses that the app's own set has no glyph for: drawn here, in its weight. */

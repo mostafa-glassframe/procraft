@@ -12,8 +12,11 @@ Writes:
   for the app's menu entry and window (copied as it is into the packages' share/icons/).
 - the Android adaptive icon's layers (108 dp, the tile its middle 72 dp): the brush and its glow
   (drawable-*dpi/ic_launcher_foreground.png), the brush alone in white for themed icons
-  (drawable-*dpi/ic_launcher_monochrome.png), and a large copy for the About screen
+  (drawable-*dpi/ic_launcher_monochrome.png), and a large copy of the brush for the About screen
   (drawable-nodpi/procraft_mark.png).
+- drawable-nodpi/procraft_icon.png: the whole artwork for the interface to draw as the app's mark,
+  the tile and its brush together with a margin of clear canvas round it, so a screen can show it
+  at any size without clipping a piece of it and without the page's colour reaching its edges.
 """
 
 import math
@@ -142,6 +145,11 @@ def main():
         save(monochrome, os.path.join(RES, f'drawable-{bucket}', 'ic_launcher_monochrome.png'), size)
     # the About screen shows it 450 dp across: sharp up to about 3 pixels a dp
     save(foreground, os.path.join(RES, 'drawable-nodpi', 'procraft_mark.png'), 1350)
+    # the interface's own mark: the tile as the launcher shows it, with 4% of clear canvas on every
+    # side, so it is drawn inside its bounds whatever size a screen gives it
+    mark = Image.new('RGBA', (round(S * 1.08), round(S * 1.08)), (0, 0, 0, 0))
+    mark.alpha_composite(tile, ((mark.width - S) // 2, (mark.height - S) // 2))
+    save(mark, os.path.join(RES, 'drawable-nodpi', 'procraft_icon.png'), 1024)
     print('written')
 
 
