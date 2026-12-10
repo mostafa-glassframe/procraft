@@ -73,12 +73,6 @@
       "colours": "anime/anime-girl-sun-hat-colours.json"
     },
     {
-      "file": "anime/anime-girl-twin-tails.png",
-      "name": "Anime girl with twin tails",
-      "category": "anime",
-      "colours": "anime/anime-girl-twin-tails-colours.json"
-    },
-    {
       "file": "anime/anime-girl-uniform.png",
       "name": "Anime girl in school uniform",
       "category": "anime",
