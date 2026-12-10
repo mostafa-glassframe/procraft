@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -213,10 +214,16 @@ private fun ScreensShown(vm: CanvasViewModel, keptClear: Clearance) {
             // keep their buttons out of them, the top bar's under them and the side bar beside them
             // (while a plugin keeps the whole interface clear of them, there are none to keep out of)
             val cutouts = rememberCutouts(keptClear)
+            // the band the system keeps at the top: its status bar (the bars hide, their room stays),
+            // read with the cutout's own insets below, so the bar clears both on any device
+            val statusTop = with(LocalDensity.current) {
+                WindowInsets.statusBarsIgnoringVisibility.getTop(this).toDp().value
+            }
             val clearOfCutouts = cutoutsClear(
                 cutouts,
                 maxWidth.value,
                 maxHeight.value,
+                statusTop = statusTop,
                 barScale = Pc.partScale(io.github.artcraftandroid.procraft.core.InterfacePart.TOP_BAR),
                 sideScale = Pc.partScale(io.github.artcraftandroid.procraft.core.InterfacePart.SIDE_BAR),
                 barInPlace = vm.barMoved(io.github.artcraftandroid.procraft.core.LayoutBar.TOP_LEFT) == null &&
