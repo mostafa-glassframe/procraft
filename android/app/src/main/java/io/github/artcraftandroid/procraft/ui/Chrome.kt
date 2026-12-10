@@ -161,13 +161,15 @@ fun TopBar(vm: CanvasViewModel, modifier: Modifier = Modifier, drop: Dp = 0.dp) 
     // (a press on the bar between its buttons is the bar's: never a dot on the canvas, nor a colour picked)
     val more = BarMore.open.value
     BoxWithConstraints(modifier.fillMaxWidth().keepsItsTouches().padding(top = drop)) {
-        val fit = Pc.barFit(maxWidth)
+        // (held in a local: inside the bar's own box below, the constraints' maxWidth has no receiver)
+        val barW = maxWidth
+        val fit = Pc.barFit(barW)
         // the row's own buttons: 48dp each where the window has the room, and less only where it has not
-        val room = maxWidth - Pc.BarFloat * 2 - fit.margin * 2
+        val room = barW - Pc.BarFloat * 2 - fit.margin * 2
         val rowButton = ((room - BarArrowSlotNow - fit.gap * 5) / 6).coerceAtMost(Pc.BarTouchHeight)
         // the bar's own box: its height is the row's, plus the arrow's pane while that is open (measured
         // here, inside the constraints, so the pane's rows are known)
-        Box(Modifier.fillMaxWidth().height(Pc.BarHeight + if (more) barPaneHeight(maxWidth) + 6.dp else 0.dp)) {
+        Box(Modifier.fillMaxWidth().height(Pc.BarHeight + if (more) barPaneHeight(barW) + 6.dp else 0.dp)) {
         // the bar's glass: a rounded pane floating clear of the window's edges, the canvas showing
         // through it, its edge lit and a shadow under it
         val shape = RoundedCornerShape(Pc.BarCornerRadius)
@@ -191,7 +193,7 @@ fun TopBar(vm: CanvasViewModel, modifier: Modifier = Modifier, drop: Dp = 0.dp) 
                     .border(1.dp, Pc.BarGlassEdge, pane)
                     .keepsItsTouches(),
             ) {
-                BarPane(vm, maxWidth)
+                BarPane(vm, barW)
             }
         }
         // the bar's row sits in the glass, not in the taller box the arrow's pane makes: it keeps its

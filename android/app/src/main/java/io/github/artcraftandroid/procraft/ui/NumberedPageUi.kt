@@ -458,7 +458,9 @@ fun NumberedLegendAt(vm: CanvasViewModel) {
             vm,
             Modifier.align(if (right) Alignment.TopEnd else Alignment.TopStart)
                 .padding(
-                    top = (top + tall).coerceAtMost(maxHeight - PaletteTabTall - 4.dp),
+                    // under the strip's bottom edge while it shows; with the strip put away, at the top
+                    // edge where the palette now ends, so the tab never hangs mid-screen
+                    top = if (vm.paletteAway) top else (top + tall).coerceAtMost(maxHeight - PaletteTabTall - 4.dp),
                     start = if (right) 0.dp else PaletteTabInset,
                     end = if (right) PaletteTabInset else 0.dp,
                 ),
