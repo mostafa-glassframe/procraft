@@ -126,8 +126,9 @@ fun NumberedNumbers(vm: CanvasViewModel) {
             val taken = ArrayList<FloatArray>(order.size)
             for (r in order) {
                 var alpha = 235
-                // a shape filled with a mixed colour keeps its number: it was not the page's colour
-                if (page.filled.getOrElse(r) { false } && !vm.numberedIsCustom(r)) {
+                // a filled shape has no number left to say: its colour is the page's own, or the one
+                // he mixed into it, and either way the number it was given is no longer true of it
+                if (page.filled.getOrElse(r) { false }) {
                     val t = vm.numberedFill[r] ?: continue
                     val k = (now - t) / FadeMs.toFloat()
                     if (k >= 1f) continue

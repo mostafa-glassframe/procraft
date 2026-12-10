@@ -3131,7 +3131,7 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
             if (page != null && page.count > 0) {
                 numbered = page
                 numberedFill.clear()
-                numberedCustomRegions.clear()
+                numberedMixed.clear()
                 numberedFilled.clear()
                 numberedUnfilled.clear()
                 numberedNeon = false
@@ -3175,7 +3175,7 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
                 numberedNeon = true
                 numbered = page
                 numberedFill.clear()
-                numberedCustomRegions.clear()
+                numberedMixed.clear()
                 numberedFilled.clear()
                 numberedUnfilled.clear()
                 markNumberedShown()
@@ -5807,7 +5807,7 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
                 refreshSurround()
                 numbered = page
                 numberedFill.clear()
-                numberedCustomRegions.clear()
+                numberedMixed.clear()
                 numberedFilled.clear()
                 numberedUnfilled.clear()
                 markNumberedShown()
@@ -5956,8 +5956,8 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
     var numberedCustom by androidx.compose.runtime.mutableStateOf(false)
         private set
 
-    /** The shapes filled with a mixed colour, which keep their number: it was not the page's colour. */
-    private val numberedCustomRegions = mutableSetOf<Int>()
+    /** The colour he mixed into each shape he filled with one, so a redo can put it back as it was. */
+    private val numberedMixed = HashMap<Int, Int>()
 
     /** The numbered shapes filled, in the order they were filled, so an undo takes the count back with it. */
     private val numberedFilled = ArrayDeque<Int>()
@@ -5978,19 +5978,28 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
             val region = numberedFilled.removeLastOrNull() ?: return
             page.filled[region] = false
             numberedFill.remove(region)
+            // the shape goes back to the page's own colour, and its number comes back with it
+            if (page.mixed.getOrElse(region) { false }) {
+                numberedMixed[region] = page.argb.getOrElse(region) { 0 }
+                page.mixed[region] = false
+                page.argb[region] = Numbering.palette.getOrElse(page.colours[region]) { 0 }
+            }
             numberedUnfilled.addLast(region)
         } else {
             val region = numberedUnfilled.removeLastOrNull() ?: return
             page.filled[region] = true
-            if (region !in numberedCustomRegions) numberedFill[region] = android.os.SystemClock.uptimeMillis()
+            // a shape he mixed a colour into takes that colour back, and its number goes with it
+            val mix = numberedMixed[region]
+            if (mix != null) {
+                page.mixed[region] = true
+                page.argb[region] = mix
+            }
+            numberedFill[region] = android.os.SystemClock.uptimeMillis()
             numberedFilled.addLast(region)
         }
         numberedRev += 1
         keepNumbered()
     }
-
-    /** Whether shape [region] was filled with a mixed colour rather than the one the page asked for. */
-    fun numberedIsCustom(region: Int): Boolean = region in numberedCustomRegions
 
     /** Mixes a colour for the page: the colours panel opens, and the next shape tapped takes it. */
     fun pickNumberedCustom() {
@@ -5998,7 +6007,7 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
         numberedCustom = true
         numberedBallOpen = false
         if (panel != Panel.COLOR) toggle(Panel.COLOR)
-        message = "Tap a shape to fill it with the colour you mix. Its number stays, so you can see it is not the page's colour."
+        message = "Tap a shape to fill it with the colour you mix. Its number comes off: the shape is no longer the colour the page asked for."
     }
 
     /** Whether the page's whole palette is open over the canvas, opened from the strip's ball. */
@@ -6117,6 +6126,15 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
             message = "This page cannot be filled: the layer it would paint on is locked."
             return
         }
+        // a colour picked from the strip belongs to the shapes carrying its number: painting a shape
+        // in another number's colour leaves it coloured one thing and numbered another, which is the
+        // one thing a numbered page must never say. It is refused, and the strip's own colour named
+        if (!numberedCustom && !numberedNeon && numberedPicked >= 0 && page.colours[region] != numberedPicked) {
+            val own = page.colours[region] + 1
+            val picked = numberedPicked + 1
+            message = "This shape is number $own. Colour $picked is for the shapes marked $picked: pick $own, or mix a colour of your own."
+            return
+        }
         // the mixed colour fills it while custom is on; else the picked one; else the shape keeps its own
         val custom = numberedCustom
         val colour: Int? = when {
@@ -6150,8 +6168,15 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
         filled()
         if (page.markFilled(region)) {
             numberedFilled.addLast(region)
-            // a mixed colour keeps the shape's number on the page; the page's own colour fades it away
-            if (custom) numberedCustomRegions.add(region) else numberedFill[region] = android.os.SystemClock.uptimeMillis()
+            // a shape he mixed a colour into is no longer the colour its number names: the page keeps
+            // the colour he gave it, and the number comes off rather than standing over a colour it
+            // does not describe
+            if (custom) {
+                page.mixed[region] = true
+                page.argb[region] = colour and 0xFFFFFF
+                numberedMixed[region] = colour and 0xFFFFFF
+            }
+            numberedFill[region] = android.os.SystemClock.uptimeMillis()
             numberedRev += 1
             keepNumbered()
         }
@@ -6185,7 +6210,7 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
     private fun loadNumbered(dir: File) {
         numbered = null
         numberedFill.clear()
-        numberedCustomRegions.clear()
+        numberedMixed.clear()
         numberedFilled.clear()
         numberedUnfilled.clear()
         numberedPlace = null

@@ -62,6 +62,12 @@ object Numbering {
     /** Anything smaller than this share of the page is a speck, and joins the region beside it. */
     private const val SPECK = 0.0005
 
+    /**
+     * How far out a crumb buried in the line art is looked for, in pixels, when it has no shape
+     * beside it at [TOUCH]: wide enough to clear any line a template draws, and no wider.
+     */
+    private const val CRUMB_REACH = 80
+
     class Page(
         val width: Int,
         val height: Int,
@@ -75,11 +81,12 @@ object Numbering {
     )
 
     /**
-     * [width] by [height] of [luminance] (0 black, 255 white) split into about [target] regions:
-     * every enclosed white area of the drawing, specks folded into the region beside them, the
-     * smallest folded until the count fits, and the paper round the page left out.
+     * [width] by [height] of [luminance] (0 black, 255 white) split into the drawing's own shapes:
+     * every enclosed white area of it, each speck folded into the shape beside it, and the paper
+     * round the page left out. The count is the drawing's own, never forced to a number: a page with
+     * fewer shapes than a target is a page that has fewer shapes.
      */
-    fun split(width: Int, height: Int, luminance: IntArray, target: Int, ink: Int = 128, touch: Int = TOUCH): Page {
+    fun split(width: Int, height: Int, luminance: IntArray, ink: Int = 128, touch: Int = TOUCH): Page {
         val n = width * height
         val paper = BooleanArray(n)
         for (i in 0 until n) paper[i] = luminance[i] > ink
@@ -126,80 +133,8 @@ object Numbering {
         }
         if (live.isEmpty()) return Page(width, height, IntArray(n), 0, IntArray(1), arrayOf(IntArray(0)))
 
-        // how many pixels of each other region a region lies against: its neighbours, ranked
-        fun neighboursOf(label: Int): Map<Int, Int> {
-            val counts = HashMap<Int, Int>()
-            for (y in 0 until height) {
-                for (x in 0 until width) {
-                    val i = y * width + x
-                    if (labels[i] != label) continue
-                    if (x > 0) {
-                        val o = labels[i - 1]
-                        if (o != 0 && o != label) counts[o] = (counts[o] ?: 0) + 1
-                    }
-                    if (x < width - 1) {
-                        val o = labels[i + 1]
-                        if (o != 0 && o != label) counts[o] = (counts[o] ?: 0) + 1
-                    }
-                    if (y > 0) {
-                        val o = labels[i - width]
-                        if (o != 0 && o != label) counts[o] = (counts[o] ?: 0) + 1
-                    }
-                    if (y < height - 1) {
-                        val o = labels[i + width]
-                        if (o != 0 && o != label) counts[o] = (counts[o] ?: 0) + 1
-                    }
-                }
-            }
-            return counts
-        }
-
-        fun merge(from: Int, into: Int) {
-            for (i in 0 until n) if (labels[i] == from) labels[i] = into
-        }
-
-        // the biggest region beside this one, the one it is most against if they are the same size
-        fun biggestBeside(label: Int): Int? {
-            val counts = neighboursOf(label)
-            if (counts.isEmpty()) return null
-            return counts.entries.maxWithOrNull(
-                compareBy<Map.Entry<Int, Int>>({ live[it.key] ?: 0 }, { it.value }),
-            )?.key
-        }
-
-        val speck = (SPECK * n).toInt().coerceAtLeast(1)
-        repeat(6) {
-            val small = live.entries.filter { it.value < speck }.map { it.key }
-            if (small.isEmpty()) return@repeat
-            for (l in small) {
-                if (!live.containsKey(l)) continue
-                val into = biggestBeside(l) ?: continue
-                merge(l, into)
-                live[into] = (live[into] ?: 0) + (live[l] ?: 0)
-                live.remove(l)
-            }
-        }
-
-        // fold the smallest regions away until the count fits. A region with nothing beside it
-        // within the ink's width is NOT thrown away: a small shape enclosed by a thick line, a bead
-        // in a ring, has no neighbour to fold into, and dropping it left a shape he could see and
-        // could not colour, the app answering "tap inside one of the shapes" over a drawn circle.
-        // It keeps its place instead, so the page may end up with a few more shapes than the target
-        // rather than with shapes that cannot be filled.
-        val kept = HashSet<Int>()
-        while (live.size > target) {
-            val l = live.entries.filter { it.key !in kept }.minByOrNull { it.value }?.key ?: break
-            val into = biggestBeside(l)
-            if (into == null) {
-                kept.add(l)
-                continue
-            }
-            merge(l, into)
-            live[into] = (live[into] ?: 0) + (live[l] ?: 0)
-            live.remove(l)
-        }
-
-        // the paper the page is printed on runs off its edges: not a region, not numbered
+        // the paper the page is printed on runs off its edges: not a region, not numbered, and not
+        // somewhere a shape may be folded into
         val border = HashSet<Int>()
         for (x in 0 until width) {
             if (labels[x] != 0) border.add(labels[x])
@@ -211,6 +146,37 @@ object Numbering {
             val r = y * width + width - 1
             if (labels[r] != 0) border.add(labels[r])
         }
+
+        fun merge(from: Int, into: Int) {
+            for (i in 0 until n) if (labels[i] == from) labels[i] = into
+        }
+
+        // A speck is not a shape. A crumb of paper the width of a hair, caught between two lines,
+        // takes a number and a place in the count, and a busy template holds hundreds of them: that
+        // is where a page's five hundred shapes came from, and why the count ran from one to five
+        // hundred across templates drawn with the same care. Each crumb joins the shape beside it,
+        // and the count becomes the shapes a person can see and colour.
+        //
+        // The ink round a crumb can be wider than the usual reach, and a crumb with nothing beside it
+        // is the one shape a page used to keep and could never fill. So a crumb that finds nothing at
+        // [touch] is looked for further out, for that crumb alone, until it reaches a shape. Real
+        // shapes are never folded away: forcing a count is what merged a whole sunflower into four
+        // blobs.
+        val speck = (SPECK * n).toInt().coerceAtLeast(1)
+        val wide = HashMap<Int, HashMap<Int, HashMap<Int, Int>>>()
+        repeat(6) {
+            val small = live.entries.filter { it.value < speck && it.key !in border }.map { it.key }
+            if (small.isEmpty()) return@repeat
+            val near = nearMap(labels, width, height, touch)
+            for (l in small) {
+                if (!live.containsKey(l)) continue
+                val into = crumbTarget(l, near[l], labels, width, height, touch, live, border, wide) ?: continue
+                merge(l, into)
+                live[into] = (live[into] ?: 0) + (live[l] ?: 0)
+                live.remove(l)
+            }
+        }
+
         for (b in border) live.remove(b)
 
         // numbered by size, the biggest first, then by where a region starts, so the same page
@@ -289,6 +255,80 @@ object Numbering {
             (1..count).filter { m -> shared[r * side + m] > 0 }.toIntArray()
         }
         return Page(width, height, out, count, colour, neighbours)
+    }
+
+    /**
+     * Every region each region comes within [reach] pixels of, and how much of the page it is against
+     * the other at that distance: the same four offsets the page's own touch sampling uses, so a
+     * region's neighbours here are the ones it can join.
+     */
+    private fun nearMap(labels: IntArray, width: Int, height: Int, reach: Int): HashMap<Int, HashMap<Int, Int>> {
+        val near = HashMap<Int, HashMap<Int, Int>>()
+        fun against(a: Int, b: Int) {
+            if (a == 0 || b == 0 || a == b) return
+            val toA = near.getOrPut(a) { HashMap() }
+            toA[b] = (toA[b] ?: 0) + 1
+            val toB = near.getOrPut(b) { HashMap() }
+            toB[a] = (toB[a] ?: 0) + 1
+        }
+        for (y in 0 until height) {
+            val row = y * width
+            for (x in 0 until width) {
+                val a = labels[row + x]
+                if (a == 0) continue
+                if (x + reach < width) against(a, labels[row + x + reach])
+                if (y + reach < height) {
+                    against(a, labels[row + reach * width + x])
+                    if (x + reach < width) against(a, labels[row + reach * width + x + reach])
+                    if (x - reach >= 0) against(a, labels[row + reach * width + x - reach])
+                }
+            }
+        }
+        return near
+    }
+
+    /**
+     * The shape a crumb of [live] joins: the biggest one beside it, or, where the ink round it is
+     * wider than [touch], the biggest one within a reach wide enough to clear that ink. Null where it
+     * has no shape beside it at all, and the page keeps it rather than lose a shape he can see.
+     */
+    private fun crumbTarget(
+        crumb: Int,
+        beside: Map<Int, Int>?,
+        labels: IntArray,
+        width: Int,
+        height: Int,
+        touch: Int,
+        live: Map<Int, Int>,
+        border: Set<Int>,
+        wide: HashMap<Int, HashMap<Int, HashMap<Int, Int>>>,
+    ): Int? {
+        biggestBeside(beside, crumb, live, border)?.let { return it }
+        var reach = touch * 2
+        while (reach <= CRUMB_REACH) {
+            val map = wide.getOrPut(reach) { nearMap(labels, width, height, reach) }
+            biggestBeside(map[crumb], crumb, live, border)?.let { return it }
+            reach *= 2
+        }
+        return null
+    }
+
+    /** The biggest of the regions [beside] holds, the one it is most against if two are the same size. */
+    private fun biggestBeside(beside: Map<Int, Int>?, label: Int, live: Map<Int, Int>, border: Set<Int>): Int? {
+        if (beside == null) return null
+        var best: Int? = null
+        var bestArea = -1
+        var bestShared = -1
+        for ((other, shared) in beside) {
+            if (other == label || !live.containsKey(other) || other in border) continue
+            val area = live[other] ?: 0
+            if (area > bestArea || (area == bestArea && shared > bestShared)) {
+                best = other
+                bestArea = area
+                bestShared = shared
+            }
+        }
+        return best
     }
 
     // ---- the colours a page's numbers take ------------------------------------------------------
