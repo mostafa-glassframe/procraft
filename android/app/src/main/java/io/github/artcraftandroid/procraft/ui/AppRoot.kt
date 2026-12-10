@@ -205,6 +205,8 @@ private fun ScreensShown(vm: CanvasViewModel, keptClear: Clearance) {
                     }
                 },
         ) {
+            // how much bigger the interface is on this window: a phone's is 1, a tablet's grows with it
+            androidx.compose.runtime.SideEffect { Pc.chrome = chromeScale(maxWidth, maxHeight) }
             // the screen's cutouts (a camera's): the canvas runs under them, edge to edge, and the bars
             // keep their buttons out of them, the top bar's under them and the side bar beside them
             // (while a plugin keeps the whole interface clear of them, there are none to keep out of)

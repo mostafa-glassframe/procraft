@@ -45,8 +45,15 @@ object Pc {
     /** How big each part of the interface shows next to the rest of it, as a plugin says (1: as the rest), in [InterfacePart]'s order. */
     var partScales by mutableStateOf(List(InterfacePart.entries.size) { 1f })
 
-    /** How big [part] shows next to the rest of the interface. */
-    fun partScale(part: InterfacePart): Float = partScales.getOrElse(part.ordinal) { 1f }
+    /**
+     * How much bigger the whole interface is on this window: 1 on a phone, up to 1.5 on a tablet. Set
+     * by the canvas screen from the window's own size, so the bars, the panels and their words are
+     * not a phone's sizes on a big screen.
+     */
+    var chrome by mutableStateOf(1f)
+
+    /** How big [part] shows next to the rest of the interface, on a window this size. */
+    fun partScale(part: InterfacePart): Float = partScales.getOrElse(part.ordinal) { 1f } * chrome
 
     /**
      * How far the top bar's buttons sit below the window's top to clear a cutout over them (a
@@ -455,6 +462,13 @@ val TabletLeast: Dp = 720.dp
 /** Whether a window [width] wide is a tablet's. */
 fun isTabletWidth(width: Dp): Boolean = width >= TabletLeast
 
+/**
+ * How much bigger the interface's own sizes are on a window [width] by [height]: a phone's is 1, and a
+ * tablet's grows with its shorter side up to 1.5, so a bar, a panel or a word is a finger's size and
+ * an eye's size on the screen it is on rather than a phone's on every screen.
+ */
+fun chromeScale(width: Dp, height: Dp): Float = (minOf(width, height).value / 720f).coerceIn(1f, 1.5f)
+
 /** The most a docked panel is wide: the colour's and the layers' own width. */
 val TabletDockWidth: Dp = 384.dp
 
@@ -464,20 +478,25 @@ val TabletShelfHeight: Dp = 300.dp
 /** Where a docked panel goes: against the right side, or in a shelf under everything upright. */
 data class TabletDock(val left: Dp, val top: Dp, val width: Dp, val height: Dp)
 
+/** How wide a docked panel is on this window: the colour's and the layers' own width, a tablet's larger. */
+val dockedPanelWidth: Dp get() = TabletDockWidth * Pc.chrome
+
 /** The place a docked panel takes on a window [maxWidth] by [maxHeight], under the top bar. */
 fun tabletDock(maxWidth: Dp, maxHeight: Dp, rightHanded: Boolean, barShown: Dp): TabletDock {
+    val wide = dockedPanelWidth
+    val shelf = TabletShelfHeight * Pc.chrome
     if (maxHeight > maxWidth) {
         return TabletDock(
-            left = ((maxWidth - TabletDockWidth) / 2f).coerceAtLeast(0.dp),
-            top = (maxHeight - TabletShelfHeight).coerceAtLeast(0.dp),
-            width = minOf(TabletDockWidth, maxWidth),
-            height = TabletShelfHeight,
+            left = ((maxWidth - wide) / 2f).coerceAtLeast(0.dp),
+            top = (maxHeight - shelf).coerceAtLeast(0.dp),
+            width = minOf(wide, maxWidth),
+            height = shelf,
         )
     }
     return TabletDock(
-        left = if (rightHanded) 0.dp else (maxWidth - TabletDockWidth).coerceAtLeast(0.dp),
+        left = if (rightHanded) 0.dp else (maxWidth - wide).coerceAtLeast(0.dp),
         top = barShown,
-        width = TabletDockWidth,
+        width = wide,
         height = (maxHeight - barShown).coerceAtLeast(0.dp),
     )
 }

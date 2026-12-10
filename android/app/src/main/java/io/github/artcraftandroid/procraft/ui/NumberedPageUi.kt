@@ -35,6 +35,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.artcraftandroid.procraft.canvas.CanvasViewModel
+import io.github.artcraftandroid.procraft.canvas.NumberedPage
+import io.github.artcraftandroid.procraft.canvas.Panel
 import io.github.artcraftandroid.procraft.canvas.Numbering
 import kotlin.math.hypot
 
@@ -44,8 +46,9 @@ import kotlin.math.hypot
  * in), fading away over a moment once the region is filled.
  *
  * Every region that has the room says its number: one too small for the full size gets a smaller one,
- * shrunk to fit its widest circle, and never smaller than the size that still reads. A region too thin
- * for that carries no mark rather than a dot, which read as a smear sitting on the line art.
+ * fitted along the region's own long axis and turned to it, and never smaller than the size that still
+ * reads. A region too thin for that carries no mark rather than a dot, which read as a smear sitting
+ * on the line art.
  */
 @Composable
 fun NumberedNumbers(vm: CanvasViewModel) {
@@ -135,10 +138,16 @@ fun NumberedNumbers(vm: CanvasViewModel) {
                     alpha = (235 * (1f - k)).toInt()
                 }
                 val label = (page.colours[r] + 1).toString()
-                // the room the region has, in screen pixels: its widest circle, less a margin off the line
-                val room = page.radii.getOrElse(r) { 0f } * 2f * screen - 4f * density.density
+                // the room the shape has at its own long axis, in screen pixels: how far it reaches
+                // from its number's place each way along that axis and across it, less a margin off
+                // the line. A petal or a palm frond has a tiny circle however long it is, and a number
+                // fitted to that circle had no room at all on such a shape
+                val along = page.reachMajor.getOrElse(r) { 0f } * 2f * screen - 4f * density.density
+                val across = page.reachMinor.getOrElse(r) { 0f } * 2f * screen - 4f * density.density
                 val wide = 0.62f * label.length
-                val fits = if (wide > 0f) minOf(room / wide, room / 0.80f) else 0f
+                // the digits run along the shape's own axis: their length takes the room along it,
+                // their height 80% of the room across it, which is what keeps them off the line art
+                val fits = if (wide > 0f && across > 0f) minOf(along / wide, across * 0.80f) else 0f
                 // a region too thin to hold a digit at a size that reads carries no mark at all: no dot,
                 // which he read as a smear on the line art. It is still a region: tapping it fills it, its
                 // colour is in the strip, and the count above the strip counts it.
@@ -163,14 +172,19 @@ fun NumberedNumbers(vm: CanvasViewModel) {
                 // page's sheet, and the sheet is the background's own colour now, so the ink is
                 // taken from that as well: on a black sheet the numbers go light
                 val sheet = vm.paperShown
-                val sheetInk = if (!sheet.visible) 0xFF000000.toInt() else {
-                    val sr = (sheet.r * 255f).toInt().coerceIn(0, 255)
-                    val sg = (sheet.g * 255f).toInt().coerceIn(0, 255)
-                    val sb = (sheet.b * 255f).toInt().coerceIn(0, 255)
-                    (sr shl 16) or (sg shl 8) or sb
+                // what is behind the number: the fill once the shape is coloured, and while it is
+                // bare, the page's own sheet under the page's own ink there. A number on the
+                // sunflower's dark head used to be dark on dark
+                val bare = if (!sheet.visible) 0f else {
+                    val sheetLight = ((sheet.r * 299f + sheet.g * 587f + sheet.b * 114f) / 1000f).coerceIn(0f, 1f)
+                    sheetLight * page.behind.getOrElse(r) { 255f }
                 }
-                val under = if (page.filled.getOrElse(r) { false }) (page.colourOf(r) ?: 0xFFFFFFFF.toInt()) else sheetInk
-                val light = ((under shr 16 and 0xFF) * 299 + (under shr 8 and 0xFF) * 587 + (under and 0xFF) * 114) / 1000
+                val light = if (page.filled.getOrElse(r) { false }) {
+                    val under = page.colourOf(r) ?: 0xFFFFFFFF.toInt()
+                    ((under shr 16 and 0xFF) * 299 + (under shr 8 and 0xFF) * 587 + (under and 0xFF) * 114) / 1000
+                } else {
+                    bare.toInt()
+                }
                 // white and #1A1A1A cross at a luma of 124, so the ink turns over there: below it the
                 // white reads better, above it the dark. At the turnover the better of the two reads 4.2,
                 // where the old 140 left a band just under it at 3.4
@@ -178,6 +192,9 @@ fun NumberedNumbers(vm: CanvasViewModel) {
                 paint.alpha = alpha
                 val gap = 2f * density.density
                 val reach = page.radii.getOrElse(r) { 0f } * 0.75f
+                val axisRad = page.axis.getOrElse(r) { 0f }
+                val cosA = kotlin.math.cos(axisRad)
+                val sinA = kotlin.math.sin(axisRad)
                 // where the number stands: the region's widest point first, then rings out from it that
                 // are still inside the shape, taking the first place no other number has taken, so two
                 // numbers never touch whatever the page is drawn in. A size that finds no such place
@@ -215,10 +232,20 @@ fun NumberedNumbers(vm: CanvasViewModel) {
                             if (on.x < -80f || on.y < -80f || on.x > size.width + 80f || on.y > size.height + 80f) continue
                             val nx = if (leftEdge <= rightEdge) on.x.coerceIn(leftEdge, rightEdge) else (paperLeft + paperRight) / 2f
                             val ny = if (topEdge <= bottomEdge) on.y.coerceIn(topEdge, bottomEdge) else (paperTop + paperBottom) / 2f
-                            val l = nx - halfW - gap
-                            val t = ny - halfH - gap
-                            val rt = nx + halfW + gap
-                            val bt = ny + halfH + gap
+                            // the box, turned to the shape's own axis, has to sit on the shape: a
+                            // number that crosses the line art is not one he can read
+                            if (!numberOnShape(
+                                    page, r, (nx - paperLeft) / screen, (ny - paperTop) / screen,
+                                    halfW / screen, halfH / screen, cosA, sinA,
+                                )
+                            ) continue
+                            // the box a turned number takes, for telling it from the numbers already there
+                            val ex = kotlin.math.abs(halfW * cosA) + kotlin.math.abs(halfH * sinA)
+                            val ey = kotlin.math.abs(halfW * sinA) + kotlin.math.abs(halfH * cosA)
+                            val l = nx - ex - gap
+                            val t = ny - ey - gap
+                            val rt = nx + ex + gap
+                            val bt = ny + ey + gap
                             var clear = true
                             for (box in taken) {
                                 if (rt > box[0] && l < box[2] && bt > box[1] && t < box[3]) {
@@ -238,10 +265,33 @@ fun NumberedNumbers(vm: CanvasViewModel) {
                 val at = spot ?: continue
                 taken.add(floatArrayOf(at[2], at[3], at[4], at[5]))
                 paint.textSize = numberSize
+                // the digits run along the shape's own long axis
+                native.save()
+                native.rotate(Math.toDegrees(axisRad.toDouble()).toFloat(), at[0], at[1])
                 native.drawText(label, at[0], at[1] + numberSize * 0.36f, paint)
+                native.restore()
             }
         }
     }
+}
+
+/**
+ * Whether a number's box, turned to region [r]'s own axis, sits on that region's paper: its four
+ * corners and the middle of each side, all in page pixels, [cx] and [cy] being where it stands and
+ * [w] and [h] half its width and half its height. A number that crosses the line art is not one he
+ * can read, so a box that does gives way to a smaller one.
+ */
+private fun numberOnShape(
+    page: NumberedPage, r: Int, cx: Float, cy: Float, w: Float, h: Float, cosA: Float, sinA: Float,
+): Boolean {
+    for (k in 0 until 8) {
+        val dx = when (k) { 0 -> -w; 1 -> w; 2 -> -w; 3 -> w; 4 -> 0f; 5 -> 0f; 6 -> -w; else -> w }
+        val dy = when (k) { 0 -> -h; 1 -> -h; 2 -> h; 3 -> h; 4 -> -h; 5 -> h; 6 -> 0f; else -> 0f }
+        val px = (cx + dx * cosA - dy * sinA).toInt()
+        val py = (cy + dx * sinA + dy * cosA).toInt()
+        if (page.regionAt(px, py) != r) return false
+    }
+    return true
 }
 
 private const val FadeMs = 450L
@@ -255,16 +305,25 @@ private const val MissMs = 2200L
  * taller than the panel, so the colours scroll while the swatches keep the size they are.
  */
 @Composable
-fun NumberedLegend(vm: CanvasViewModel, modifier: Modifier = Modifier, tall: androidx.compose.ui.unit.Dp = 470.dp) {
+fun NumberedLegend(
+    vm: CanvasViewModel,
+    modifier: Modifier = Modifier,
+    tall: androidx.compose.ui.unit.Dp = 470.dp,
+    swatch: androidx.compose.ui.unit.Dp = 23.dp,
+    rowTall: androidx.compose.ui.unit.Dp = 0.dp,
+) {
     val page = vm.numbered ?: return
+    // a tablet gives every colour a target a finger can hit, which makes the strip wider rather than
+    // the swatches smaller: two columns of 48dp and a row as tall as the target
+    val wide = if (rowTall > 0.dp) swatch * 2 + 8.dp else 56.dp
     if (vm.numberedNeon) {
-        NeonLegend(vm, page, modifier, tall)
+        NeonLegend(vm, page, modifier, tall, wide)
         return
     }
     val fill = if (Pc.light) Color(0xF2E7E7E7) else Color(0xE63E3E3E)
     val ink = if (Pc.light) Color(0xFF393939) else Color(0xFFFFFFFF)
     Column(
-        modifier.size(56.dp, tall).keepsItsTouches()
+        modifier.size(wide, tall).keepsItsTouches()
             .clip(RoundedCornerShape(Pc.SliderCorner))
             .background(fill)
             .padding(top = 8.dp, bottom = 8.dp),
@@ -273,7 +332,7 @@ fun NumberedLegend(vm: CanvasViewModel, modifier: Modifier = Modifier, tall: and
         Text("${vm.numberedRev.let { page.done() }} of ${page.count}", color = ink, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1)
         Spacer(Modifier.height(5.dp))
         // the ball: the page's colours still to do, and the way to all of them at once
-        NumberedBall(vm, ink)
+        NumberedBall(vm, ink, if (rowTall > 0.dp) 48.dp else 34.dp)
         if (vm.numberedCustom) Text("custom", color = ink, fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1)
         Spacer(Modifier.height(7.dp))
         // every colour is a button: he picks one, it shows as picked, and the next shape he taps is
@@ -291,21 +350,26 @@ fun NumberedLegend(vm: CanvasViewModel, modifier: Modifier = Modifier, tall: and
                     for (k in 0 until columns) {
                         val i = r + k * rows
                         if (i >= Numbering.palette.size) {
-                            Spacer(Modifier.width(23.dp))
+                            Spacer(Modifier.width(swatch))
                             continue
                         }
                         val picked = vm.numberedPicked == i
                         Column(
-                            Modifier.width(23.dp).clip(RoundedCornerShape(6.dp)).clickable { vm.pickNumbered(i) },
+                            Modifier.width(swatch).then(if (rowTall > 0.dp) Modifier.height(rowTall) else Modifier)
+                                .clip(RoundedCornerShape(6.dp)).clickable { vm.pickNumbered(i) },
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
                             Box(
-                                Modifier.size(14.dp)
+                                Modifier.size(if (rowTall > 0.dp) 24.dp else 14.dp)
                                     .then(if (picked) Modifier.border(2.dp, ink, RoundedCornerShape(4.dp)) else Modifier)
                                     .clip(RoundedCornerShape(4.dp))
                                     .background(Color(page.colourOfNumber(i) ?: Numbering.palette[i])),
                             )
-                            Text("${i + 1}", color = ink, fontSize = 8.sp, maxLines = 1, fontWeight = if (picked) FontWeight.Bold else FontWeight.Normal)
+                            Text(
+                                "${i + 1}", color = ink, maxLines = 1,
+                                fontSize = if (rowTall > 0.dp) 11.sp else 8.sp,
+                                fontWeight = if (picked) FontWeight.Bold else FontWeight.Normal,
+                            )
                         }
                     }
                 }
@@ -321,16 +385,16 @@ fun NumberedLegend(vm: CanvasViewModel, modifier: Modifier = Modifier, tall: and
  * themselves stay in the strip below it.
  */
 @Composable
-private fun NumberedBall(vm: CanvasViewModel, ink: Color) {
+private fun NumberedBall(vm: CanvasViewModel, ink: Color, dia: androidx.compose.ui.unit.Dp = 34.dp) {
     // read so a filled shape redraws the ball: the revision changes with every fill
     val rev = vm.numberedRev
     val page = vm.numbered
     val left = (0 until Numbering.palette.size).filter { i -> rev >= 0 && vm.numberedLeft(i) > 0 }
     Box(
-        Modifier.size(34.dp).clip(RoundedCornerShape(17.dp)).clickable { vm.openNumberedBall() },
+        Modifier.size(dia).clip(RoundedCornerShape(dia / 2)).clickable { vm.openNumberedBall() },
         contentAlignment = Alignment.Center,
     ) {
-        Canvas(Modifier.size(28.dp)) {
+        Canvas(Modifier.size(dia * 0.82f)) {
             if (left.isEmpty()) {
                 // nothing left: a tick rather than a wheel, so the strip itself says the page is done
                 val w = size.minDimension * 0.13f
@@ -445,12 +509,22 @@ fun NumberedLegendAt(vm: CanvasViewModel) {
         val tall = if (room < 470.dp) room else 470.dp
         // the side the strip is on: the side the side bar is not
         val right = !vm.rightHanded
+        // a tablet gives the strip a finger's target for every colour, and its own place: a docked
+        // panel takes that edge too, and the strip stands clear of it rather than inside it
+        val tablet = isTabletWidth(maxWidth)
+        val swatch = if (tablet) 48.dp else 23.dp
+        val rowTall = if (tablet) 48.dp else 0.dp
+        val stripWide = if (tablet) swatch * 2 + 8.dp else 56.dp
+        val docked = tablet && maxWidth > maxHeight && (vm.panel == Panel.COLOR || vm.panel == Panel.LAYERS)
+        val inset = if (docked) dockedPanelWidth + 12.dp else 12.dp
         if (!vm.paletteAway) {
             NumberedLegend(
                 vm,
                 Modifier.align(if (right) Alignment.TopEnd else Alignment.TopStart)
-                    .padding(top = top, start = 12.dp, end = 12.dp),
+                    .padding(top = top, start = if (right) 12.dp else inset, end = if (right) inset else 12.dp),
                 tall = tall,
+                swatch = swatch,
+                rowTall = rowTall,
             )
         }
         // the tab under the strip's own bottom edge, centred on the strip: a tap puts the strip away and
@@ -464,8 +538,8 @@ fun NumberedLegendAt(vm: CanvasViewModel) {
                     // under the strip's bottom edge while it shows; with the strip put away, at the top
                     // edge where the palette now ends, so the tab never hangs mid-screen
                     top = if (vm.paletteAway) top else (top + tall).coerceAtMost(maxHeight - PaletteTabTall - 4.dp),
-                    start = if (right) 0.dp else PaletteTabInset,
-                    end = if (right) PaletteTabInset else 0.dp,
+                    start = if (right) 0.dp else (inset + (stripWide - PaletteTabWide) / 2),
+                    end = if (right) (inset + (stripWide - PaletteTabWide) / 2) else 0.dp,
                 ),
         )
         // the ball's grid, over the page while he picks from the whole palette
@@ -505,14 +579,12 @@ private fun PaletteTab(vm: CanvasViewModel, modifier: Modifier = Modifier) {
 private val PaletteStripGap = 51.dp
 
 /**
- * The palette's tab: its width and height, its corners, and how far it is held in from the window's
- * edge so it is centred on the strip, which is [PaletteTabPanelWide] wide and 12dp in from that edge.
+ * The palette's tab: a finger's target, 48dp each way, centred on the strip's own width wherever the
+ * strip stands.
  */
-private val PaletteTabWide = 40.dp
-private val PaletteTabTall = 22.dp
+private val PaletteTabWide = 48.dp
+private val PaletteTabTall = 48.dp
 private val PaletteTabCorner = 10.dp
-private val PaletteTabPanelWide = 56.dp
-private val PaletteTabInset = 12.dp + (PaletteTabPanelWide - PaletteTabWide) / 2
 
 /**
  * A neon page's strip: the ramp it fills from, top of the page to bottom, and how many shapes are
@@ -525,11 +597,12 @@ private fun NeonLegend(
     page: io.github.artcraftandroid.procraft.canvas.NumberedPage,
     modifier: Modifier = Modifier,
     tall: androidx.compose.ui.unit.Dp = 470.dp,
+    wide: androidx.compose.ui.unit.Dp = 56.dp,
 ) {
     val fill = if (Pc.light) Color(0xF2E7E7E7) else Color(0xE63E3E3E)
     val ink = if (Pc.light) Color(0xFF393939) else Color(0xFFFFFFFF)
     Column(
-        modifier.size(56.dp, tall).keepsItsTouches()
+        modifier.size(wide, tall).keepsItsTouches()
             .clip(RoundedCornerShape(Pc.SliderCorner))
             .background(fill)
             .padding(top = 8.dp, bottom = 8.dp),
