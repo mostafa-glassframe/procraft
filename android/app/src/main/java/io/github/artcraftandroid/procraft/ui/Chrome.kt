@@ -687,9 +687,13 @@ internal fun ToolHelpCard(name: String, what: String, onDismiss: () -> Unit, mod
     }
 }
 
-/** A button of the top bar's: [width] along the bar, its height across; turned, in a column while [upright]. */
+/**
+ * A button of the top bar's: [width] along the bar, its height across; turned, in a column while
+ * [upright]. Across, its touch area is [Pc.BarTouchHeight] rather than the tile's 32, so it is as
+ * tall as a finger wants; along the bar it is the fitted width, which is all the row has to give.
+ */
 private fun Modifier.buttonSize(width: Dp, upright: Boolean): Modifier =
-    if (upright) size(Pc.BarButtonHeight, width) else size(width, Pc.BarButtonHeight)
+    if (upright) size(Pc.BarButtonHeight, width) else size(width, Pc.BarTouchHeight)
 
 @Composable
 private fun ColorButton(vm: CanvasViewModel, width: Dp, upright: Boolean = false) {

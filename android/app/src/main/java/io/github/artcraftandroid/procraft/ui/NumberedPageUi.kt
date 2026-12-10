@@ -170,7 +170,10 @@ fun NumberedNumbers(vm: CanvasViewModel) {
                 }
                 val under = if (page.filled.getOrElse(r) { false }) (page.colourOf(r) ?: 0xFFFFFFFF.toInt()) else sheetInk
                 val light = ((under shr 16 and 0xFF) * 299 + (under shr 8 and 0xFF) * 587 + (under and 0xFF) * 114) / 1000
-                paint.color = if (light < 140) 0xFFFFFFFF.toInt() else 0xFF1A1A1A.toInt()
+                // white and #1A1A1A cross at a luma of 124, so the ink turns over there: below it the
+                // white reads better, above it the dark. At the turnover the better of the two reads 4.2,
+                // where the old 140 left a band just under it at 3.4
+                paint.color = if (light < 123) 0xFFFFFFFF.toInt() else 0xFF1A1A1A.toInt()
                 paint.alpha = alpha
                 val gap = 2f * density.density
                 val reach = page.radii.getOrElse(r) { 0f } * 0.75f

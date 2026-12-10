@@ -141,6 +141,13 @@ object Pc {
      *  cannot be drawn over a button (the sheet puts the arrow 25dp right of the divide). */
     val BarArrowSlot = 80.dp
     val BarButtonHeight = 38.dp
+
+    /**
+     * How tall a bar button's touch area is: the bar is 50, so a 48 touch area fits inside it and the
+     * tile drawn in it (32) does not move. Its width stays the fitted button width: ten buttons at 48
+     * wide would need 480 plus the arrow's slot, more than a phone's window.
+     */
+    val BarTouchHeight = 48.dp
     val GalleryWidth = 58.dp
     val ActionDiscSize = 32.dp
     val ColorDot = 28.dp
@@ -198,7 +205,11 @@ object Pc {
     val ValueGroup: Color get() = panelPick(0xFF434343, 0xFFD5D5D5)
     val HexRow: Color get() = panelPick(0xFF414141, 0xFFD8D8D8)
     val HexField: Color get() = panelPick(0xFF4B4B4B, 0xFFCFCFCF)
-    val MenuFill: Color get() = panelPick(0xFF5A5C5B, 0xFFF0F0F0)
+    /**
+     * A menu's surface. Dark grey rather than the mid grey it was: even pure black ink reads only
+     * 3.12 on #5A5C5B, so a danger row could never reach 4.5 there. On this it reads 5.35.
+     */
+    val MenuFill: Color get() = panelPick(0xFF2E2E30, 0xFFF0F0F0)
     /** A menu's words: white, black on the light interface's menus. */
     val MenuInk: Color get() = panelPick(0xFFFFFFFF, 0xFF000000)
     /** The small frosted menus: over the canvas what is behind shows through, blurred. */
@@ -207,7 +218,12 @@ object Pc {
     val GlassMenuOverPanel: Color get() = panelPick(0xFA222222, 0xFAF0F0F0)
     val GlassMenuEdge: Color get() = panelPick(0x24FFFFFF, 0x14000000)
     val RadioRing: Color get() = panelPick(0xFF606060, 0xFFB0B0B0)
-    val MenuDanger: Color get() = pick(0xFFE84F51, 0xFFD93A3D)
+    /**
+     * A menu's destructive row. Light red on the dark menus, where a medium red cannot pass: 5.02 on
+     * the darkest grey menu (BrushLibrary's #303335), 5.35 on MenuFill, 5.49 on the glass menu. Dark
+     * red on the light menus, 4.67 on their fill.
+     */
+    val MenuDanger: Color get() = pick(0xFF7A75, 0xFFC9302C)
     val MenuLine: Color get() = pick(0x33FFFFFF, 0x26000000)
     val MenuDisabled: Color get() = pick(0x66FFFFFF, 0x66000000)
     val SliderRest: Color get() = pick(0xFF5A5A5A, 0xFFBEBEBE)
@@ -246,7 +262,8 @@ object Pc {
     val GalleryBackground: Color get() = pick(0xFF000000, 0xFFF0F0F0)
     val GalleryTitle: Color get() = pick(0xFFF0F0F0, 0xFF3C3C3C)
     val GalleryText: Color get() = pick(0xFFAAAAAA, 0xFF595959)
-    val GallerySize: Color get() = pick(0xFF666666, 0xFF6A6A6A)
+    /** An artwork's size line: 6.08 on the gallery's black, 4.66 on its popovers, 5.87 on the light gallery's white. */
+    val GallerySize: Color get() = pick(0xFF8A8A8A, 0xFF5C5C5C)
     val Capsule: Color get() = pick(0xFF1C1C1C, 0xF0F7F7F7)
     val CapsuleEdge: Color get() = pick(0xFF393939, 0x0F000000)
     val LightPanel = Color(0xFFD5D5D5)

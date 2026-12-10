@@ -504,7 +504,7 @@ fun ActionsPanel(vm: CanvasViewModel, arrowX: Dp, modifier: Modifier = Modifier)
                 Slide("Selection mask visibility", "%.1f%%".format(vm.selectionVisibility * 100f), vm.selectionVisibility, onChange = vm::changeSelectionVisibility),
             ),
             listOf(
-                Toggle("Size & Opacity sidebar", vm.showSideBar) { vm.showSideBar = it },
+                Toggle("Size & Opacity sidebar", vm.showSideBar) { vm.changeShowSideBar(it) },
                 Toggle("Top bar on the side", vm.topBarOnSide) { vm.changeTopBarSide(it) },
             ),
         )

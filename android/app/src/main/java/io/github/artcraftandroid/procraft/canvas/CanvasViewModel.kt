@@ -358,10 +358,16 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
     var history by mutableStateOf(colourHistory.colours().map { it.toInt() })
         private set
 
-    /** Whether the size and opacity side bar shows. */
-    var showSideBar by mutableStateOf(true)
-
     private val interfacePrefs = app.getSharedPreferences("interface", android.content.Context.MODE_PRIVATE)
+
+    /** Whether the size and opacity side bar shows, kept with the interface settings. */
+    var showSideBar by mutableStateOf(interfacePrefs.getBoolean(SHOW_SIDE_BAR, true))
+        private set
+
+    fun changeShowSideBar(on: Boolean) {
+        showSideBar = on
+        interfacePrefs.edit().putBoolean(SHOW_SIDE_BAR, on).apply()
+    }
 
     /** The ready-made palette set the sheet shows, by id, or empty for the app's own families. A
      *  page keeps the numbering it was given, so the choice only reaches pages started after it. */
@@ -5830,12 +5836,13 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
      * against the page's edge, the way the side bar's tab works. The strip covers the drawing while it
      * shows, and in full view there is nothing else to move it off the artwork.
      */
-    var paletteAway by mutableStateOf(false)
+    var paletteAway by mutableStateOf(interfacePrefs.getBoolean(PALETTE_AWAY, false))
         private set
 
-    /** The palette put away or brought back by the tab on its edge. */
+    /** The palette put away or brought back by the tab on its edge, kept with the interface settings. */
     fun togglePaletteAway() {
         paletteAway = !paletteAway
+        interfacePrefs.edit().putBoolean(PALETTE_AWAY, paletteAway).apply()
     }
 
     /**
@@ -12254,6 +12261,8 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
         const val PICK_WINDOW_DP = 54f
         const val RIGHT_HANDED = "right_handed"
         const val TOP_BAR_SIDE = "top_bar_side"
+        const val SHOW_SIDE_BAR = "show_side_bar"
+        const val PALETTE_AWAY = "palette_away"
         const val COLOR_MODE = "color_mode"
         const val COLOUR_MODEL = "colour_model"
 
