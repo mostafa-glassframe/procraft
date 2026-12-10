@@ -167,9 +167,10 @@ fun TopBar(vm: CanvasViewModel, modifier: Modifier = Modifier, drop: Dp = 0.dp) 
         val fit = Pc.barFit(barW)
         // the row's own buttons: 48dp each where the window has the room, and less only where it has not
         val room = barW - Pc.BarFloat * 2 - fit.margin * 2
-        // (eight in the row: the four actions, the +, and the two tools with the colour. The old bar
-        // had them all up here; the arrow's pane keeps only what will not fit in a row at all)
-        val rowButton = ((room - BarArrowSlotNow - fit.gap * 7) / 8).coerceAtMost(Pc.BarTouchHeight)
+        // (nine in the row: the four actions, the +, the arrow, and the two tools with the colour. The
+        // arrow is one of them, its tile the row's own, so the row reads as one set of buttons; the
+        // arrow's pane keeps only what will not fit in a row at all)
+        val rowButton = ((room - fit.gap * 8) / 9).coerceAtMost(Pc.BarTouchHeight)
         // the bar's own box: its height is the row's, plus the arrow's pane while that is open (measured
         // here, inside the constraints, so the pane's rows are known)
         Box(Modifier.fillMaxWidth().height(Pc.BarHeight + if (more) barPaneHeight(barW) + 6.dp else 0.dp)) {
@@ -232,9 +233,12 @@ fun TopBar(vm: CanvasViewModel, modifier: Modifier = Modifier, drop: Dp = 0.dp) 
             ) {
                 BarButton("Insert", vm, rowButton)
                 Box(Modifier.size(1.dp, 20.dp).background(Pc.BarGlassEdge))
-                // the small arrow in the middle: the bar's other buttons come out under it, and go again
+                // the small arrow in the middle: the bar's other buttons come out under it, and go again.
+                // Its target, its tile and its glyph are the row's own - the same width, the same 36dp
+                // tile in the same 10dp corner, on the same 48dp target - so it stands level with the
+                // buttons either side of it instead of sitting in a smaller disc of its own
                 Box(
-                    Modifier.size(BarArrowSlotNow).clip(CircleShape).tapOrHold(
+                    Modifier.buttonSize(rowButton, upright = false).tapOrHold(
                         onClick = {
                             // and the + menu goes before this pane comes
                             val opening = !more
@@ -249,12 +253,13 @@ fun TopBar(vm: CanvasViewModel, modifier: Modifier = Modifier, drop: Dp = 0.dp) 
                     ),
                     contentAlignment = Alignment.Center,
                 ) {
-                    BarTile(lit = if (more) 1f else 0f, k = 0.82f, width = BarArrowSlotNow) {
+                    val k = Pc.barGlyphScale(rowButton)
+                    BarTile(lit = if (more) 1f else 0f, k = k, width = rowButton) {
                         Icon(
                             MaterialSymbols.ExpandMore,
                             contentDescription = if (more) "Hide the other tools" else "Show the other tools",
                             tint = Pc.BarTileGlyph,
-                            modifier = Modifier.requiredSize(17.dp).graphicsLayer { rotationZ = if (more) 180f else 0f },
+                            modifier = Modifier.requiredSize(20.dp * k).graphicsLayer { rotationZ = if (more) 180f else 0f },
                         )
                     }
                 }
@@ -269,9 +274,6 @@ fun TopBar(vm: CanvasViewModel, modifier: Modifier = Modifier, drop: Dp = 0.dp) 
         }
     }
 }
-
-/** How wide the arrow's own button is, so the row can leave it its room. */
-internal val BarArrowSlotNow = 30.dp
 
 /** The row's left half: the way out to the gallery, undo and redo, and the text tool. */
 internal val BarLeftKeys = listOf("Gallery", "Undo", "Redo", "Text")
