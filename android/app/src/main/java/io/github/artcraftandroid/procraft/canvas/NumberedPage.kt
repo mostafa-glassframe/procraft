@@ -251,9 +251,9 @@ class NumberedPage(
                 if (m != null) {
                     for (r in 1..count) mixed[r] = r - 1 < m.length() && m.getInt(r - 1) != 0
                 }
-                val own = o.optJSONArray("palette")
-                val palette = if (own == null) IntArray(0) else IntArray(own.length() + 1) { i ->
-                    if (i == 0) 0 else own.getInt(i - 1)
+                val savedPalette = o.optJSONArray("palette")
+                val palette = if (savedPalette == null) IntArray(0) else IntArray(savedPalette.length() + 1) { i ->
+                    if (i == 0) 0 else savedPalette.getInt(i - 1)
                 }
                 val labels = IntArray(width * height)
                 val runs = o.getJSONArray("runs")

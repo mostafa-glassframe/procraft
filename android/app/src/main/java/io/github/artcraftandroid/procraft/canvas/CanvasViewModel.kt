@@ -5750,9 +5750,10 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
                 message = "\"" + name + "\" is missing from this build; nothing was added."
                 return@launch
             }
-            val colours = TemplateLibrary.all(this@CanvasViewModel)
+            val context = getApplication<Application>()
+            val colours = TemplateLibrary.all(context)
                 .firstOrNull { it.file == file }
-                ?.let { TemplateLibrary.colours(this@CanvasViewModel, it) }
+                ?.let { TemplateLibrary.colours(context, it) }
             insertTemplate(picture, name = name, colours = colours)
         }
     }
