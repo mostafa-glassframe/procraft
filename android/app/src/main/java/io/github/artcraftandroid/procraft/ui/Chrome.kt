@@ -147,22 +147,27 @@ private fun Modifier.repeating(enabled: Boolean, action: () -> Unit): Modifier =
 private const val REPEAT_LOOK_MS = 16L
 
 /**
- * The bar across the top of the canvas: artwork actions on the left, painting tools on the right; its
- * buttons [drop] lower, below a cutout over them (a camera's: see [Cutouts]), its glass up over it.
+ * The bar across the top of the canvas: the artwork's actions on the left, the painting tools on the
+ * right, the arrow in the middle; its buttons [drop] lower, below a cutout over them (a camera's: see
+ * [Cutouts]), its glass up over it.
+ *
+ * The row keeps only the six buttons that fit at a finger's size ([BarLeftKeys], [BarRightKeys]); the
+ * rest of the bar's buttons live in the arrow's pane ([BarPaneKeys]), which is a wrapping grid of 48dp
+ * targets under the bar. Ten buttons at 48dp along one row need about 570dp of window, which no phone
+ * has, so this is where they go rather than being drawn too small to hit.
  */
 @Composable
 fun TopBar(vm: CanvasViewModel, modifier: Modifier = Modifier, drop: Dp = 0.dp) {
     // (a press on the bar between its buttons is the bar's: never a dot on the canvas, nor a colour picked)
     val more = BarMore.open.value
     BoxWithConstraints(
-        modifier.fillMaxWidth().height(Pc.BarHeight + drop + if (more) Pc.BarHeight + 6.dp else 0.dp)
+        modifier.fillMaxWidth().height(Pc.BarHeight + drop + if (more) barPaneHeight(maxWidth) + 6.dp else 0.dp)
             .keepsItsTouches().padding(top = drop),
     ) {
-        // the arrow's slot is taken out of the width before the buttons are fitted, so the
-        // buttons make room for it instead of being drawn under it
-        // (the row is fitted to the bar's own width: its buttons, the arrow between them and one gap
-        // between every pair are all inside it now, so nothing is reserved twice)
         val fit = Pc.barFit(maxWidth)
+        // the row's own buttons: 48dp each where the window has the room, and less only where it has not
+        val room = maxWidth - Pc.BarFloat * 2 - fit.margin * 2
+        val rowButton = ((room - BarArrowSlotNow - fit.gap * 5) / 6).coerceAtMost(Pc.BarTouchHeight)
         // the bar's glass: a rounded pane floating clear of the window's edges, the canvas showing
         // through it, its edge lit and a shadow under it
         val shape = RoundedCornerShape(Pc.BarCornerRadius)
@@ -178,19 +183,15 @@ fun TopBar(vm: CanvasViewModel, modifier: Modifier = Modifier, drop: Dp = 0.dp) 
         // arrow is always the way to close it again
         if (more) {
             val pane = RoundedCornerShape(Pc.BarCornerRadius)
-            Row(
+            Column(
                 Modifier.align(Alignment.TopCenter).padding(top = Pc.BarHeight - Pc.BarFloatY + 4.dp)
                     .shadow(12.dp, pane, ambientColor = Pc.BarGlassShadow, spotColor = Pc.BarGlassShadow)
                     .clip(pane)
                     .background(Brush.verticalGradient(listOf(Pc.BarGlassLight, Pc.BarGlassTop, Pc.BarGlassBottom)))
                     .border(1.dp, Pc.BarGlassEdge, pane)
-                    .keepsItsTouches()
-                    .height(Pc.BarHeight)
-                    .padding(horizontal = TopBarHalfEnd),
-                horizontalArrangement = Arrangement.spacedBy(fit.gap),
-                verticalAlignment = Alignment.CenterVertically,
+                    .keepsItsTouches(),
             ) {
-                MoreButtons(vm, fit, upright = false)
+                BarPane(vm, maxWidth)
             }
         }
         // the bar's row sits in the glass, not in the taller box the arrow's pane makes: it keeps its
@@ -202,9 +203,6 @@ fun TopBar(vm: CanvasViewModel, modifier: Modifier = Modifier, drop: Dp = 0.dp) 
                 .padding(horizontal = Pc.BarFloat + fit.margin),
             // one gap between every pair, the halves and the middle alike: no SpaceBetween, which
             // would leave whatever the buttons did not take piled up at the two seams
-            // spread evenly rather than one gap between every pair: the bar is one row of related
-            // controls, so the space it has left goes between them all, not into three islands with
-            // the insert pair stranded in the middle
             horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -212,68 +210,39 @@ fun TopBar(vm: CanvasViewModel, modifier: Modifier = Modifier, drop: Dp = 0.dp) 
                 horizontalArrangement = Arrangement.spacedBy(fit.gap),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                ActionButtons(vm, fit, upright = false)
+                BarHalf(vm, left = true, width = rowButton)
             }
-            // the slot: it takes whatever the two halves leave, so the row fills the window it is in
-            // (a portrait phone's row is exactly its own width; a landscape window's leaves a wide
-            // gap, which the row used to leave piled at the far end, with the colour dot left
-            // standing in the middle of the bar). What is in the slot - the +, the divide and the
-            // arrow - stays on the bar's own centre, as the sheet has it.
+            // the slot: it takes whatever the two halves leave, so the row fills the window it is in.
+            // What is in it - the divide and the arrow - stays on the bar's own centre, as the sheet
+            // has it.
             Row(verticalAlignment = Alignment.CenterVertically) {
-                // then 9dp, then the arrow, so its centre is 24dp right of the divide (the sheet
-                // measures 25.5dp)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    // the + in the slot the T left: it brings something in from the bar itself, not
-                    // from inside the Actions panel, and it is now out of the way of his thumb.
-                    ActionButton(
-                        MaterialSymbols.Add,
-                        "Insert",
-                        fit.button,
-                        upright = false,
-                        selected = InsertAsk.open.value,
-                        onHold = { ToolHelp.showing.value = "Insert" to toolWhat("Insert") },
-                        // the + says where it is, so its menu can hang under it
-                        modifier = Modifier.onGloballyPositioned { at ->
-                            val centre = at.positionInRoot().x + at.size.width / 2f
-                            val was = InsertAsk.centre.value
-                            if (was == null || kotlin.math.abs(was - centre) > 0.5f) InsertAsk.centre.value = centre
+                Spacer(Modifier.width(fit.gap / 2f))
+                Box(Modifier.size(1.dp, 20.dp).background(Pc.BarGlassEdge))
+                Spacer(Modifier.width(fit.gap / 2f))
+                // the small arrow in the middle: the bar's other buttons come out under it, and go again
+                Box(
+                    Modifier.size(BarArrowSlotNow).clip(CircleShape).tapOrHold(
+                        onClick = {
+                            // and the + menu goes before this pane comes
+                            val opening = !more
+                            if (opening) InsertAsk.open.value = false
+                            BarMore.open.value = opening
                         },
-                     ) {
-                        // the bar's popups are one at a time: the arrow's pane goes before this one comes
-                        val opening = !InsertAsk.open.value
-                        if (opening) BarMore.open.value = false
-                        InsertAsk.open.value = opening
-                    }
-                    // the divide sits in the middle of its own gap: the same space either side of it
-                    // as between any two buttons
-                    Spacer(Modifier.width(fit.gap / 2f))
-                    Box(Modifier.size(1.dp, 20.dp).background(Pc.BarGlassEdge))
-                    Spacer(Modifier.width(fit.gap / 2f))
-                    // the small arrow in the middle: the bar's other buttons come out under it, and go again
-                    Box(
-                        Modifier.size(30.dp).clip(CircleShape).tapOrHold(
-                            onClick = {
-                                // and the + menu goes before this pane comes
-                                val opening = !more
-                                if (opening) InsertAsk.open.value = false
-                                BarMore.open.value = opening
-                            },
-                            // held: the bars away, in one gesture rather than two
-                            onHold = {
-                                BarMore.open.value = false
-                                vm.toggleBars()
-                            },
-                        ),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        BarTile(lit = if (more) 1f else 0f, k = 0.82f, width = 30.dp) {
-                            Icon(
-                                MaterialSymbols.ExpandMore,
-                                contentDescription = if (more) "Hide the other tools" else "Show the other tools",
-                                tint = Pc.BarTileGlyph,
-                                modifier = Modifier.requiredSize(17.dp).graphicsLayer { rotationZ = if (more) 180f else 0f },
-                            )
-                        }
+                        // held: the bars away, in one gesture rather than two
+                        onHold = {
+                            BarMore.open.value = false
+                            vm.toggleBars()
+                        },
+                    ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    BarTile(lit = if (more) 1f else 0f, k = 0.82f, width = BarArrowSlotNow) {
+                        Icon(
+                            MaterialSymbols.ExpandMore,
+                            contentDescription = if (more) "Hide the other tools" else "Show the other tools",
+                            tint = Pc.BarTileGlyph,
+                            modifier = Modifier.requiredSize(17.dp).graphicsLayer { rotationZ = if (more) 180f else 0f },
+                        )
                     }
                 }
             }
@@ -281,157 +250,223 @@ fun TopBar(vm: CanvasViewModel, modifier: Modifier = Modifier, drop: Dp = 0.dp) 
                 horizontalArrangement = Arrangement.spacedBy(fit.gap),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                ToolButtons(vm, fit, upright = false)
+                BarHalf(vm, left = false, width = rowButton)
             }
         }
     }
 }
 
-/** Gallery and the actions: the top bar's left half, each button turned to stand in a column while [upright]. */
-@Composable
-private fun ActionButtons(vm: CanvasViewModel, fit: Pc.BarFit, upright: Boolean) {
-    // the way back to the gallery: a picture rather than the word it used to be, so undo and redo fit
-    ActionButton(
-        MaterialSymbols.Photo,
-        "Gallery",
-        fit.button,
-        upright = upright,
-        house = true,
-        onHold = { ToolHelp.showing.value = "Gallery" to toolWhat("Gallery") },
-    ) { vm.closeArtwork() }
-    // undo and redo in the bar where they are seen, dimmed while there is nothing to undo or redo
-    ActionButton(
-        MaterialSymbols.Undo,
-        "Undo",
-        fit.button,
-        upright = upright,
-        enabled = vm.canUndo,
-        onHold = { ToolHelp.showing.value = "Undo" to toolWhat("Undo") },
-    ) { vm.undo() }
-    ActionButton(
-        MaterialSymbols.Redo,
-        "Redo",
-        fit.button,
-        upright = upright,
-        enabled = vm.canRedo,
-        onHold = { ToolHelp.showing.value = "Redo" to toolWhat("Redo") },
-    ) { vm.redo() }
-    // text, where the + used to be: the tool he reaches for all the time, no longer under the same
-    // thumb as the + he kept hitting by accident
-    ActionButton(
-        PcIcons.TextOutline,
-        "Text",
-        fit.button,
-        upright = upright,
-        // a plain T: the tool adds text, and the glyph says so at a glance
-        glyphText = "T",
-        onHold = { ToolHelp.showing.value = "Text" to toolWhat("Text") },
-    ) { vm.addText() }
+/** How wide the arrow's own button is, so the row can leave it its room. */
+internal val BarArrowSlotNow = 30.dp
+
+/** The row's left half: the way out to the gallery, undo and redo, and nothing else. */
+internal val BarLeftKeys = listOf("Gallery", "Undo", "Redo")
+
+/** The row's right half: the two tools he uses most, and the colour. */
+internal val BarRightKeys = listOf("Paint", "Erase", "Colour")
+
+/**
+ * The arrow's pane, in the order it shows them: the row's other buttons first (smudge, the layers, the
+ * text tool and the +), then the panels and the two tools' modes. Twelve 48dp targets, wrapped into
+ * as many rows as the window needs.
+ */
+internal val BarPaneKeys = listOf(
+    "Smudge", "Layers", "Text", "Insert",
+    "FullView", "Brushes", "Actions", "Adjustments",
+    "Selection", "Transform", "Fill", "Eyedropper",
+)
+
+/** How many of the pane's buttons fit across a bar [width] wide, at 48dp each. */
+private fun barPaneColumns(width: Dp): Int {
+    val room = width - Pc.BarFloat * 2 - TopBarHalfEnd * 2
+    return (room / (Pc.BarTouchHeight + BarPaneGap)).toInt().coerceAtLeast(1)
 }
 
-/** The bar's other buttons, out under it while its arrow says so: the panels and the two tools' modes. */
-@Composable
-private fun MoreButtons(vm: CanvasViewModel, fit: Pc.BarFit, upright: Boolean) {
-    // the bars away and the canvas alone; a swipe down from the top of the canvas brings them back,
-    // and so does a four-finger tap (the bar's row has no room for another button at the size it
-    // fits: see barFit's needs)
-    ActionButton(
-        PcIcons.FullScreen,
-        "Full view",
-        fit.button,
-        selected = vm.barsHidden,
-        upright = upright,
-        onHold = { ToolHelp.showing.value = "Full view" to toolWhat("Full view") },
-    ) { vm.toggleBars() }
-    // the brushes, in the open: tapping the tool a second time no longer brings them up
-    ActionButton(
-        MaterialSymbols.Brush,
-        "Brushes",
-        fit.button,
-        selected = vm.panel == Panel.BRUSHES,
-        upright = upright,
-        onHold = { ToolHelp.showing.value = "Brushes" to toolWhat("Brushes") },
-    ) { barPanelsClose(); vm.toggle(Panel.BRUSHES) }
-    ActionButton(
-        MaterialSymbols.Apps,
-        "Actions",
-        fit.button,
-        selected = vm.panel == Panel.ACTIONS,
-        upright = upright,
-        onHold = { ToolHelp.showing.value = "Actions" to toolWhat("Actions") },
-    ) { barPanelsClose(); vm.toggle(Panel.ACTIONS) }
-    ActionButton(
-        MaterialSymbols.Tune,
-        "Adjustments",
-        fit.button,
-        selected = vm.panel == Panel.ADJUSTMENTS || vm.adjustment != null || vm.opacityLayer != null || vm.recoloring,
-        upright = upright,
-        onHold = { ToolHelp.showing.value = "Adjustments" to toolWhat("Adjustments") },
-    ) { barPanelsClose(); vm.adjustmentsPressed() }
-    // lit while the selection tool is open, or while something is selected; held, it selects
-    // again the selection last made
-    ActionButton(
-        MaterialSymbols.SelectAll,
-        "Selection",
-        fit.button,
-        selected = vm.selecting || vm.hasSelection,
-        upright = upright,
-        onHold = { ToolHelp.showing.value = "Selection" to toolWhat("Selection") },
-    ) { vm.toggleSelecting() }
-    ActionButton(
-        MaterialSymbols.OpenWith,
-        "Transform",
-        fit.button,
-        selected = vm.transforming,
-        upright = upright,
-        onHold = { ToolHelp.showing.value = "Transform" to toolWhat("Transform") },
-    ) { vm.toggleTransform() }
-    // the tools he asked for, in the pane the arrow opens, at the size of the rest: Fill floods what a
-    // tap lands in with the colour panel's colour, and the eyedropper takes a colour off the canvas
-    ActionButton(
-        PcIcons.ColorFill,
-        "Fill",
-        fit.button,
-        selected = vm.dropBand == CanvasViewModel.DropBand.FILLING,
-        upright = upright,
-        onHold = { ToolHelp.showing.value = "Fill" to toolWhat("Fill") },
-    ) { vm.fillPressed() }
-    ActionButton(
-        PcIcons.GestureEyedropper,
-        "Eyedropper",
-        fit.button,
-        selected = vm.pickNext,
-        upright = upright,
-        onHold = { ToolHelp.showing.value = "Eyedropper" to toolWhat("Eyedropper") },
-    ) { vm.pickNext = !vm.pickNext }
+/** The gap between the pane's buttons, across and down. */
+private val BarPaneGap = 6.dp
+
+/** How tall the arrow's pane stands on a bar [width] wide: its rows of 48dp targets and the gaps between. */
+internal fun barPaneHeight(width: Dp): Dp {
+    val cols = barPaneColumns(width)
+    val rows = (BarPaneKeys.size + cols - 1) / cols
+    return Pc.BarTouchHeight * rows + BarPaneGap * (rows - 1) + TopBarHalfEnd * 2
 }
 
-/** The tools, Layers and the colour: the top bar's right half, standing in a column while [upright]. */
+/** Half of the bar's row: the three actions on the left, the two tools and the colour on the right. */
 @Composable
-private fun ToolButtons(vm: CanvasViewModel, fit: Pc.BarFit, upright: Boolean) {
+private fun BarHalf(vm: CanvasViewModel, left: Boolean, width: Dp, upright: Boolean = false) {
+    (if (left) BarLeftKeys else BarRightKeys).forEach { BarButton(it, vm, width, upright) }
+}
+
+/** The arrow's pane: the bar's other buttons in rows, each a 48dp target. */
+@Composable
+private fun BarPane(vm: CanvasViewModel, width: Dp) {
+    Column(
+        Modifier.padding(horizontal = TopBarHalfEnd, vertical = TopBarHalfEnd),
+        verticalArrangement = Arrangement.spacedBy(BarPaneGap),
+    ) {
+        BarPaneKeys.chunked(barPaneColumns(width)).forEach { row ->
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(BarPaneGap),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                row.forEach { BarButton(it, vm, Pc.BarTouchHeight) }
+            }
+        }
+    }
+}
+
+/**
+ * One of the bar's buttons, by name: drawn at [width] either on the row or in the arrow's pane, turned
+ * to stand in a column while [upright] (a bar Edit layout moved to a side).
+ */
+@Composable
+private fun BarButton(key: String, vm: CanvasViewModel, width: Dp, upright: Boolean = false) {
     // the layers and colour panels take the highlight from the current tool while open
     val panelOpen = vm.panel == Panel.LAYERS || vm.panel == Panel.COLOR || vm.transforming || vm.selecting || vm.adjustment != null
-    // painting an adjustment on (or cloning), the brush shows it
-    ToolButton(
-        if (vm.adjustPencil) PcIcons.BrushPaintedOn else MaterialSymbols.Brush,
-        "Paint",
-        fit.button,
-        selected = vm.adjustPencil || (!panelOpen && vm.tool == ToolKind.PAINT),
-        onHold = { ToolHelp.showing.value = "Paint" to toolWhat("Paint") },
-        upright = upright,
-        // the brush shows the colour it paints with, not a fixed blue
-        tint = CanvasSpace.color(vm.colorRgb()),
-    ) {
-        vm.toolPressed(ToolKind.PAINT)
+    when (key) {
+        // the way back to the gallery: a picture rather than the word it used to be
+        "Gallery" -> ActionButton(
+            MaterialSymbols.Photo,
+            "Gallery",
+            width,
+            upright = upright,
+            house = true,
+            onHold = { ToolHelp.showing.value = "Gallery" to toolWhat("Gallery") },
+        ) { vm.closeArtwork() }
+        // undo and redo in the bar where they are seen, dimmed while there is nothing to undo or redo
+        "Undo" -> ActionButton(
+            MaterialSymbols.Undo,
+            "Undo",
+            width,
+            upright = upright,
+            enabled = vm.canUndo,
+            onHold = { ToolHelp.showing.value = "Undo" to toolWhat("Undo") },
+        ) { vm.undo() }
+        "Redo" -> ActionButton(
+            MaterialSymbols.Redo,
+            "Redo",
+            width,
+            upright = upright,
+            enabled = vm.canRedo,
+            onHold = { ToolHelp.showing.value = "Redo" to toolWhat("Redo") },
+        ) { vm.redo() }
+        // text: the tool he reaches for all the time, a plain T on the tile
+        "Text" -> ActionButton(
+            PcIcons.TextOutline,
+            "Text",
+            width,
+            upright = upright,
+            glyphText = "T",
+            onHold = { ToolHelp.showing.value = "Text" to toolWhat("Text") },
+        ) { vm.addText() }
+        // the +: it brings something in from the bar itself, not from inside the Actions panel
+        "Insert" -> ActionButton(
+            MaterialSymbols.Add,
+            "Insert",
+            width,
+            upright = upright,
+            selected = InsertAsk.open.value,
+            onHold = { ToolHelp.showing.value = "Insert" to toolWhat("Insert") },
+            // the + says where it is, so its menu can hang under it
+            modifier = Modifier.onGloballyPositioned { at ->
+                val centre = at.positionInRoot().x + at.size.width / 2f
+                val was = InsertAsk.centre.value
+                if (was == null || kotlin.math.abs(was - centre) > 0.5f) InsertAsk.centre.value = centre
+            },
+        ) {
+            // the bar's popups are one at a time: the arrow's pane goes before this one comes
+            val opening = !InsertAsk.open.value
+            if (opening) BarMore.open.value = false
+            InsertAsk.open.value = opening
+        }
+        // the tools
+        "Paint" -> ToolButton(
+            if (vm.adjustPencil) PcIcons.BrushPaintedOn else MaterialSymbols.Brush,
+            "Paint",
+            width,
+            selected = vm.adjustPencil || (!panelOpen && vm.tool == ToolKind.PAINT),
+            onHold = { ToolHelp.showing.value = "Paint" to toolWhat("Paint") },
+            upright = upright,
+            // the brush shows the colour it paints with, not a fixed blue
+            tint = CanvasSpace.color(vm.colorRgb()),
+        ) {
+            vm.toolPressed(ToolKind.PAINT)
+        }
+        "Smudge" -> ToolButton(MaterialSymbols.Gesture, "Smudge", width, selected = !panelOpen && vm.tool == ToolKind.SMUDGE, onHold = { ToolHelp.showing.value = "Smudge" to toolWhat("Smudge") }, upright = upright) {
+            vm.toolPressed(ToolKind.SMUDGE)
+        }
+        "Erase" -> ToolButton(MaterialSymbols.InkEraser, "Erase", width, selected = !panelOpen && vm.tool == ToolKind.ERASE, onHold = { ToolHelp.showing.value = "Erase" to toolWhat("Erase") }, upright = upright) {
+            vm.toolPressed(ToolKind.ERASE)
+        }
+        "Layers" -> ToolButton(MaterialSymbols.Layers, "Layers", width, selected = vm.panel == Panel.LAYERS, onHold = { ToolHelp.showing.value = "Layers" to toolWhat("Layers") }, upright = upright) { barPanelsClose(); vm.toggle(Panel.LAYERS) }
+        "Colour" -> ColorButton(vm, width, upright)
+        // the panels and the modes the arrow's pane holds
+        "FullView" -> ActionButton(
+            PcIcons.FullScreen,
+            "Full view",
+            width,
+            selected = vm.barsHidden,
+            upright = upright,
+            onHold = { ToolHelp.showing.value = "Full view" to toolWhat("Full view") },
+        ) { vm.toggleBars() }
+        "Brushes" -> ActionButton(
+            MaterialSymbols.Brush,
+            "Brushes",
+            width,
+            selected = vm.panel == Panel.BRUSHES,
+            upright = upright,
+            onHold = { ToolHelp.showing.value = "Brushes" to toolWhat("Brushes") },
+        ) { barPanelsClose(); vm.toggle(Panel.BRUSHES) }
+        "Actions" -> ActionButton(
+            MaterialSymbols.Apps,
+            "Actions",
+            width,
+            selected = vm.panel == Panel.ACTIONS,
+            upright = upright,
+            onHold = { ToolHelp.showing.value = "Actions" to toolWhat("Actions") },
+        ) { barPanelsClose(); vm.toggle(Panel.ACTIONS) }
+        "Adjustments" -> ActionButton(
+            MaterialSymbols.Tune,
+            "Adjustments",
+            width,
+            selected = vm.panel == Panel.ADJUSTMENTS || vm.adjustment != null || vm.opacityLayer != null || vm.recoloring,
+            upright = upright,
+            onHold = { ToolHelp.showing.value = "Adjustments" to toolWhat("Adjustments") },
+        ) { barPanelsClose(); vm.adjustmentsPressed() }
+        "Selection" -> ActionButton(
+            MaterialSymbols.SelectAll,
+            "Selection",
+            width,
+            selected = vm.selecting || vm.hasSelection,
+            upright = upright,
+            onHold = { ToolHelp.showing.value = "Selection" to toolWhat("Selection") },
+        ) { vm.toggleSelecting() }
+        "Transform" -> ActionButton(
+            MaterialSymbols.OpenWith,
+            "Transform",
+            width,
+            selected = vm.transforming,
+            upright = upright,
+            onHold = { ToolHelp.showing.value = "Transform" to toolWhat("Transform") },
+        ) { vm.toggleTransform() }
+        "Fill" -> ActionButton(
+            PcIcons.ColorFill,
+            "Fill",
+            width,
+            selected = vm.dropBand == CanvasViewModel.DropBand.FILLING,
+            upright = upright,
+            onHold = { ToolHelp.showing.value = "Fill" to toolWhat("Fill") },
+        ) { vm.fillPressed() }
+        "Eyedropper" -> ActionButton(
+            PcIcons.GestureEyedropper,
+            "Eyedropper",
+            width,
+            selected = vm.pickNext,
+            upright = upright,
+            onHold = { ToolHelp.showing.value = "Eyedropper" to toolWhat("Eyedropper") },
+        ) { vm.pickNext = !vm.pickNext }
     }
-    ToolButton(MaterialSymbols.Gesture, "Smudge", fit.button, selected = !panelOpen && vm.tool == ToolKind.SMUDGE, onHold = { ToolHelp.showing.value = "Smudge" to toolWhat("Smudge") }, upright = upright) {
-        vm.toolPressed(ToolKind.SMUDGE)
-    }
-    ToolButton(MaterialSymbols.InkEraser, "Erase", fit.button, selected = !panelOpen && vm.tool == ToolKind.ERASE, onHold = { ToolHelp.showing.value = "Erase" to toolWhat("Erase") }, upright = upright) {
-        vm.toolPressed(ToolKind.ERASE)
-    }
-    ToolButton(MaterialSymbols.Layers, "Layers", fit.button, selected = vm.panel == Panel.LAYERS, onHold = { ToolHelp.showing.value = "Layers" to toolWhat("Layers") }, upright = upright) { barPanelsClose(); vm.toggle(Panel.LAYERS) }
-    ColorButton(vm, fit.button, upright)
 }
 
 /**
@@ -458,9 +493,9 @@ val TopBarHalfEnd = 10.dp
 fun topBarHalfLength(left: Boolean, barWidth: Dp): Dp {
     val fit = Pc.barFit(barWidth)
     return if (left) {
-        TopBarHalfEnd * 2 + (fit.button + fit.actionGap) * 4
+        TopBarHalfEnd * 2 + (fit.button + fit.actionGap) * 3
     } else {
-        TopBarHalfEnd * 2 + fit.button * 5 + fit.toolGap * 4
+        TopBarHalfEnd * 2 + fit.button * 3 + fit.toolGap * 2
     }
 }
 
@@ -521,7 +556,7 @@ fun TopBarHalf(vm: CanvasViewModel, left: Boolean, upright: Boolean, barWidth: D
             verticalArrangement = Arrangement.spacedBy(gap),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            if (left) ActionButtons(vm, fit, upright = true) else ToolButtons(vm, fit, upright = true)
+            BarHalf(vm, left = left, width = fit.button, upright = true)
         }
     } else {
         Row(
@@ -529,7 +564,7 @@ fun TopBarHalf(vm: CanvasViewModel, left: Boolean, upright: Boolean, barWidth: D
             horizontalArrangement = Arrangement.spacedBy(gap),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (left) ActionButtons(vm, fit, upright = false) else ToolButtons(vm, fit, upright = false)
+            BarHalf(vm, left = left, width = fit.button)
         }
     }
 }

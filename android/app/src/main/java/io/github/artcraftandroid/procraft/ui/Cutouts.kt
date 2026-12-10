@@ -144,8 +144,10 @@ fun cutoutsClear(
     // camera's hole at the top's middle (his phone's) used to hide the arrow and move nothing. The row
     // lays the buttons out from the bar's left, so the slot is found from there too, not from the
     // middle of the window: a wide tablet's notch between them is over nothing.
-    val slotLeft = (Pc.BarFloat + fit.margin).value * bar + (fit.button * 4 + fit.gap * 4).value * bar
-    val slotRight = slotLeft + (fit.button + fit.gap).value * bar + (BarDivideWidth + BarArrowWidth) * bar
+    // (the row keeps three buttons a side now: the rest are in the arrow's pane, so the slot between
+    // the halves is the divide and the arrow alone)
+    val slotLeft = (Pc.BarFloat + fit.margin).value * bar + (fit.button * 3 + fit.gap * 3).value * bar
+    val slotRight = slotLeft + fit.gap.value * bar + (BarDivideWidth + BarArrowWidth) * bar
     val slot = Rect(slotLeft, 0f, slotRight, thick)
     val drop = if (barInPlace) cutouts.below(halves + slot) else 0f
     val reach = Pc.SideBarWidth.value * (if (sideScale > 0f) sideScale else 1f)
