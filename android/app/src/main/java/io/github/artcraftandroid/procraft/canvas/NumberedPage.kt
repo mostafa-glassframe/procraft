@@ -192,7 +192,15 @@ class NumberedPage(
             touch: Int = 5,
             templateColours: TemplateColours? = null,
         ): NumberedPage {
-            val page = Numbering.split(width, height, luminance, touch = touch)
+            // a template that brought its own colours also asks for its gaps sealed and its
+            // enclosed shapes kept: a pupil, a nostril, a shape the drawing left open to the page.
+            // A page with no colour map takes the default path and is the page it always was.
+            val mapped = templateColours != null &&
+                templateColours.width == width && templateColours.height == height
+            val page = Numbering.split(
+                width, height, luminance, touch = touch,
+                enclosed = mapped, close = if (mapped) GAP_CLOSE else 0,
+            )
             val shapes = shapesOf(width, height, page.labels, page.count, luminance)
             // a template with colours of its own keeps the shapes the drawing has, and takes the
             // colours the template names, stepped so no two shapes that touch share one; without
@@ -278,6 +286,9 @@ class NumberedPage(
                 null
             }
         }
+
+        /** How far, in page cells, a mapped template's ink is closed to seal a drawing gap. */
+        private const val GAP_CLOSE = 2
 
         /** What a page's regions are, for putting a number in each: where, which way, how far, and on what. */
         private class Shapes(

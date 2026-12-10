@@ -86,10 +86,32 @@ object Numbering {
      * round the page left out. The count is the drawing's own, never forced to a number: a page with
      * fewer shapes than a target is a page that has fewer shapes.
      */
-    fun split(width: Int, height: Int, luminance: IntArray, ink: Int = 128, touch: Int = TOUCH): Page {
+    fun split(
+        width: Int,
+        height: Int,
+        luminance: IntArray,
+        ink: Int = 128,
+        touch: Int = TOUCH,
+        /**
+         * Keep a shape that sits inside another shape (a pupil inside its iris, a nostril, a button)
+         * instead of folding it away as a speck. Off by default, so a page numbered without a colour
+         * map is the same page it always was; a mapped page turns it on, because the template says
+         * that shape has a colour of its own and folding it away would lose a number.
+         */
+        enclosed: Boolean = false,
+        /**
+         * Seal gaps in the ink before numbering: the ink is closed by this many cells, so a shape the
+         * drawing left open to the page becomes a region. Zero by default, which is every page
+         * without a colour map; a mapped page asks for it, because its template says the shape has a
+         * colour and the drawing's gap would otherwise leave it paper.
+         */
+        close: Int = 0,
+    ): Page {
         val n = width * height
-        val paper = BooleanArray(n)
-        for (i in 0 until n) paper[i] = luminance[i] > ink
+        var mask = BooleanArray(n)
+        for (i in 0 until n) mask[i] = luminance[i] > ink
+        if (close > 0) mask = closeGaps(mask, width, height, close)
+        val paper = mask
 
         // one label per joined patch of paper: two passes of union-find over four neighbours
         val labels = IntArray(n)
@@ -163,6 +185,13 @@ object Numbering {
         // shapes are never folded away: forcing a count is what merged a whole sunflower into four
         // blobs.
         val speck = (SPECK * n).toInt().coerceAtLeast(1)
+        val firstPixel = HashMap<Int, Int>()
+        if (enclosed) {
+            for (i in 0 until n) {
+                val l = labels[i]
+                if (l != 0 && !firstPixel.containsKey(l)) firstPixel[l] = i
+            }
+        }
         val wide = HashMap<Int, HashMap<Int, HashMap<Int, Int>>>()
         repeat(6) {
             val small = live.entries.filter { it.value < speck && it.key !in border }.map { it.key }
@@ -170,6 +199,7 @@ object Numbering {
             val near = nearMap(labels, width, height, touch)
             for (l in small) {
                 if (!live.containsKey(l)) continue
+                if (enclosed && (live[l] ?: 0) >= 20 && sitsInside(l, near[l], labels, width, height, firstPixel)) continue
                 val into = crumbTarget(l, near[l], labels, width, height, touch, live, border, wide) ?: continue
                 merge(l, into)
                 live[into] = (live[into] ?: 0) + (live[l] ?: 0)
@@ -262,6 +292,67 @@ object Numbering {
      * the other at that distance: the same four offsets the page's own touch sampling uses, so a
      * region's neighbours here are the ones it can join.
      */
+    /**
+     * Whether shape [l] sits inside another shape: cast a ray from one of its pixels to the page's
+     * edge and count the runs of a neighbour it crosses. An odd count is a neighbour the ray went
+     * into and did not come back out of, so that neighbour closes around [l].
+     */
+    /** [paper] with the ink's small gaps sealed: a bounded morphological close of the ink. */
+    private fun closeGaps(paper: BooleanArray, width: Int, height: Int, r: Int): BooleanArray {
+        val ink = BooleanArray(paper.size) { !paper[it] }
+        fun spread(src: BooleanArray, want: Boolean): BooleanArray {
+            val out = BooleanArray(src.size)
+            for (y in 0 until height) for (x in 0 until width) {
+                var found = false
+                for (dy in -r..r) {
+                    if (found) break
+                    val yy = y + dy
+                    if (yy < 0 || yy >= height) continue
+                    for (dx in -r..r) {
+                        if (dx * dx + dy * dy > r * r) continue
+                        val xx = x + dx
+                        if (xx < 0 || xx >= width) continue
+                        if (src[yy * width + xx] == want) { found = true; break }
+                    }
+                }
+                out[y * width + x] = found
+            }
+            return out
+        }
+        val grown = spread(ink, true)
+        return spread(grown, false)
+    }
+
+    private fun sitsInside(
+        l: Int,
+        near: HashMap<Int, Int>?,
+        labels: IntArray,
+        width: Int,
+        height: Int,
+        firstPixel: HashMap<Int, Int>,
+    ): Boolean {
+        if (near == null || near.isEmpty()) return false
+        val at = firstPixel[l] ?: return false
+        val row = (at / width) * width
+        for (q in near.keys) {
+            if (q == l) continue
+            var runs = 0
+            var inRun = false
+            for (x in (at % width) until width) {
+                if (labels[row + x] == q) {
+                    if (!inRun) {
+                        runs += 1
+                        inRun = true
+                    }
+                } else {
+                    inRun = false
+                }
+            }
+            if (runs % 2 == 1) return true
+        }
+        return false
+    }
+
     private fun nearMap(labels: IntArray, width: Int, height: Int, reach: Int): HashMap<Int, HashMap<Int, Int>> {
         val near = HashMap<Int, HashMap<Int, Int>>()
         fun against(a: Int, b: Int) {
