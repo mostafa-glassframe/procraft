@@ -17,6 +17,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -166,7 +167,9 @@ fun TopBar(vm: CanvasViewModel, modifier: Modifier = Modifier, drop: Dp = 0.dp) 
         val fit = Pc.barFit(barW)
         // the row's own buttons: 48dp each where the window has the room, and less only where it has not
         val room = barW - Pc.BarFloat * 2 - fit.margin * 2
-        val rowButton = ((room - BarArrowSlotNow - fit.gap * 5) / 6).coerceAtMost(Pc.BarTouchHeight)
+        // (eight in the row: the four actions, the +, and the two tools with the colour. The old bar
+        // had them all up here; the arrow's pane keeps only what will not fit in a row at all)
+        val rowButton = ((room - BarArrowSlotNow - fit.gap * 7) / 8).coerceAtMost(Pc.BarTouchHeight)
         // the bar's own box: its height is the row's, plus the arrow's pane while that is open (measured
         // here, inside the constraints, so the pane's rows are known)
         Box(Modifier.fillMaxWidth().height(Pc.BarHeight + if (more) barPaneHeight(barW) + 6.dp else 0.dp)) {
@@ -180,7 +183,13 @@ fun TopBar(vm: CanvasViewModel, modifier: Modifier = Modifier, drop: Dp = 0.dp) 
                 .clip(shape)
                 .background(Brush.verticalGradient(listOf(Pc.BarGlassLight, Pc.BarGlassTop, Pc.BarGlassBottom)))
                 .border(1.dp, Pc.BarGlassEdge, shape),
-        )
+        ) {
+            Box(
+                Modifier.align(Alignment.TopCenter).padding(top = 3.dp)
+                    .size(34.dp, 3.dp).clip(CircleShape)
+                    .background(Pc.BarGlassEdge.copy(alpha = 0.7f)),
+            )
+        }
         // the arrow's pane comes out first, so the bar's own row and its arrow stay over it: the
         // arrow is always the way to close it again
         if (more) {
@@ -217,10 +226,12 @@ fun TopBar(vm: CanvasViewModel, modifier: Modifier = Modifier, drop: Dp = 0.dp) 
             // the slot: it takes whatever the two halves leave, so the row fills the window it is in.
             // What is in it - the divide and the arrow - stays on the bar's own centre, as the sheet
             // has it.
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Spacer(Modifier.width(fit.gap / 2f))
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(fit.gap / 2f),
+            ) {
+                BarButton("Insert", vm, rowButton)
                 Box(Modifier.size(1.dp, 20.dp).background(Pc.BarGlassEdge))
-                Spacer(Modifier.width(fit.gap / 2f))
                 // the small arrow in the middle: the bar's other buttons come out under it, and go again
                 Box(
                     Modifier.size(BarArrowSlotNow).clip(CircleShape).tapOrHold(
@@ -262,19 +273,19 @@ fun TopBar(vm: CanvasViewModel, modifier: Modifier = Modifier, drop: Dp = 0.dp) 
 /** How wide the arrow's own button is, so the row can leave it its room. */
 internal val BarArrowSlotNow = 30.dp
 
-/** The row's left half: the way out to the gallery, undo and redo, and nothing else. */
-internal val BarLeftKeys = listOf("Gallery", "Undo", "Redo")
+/** The row's left half: the way out to the gallery, undo and redo, and the text tool. */
+internal val BarLeftKeys = listOf("Gallery", "Undo", "Redo", "Text")
 
 /** The row's right half: the two tools he uses most, and the colour. */
 internal val BarRightKeys = listOf("Paint", "Erase", "Colour")
 
 /**
- * The arrow's pane, in the order it shows them: the row's other buttons first (smudge, the layers, the
- * text tool and the +), then the panels and the two tools' modes. Twelve 48dp targets, wrapped into
- * as many rows as the window needs.
+ * The arrow's pane, in the order it shows them: the tools and panels that will not fit in the row
+ * (smudge, the layers, then the panels and the two tools' modes). Ten 48dp targets, wrapped into as
+ * many rows as the window needs.
  */
 internal val BarPaneKeys = listOf(
-    "Smudge", "Layers", "Text", "Insert",
+    "Smudge", "Layers",
     "FullView", "Brushes", "Actions", "Adjustments",
     "Selection", "Transform", "Fill", "Eyedropper",
 )
@@ -843,6 +854,14 @@ fun SideBar(
                 drawPath(ring, Pc.SliderEdge)
             },
     ) {
+        Row(
+            Modifier.align(Alignment.TopCenter).padding(top = 2.dp),
+            horizontalArrangement = Arrangement.spacedBy(3.dp),
+        ) {
+            repeat(3) {
+                Box(Modifier.size(3.dp).clip(CircleShape).background(Pc.SideGlyph.copy(alpha = 0.55f)))
+            }
+        }
         BrushSlider(vm.size, vm::changeSize, Modifier.offset(x(SliderLeft, Pc.SliderWidth), SizeTrackTop).then(track?.let { rememberFrost(Pc.SliderCorner, it) } ?: Modifier), panel(vm, CanvasViewModel.SliderPanel.SIZE), vm.sizeNotches, trackHeight)
         // the modify button: the next touch on the canvas picks a colour
         // (where it is on the window as a touch goes on: the bar may move under the finger)

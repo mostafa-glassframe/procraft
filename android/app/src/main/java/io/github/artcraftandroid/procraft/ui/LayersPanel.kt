@@ -993,14 +993,17 @@ private fun LayerRow(
         Modifier.fillMaxWidth().height(if (mask || masked) MaskedRowHeight else RowHeight).clip(shape)
             // the layer a selected mask belongs to shows a darker blue
             .background(if (selected) Pc.RowSelected else if (l.picked) PickedRow else if (owner) MaskOwnerRow else Pc.LayerRow)
+            .then(
+                if (selected) Modifier.border(1.5.dp, Color.White.copy(alpha = 0.85f), shape) else Modifier
+            )
             // the layer he is standing on wears a bright bar on its edge: a tint alone reads as one more
             // row of the panel, and a stroke lands on this one
             .drawBehind {
                 if (selected) {
                     drawRect(
-                        Color.White.copy(alpha = 0.92f),
-                        topLeft = Offset(0f, size.height * 0.16f),
-                        size = Size(3.dp.toPx(), size.height * 0.68f),
+                        Color.White.copy(alpha = 0.96f),
+                        topLeft = Offset(0f, size.height * 0.12f),
+                        size = Size(4.dp.toPx(), size.height * 0.76f),
                     )
                 }
             }
@@ -1035,7 +1038,22 @@ private fun LayerRow(
             else -> null
         }
         Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.CenterStart) {
-            LockedName(l, ink, name, Modifier)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Box(Modifier.weight(1f, fill = false)) {
+                    LockedName(l, ink, name, Modifier)
+                }
+                if (selected) {
+                    Box(
+                        Modifier
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(Color.White.copy(alpha = 0.22f))
+                            .padding(horizontal = 6.dp, vertical = 2.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text("ACTIVE", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.4.sp)
+                    }
+                }
+            }
             if (tag != null) {
                 Text(tag, color = ink, fontSize = 13.sp, maxLines = 1, modifier = Modifier.offset(y = 17.5.dp).padding(start = 29.dp))
             }
