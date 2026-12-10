@@ -74,15 +74,17 @@ class TemplateColoursPassthroughTest {
     }
 
     @Test
-    fun noColoursNumbersExactlyAsBefore() {
+    fun noColoursNumbersExactlyAsTheSealedPage() {
         val (lum, pw, ph) = lum()
         val block = ((2048 + 511) / 512).coerceAtLeast(1)
         val touch = if (block >= 4) 5 else 18 / block
-        val page = Numbering.split(pw, ph, lum, touch = touch)
+        val page = Numbering.split(pw, ph, lum, touch = touch, enclosed = true, close = 2)
         val golden = resource("/templates/anime-girl-twin-tails-engine.json").decodeToString()
-        assertEquals("a template with no colours must number byte for byte as it did", golden, text(page, pw, ph, touch))
+        assertEquals("a template with no colours must number as the sealed page does", golden, text(page, pw, ph, touch))
         val plain: NumberedPage = checkNotNull(NumberedPage.from(pw, ph, lum, touch = touch))
         assertTrue("a page with no template colours has no palette of its own", plain.palette.isEmpty())
+        assertEquals("a page with no colours is the sealed page", page.count, plain.count)
+        assertTrue("a page with no colours keeps the sealed page's shapes", page.labels.contentEquals(plain.labels))
         for (r in 1..plain.count) assertEquals(Numbering.palette.getOrElse(plain.colours[r]) { 0 }, plain.ownColour(r))
     }
 
@@ -91,29 +93,26 @@ class TemplateColoursPassthroughTest {
         val (lum, pw, ph) = lum()
         val touch = 5
         val plain: NumberedPage = checkNotNull(NumberedPage.from(pw, ph, lum, touch = touch))
-        // a page with a colour map is also sealed: gaps closed by 2 cells and enclosed shapes kept
-        val sealed = Numbering.split(pw, ph, lum, touch = touch, enclosed = true, close = 2)
-        assertTrue("the seal may add shapes but must never lose one", sealed.count >= plain.count)
         // the drawing's own shapes decide the colours, so a map made of them is a fair stand-in for
         // a template that ships one
         val palette = intArrayOf(0xEAD1AB, 0x8F5C41, 0xFCADA5, 0x3E8B5B, 0xC8C0B6)
-        val map = IntArray(sealed.labels.size) {
-            if (sealed.labels[it] in 1..sealed.count) sealed.labels[it] % palette.size else 0
+        val map = IntArray(plain.labels.size) {
+            if (plain.labels[it] in 1..plain.count) plain.labels[it] % palette.size else 0
         }
         val own: NumberedPage = checkNotNull(
             NumberedPage.from(pw, ph, lum, touch = touch, templateColours = TemplateColours(pw, ph, palette, map))
         )
 
-        assertEquals("a colour map must not add or remove a shape", sealed.count, own.count)
-        assertTrue("a colour map must not move a shape", sealed.labels.contentEquals(own.labels))
+        assertEquals("a colour map must not add or remove a shape", plain.count, own.count)
+        assertTrue("a colour map must not move a shape", plain.labels.contentEquals(own.labels))
         assertTrue("a page with template colours carries its own palette", own.palette.isNotEmpty())
         var changed = 0
-        for (r in 1..own.count) if (plain.colours.getOrElse(r) { 0 } != own.colours[r]) changed += 1
+        for (r in 1..own.count) if (plain.colours[r] != own.colours[r]) changed += 1
         assertTrue("a colour map must change at least one colour", changed > 0)
         // two shapes that touch must not share a colour, or the page reads as one flat mass
         for (r in 1..own.count) {
             val mine = own.ownColour(r)
-            for (n in sealed.touches.getOrElse(r) { IntArray(0) }) {
+            for (n in plain.touches.getOrElse(r) { IntArray(0) }) {
                 if (n != r && n in 1..own.count) assertTrue("shapes $r and $n touch and share a colour", mine != own.ownColour(n))
             }
         }

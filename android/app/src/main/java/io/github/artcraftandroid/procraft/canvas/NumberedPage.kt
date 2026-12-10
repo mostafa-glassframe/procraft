@@ -192,15 +192,18 @@ class NumberedPage(
             touch: Int = 5,
             templateColours: TemplateColours? = null,
         ): NumberedPage {
-            // a template that brought its own colours also asks for its gaps sealed and its
-            // enclosed shapes kept: a pupil, a nostril, a shape the drawing left open to the page.
-            // A page with no colour map takes the default path and is the page it always was.
-            val mapped = templateColours != null &&
-                templateColours.width == width && templateColours.height == height
+            // every page the app numbers seals: its gaps closed by 2 cells and its enclosed shapes
+            // kept, so a pupil, a nostril or a petal the drawing closed off is a shape of its own and
+            // can be coloured. It does not wait for a template's colours: a page whose colours did
+            // not load is still sealed, and no shape of it is left as bare paper. A page numbered
+            // before this keeps the labels it was saved with, so nothing already coloured is
+            // renumbered.
             val page = Numbering.split(
                 width, height, luminance, touch = touch,
-                enclosed = mapped, close = if (mapped) GAP_CLOSE else 0,
+                enclosed = true, close = GAP_CLOSE,
             )
+            val mapped = templateColours != null &&
+                templateColours.width == width && templateColours.height == height
             val shapes = shapesOf(width, height, page.labels, page.count, luminance)
             // a template with colours of its own keeps the shapes the drawing has, and takes the
             // colours the template names, stepped so no two shapes that touch share one; without
