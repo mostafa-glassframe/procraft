@@ -49,6 +49,12 @@ class NumberedPage(
      * included. A number takes its colour from this, so a number on a dark head is not dark on dark.
      */
     val behind: FloatArray = FloatArray(count + 1),
+    /**
+     * The page's own palette, when its template brought one; entry 0 is unused. Empty on a page
+     * numbered from the app's palette, which is every page without a template of its own, and
+     * [colours] then reads against [Numbering.palette] as it always has.
+     */
+    val palette: IntArray = IntArray(0),
 ) {
     /** The region under page pixel ([x], [y]), or 0 for ink, paper, or off the page. */
     fun regionAt(x: Int, y: Int): Int =
@@ -95,6 +101,14 @@ class NumberedPage(
         return Numbering.palette.getOrNull(index)
     }
 
+    /** The colour the page itself gives [region], before anything he mixed into it. */
+    fun ownColour(region: Int): Int {
+        if (region <= 0 || region > count) return 0
+        val index = colours.getOrElse(region) { 0 }
+        return if (palette.isNotEmpty()) palette.getOrElse(index) { 0 }
+        else Numbering.palette.getOrElse(index) { 0 }
+    }
+
     /** How many regions are done. */
     fun done(): Int {
         var n = 0
@@ -115,6 +129,14 @@ class NumberedPage(
         sb.append("{\"width\":").append(width)
         sb.append(",\"height\":").append(height)
         sb.append(",\"count\":").append(count)
+        if (palette.isNotEmpty()) {
+            sb.append(",\"palette\":[")
+            for (i in 1 until palette.size) {
+                if (i > 1) sb.append(',')
+                sb.append(palette[i])
+            }
+            sb.append(']')
+        }
         sb.append(",\"colours\":[")
         for (r in 1..count) {
             if (r > 1) sb.append(',')
@@ -163,14 +185,35 @@ class NumberedPage(
          * own shapes, each with the palette colour its neighbours do not use, and with the widest
          * point of every region found for its number.
          */
-        fun from(width: Int, height: Int, luminance: IntArray, touch: Int = 5): NumberedPage {
+        fun from(
+            width: Int,
+            height: Int,
+            luminance: IntArray,
+            touch: Int = 5,
+            templateColours: TemplateColours? = null,
+        ): NumberedPage {
             val page = Numbering.split(width, height, luminance, touch = touch)
             val shapes = shapesOf(width, height, page.labels, page.count, luminance)
-            val argb = IntArray(page.count + 1) { r -> if (r == 0) 0 else Numbering.palette.getOrElse(page.colours[r]) { 0 } }
+            // a template with colours of its own keeps the shapes the drawing has, and takes the
+            // colours the template names, stepped so no two shapes that touch share one; without
+            // them nothing below differs from the page this app has always numbered
+            val own = if (templateColours != null && templateColours.width == width && templateColours.height == height) {
+                NumberingOwn.stepped(page, templateColours.targets(page.labels, page.count), templateColours.palette)
+            } else null
+            val colours = own?.colours ?: page.colours
+            val palette = own?.palette ?: IntArray(0)
+            val argb = IntArray(page.count + 1) { r ->
+                when {
+                    r == 0 -> 0
+                    palette.isNotEmpty() -> palette.getOrElse(colours[r]) { 0 }
+                    else -> Numbering.palette.getOrElse(colours[r]) { 0 }
+                }
+            }
             return NumberedPage(
-                width, height, page.labels, page.count, page.colours,
+                width, height, page.labels, page.count, colours,
                 BooleanArray(page.count + 1), shapes.poles, shapes.radii, argb,
                 BooleanArray(page.count + 1), shapes.axis, shapes.major, shapes.minor, shapes.behind,
+                palette,
             )
         }
 
@@ -200,6 +243,10 @@ class NumberedPage(
                 if (m != null) {
                     for (r in 1..count) mixed[r] = r - 1 < m.length() && m.getInt(r - 1) != 0
                 }
+                val own = o.optJSONArray("palette")
+                val palette = if (own == null) IntArray(0) else IntArray(own.length() + 1) { i ->
+                    if (i == 0) 0 else own.getInt(i - 1)
+                }
                 val labels = IntArray(width * height)
                 val runs = o.getJSONArray("runs")
                 var at = 0
@@ -224,7 +271,7 @@ class NumberedPage(
                     }
                     NumberedPage(
                         width, height, labels, count, colours, filled, shapes.poles, shapes.radii, argb,
-                        mixed, shapes.axis, shapes.major, shapes.minor, behind,
+                        mixed, shapes.axis, shapes.major, shapes.minor, behind, palette,
                     )
                 }
             } catch (e: Exception) {

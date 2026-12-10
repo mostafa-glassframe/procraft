@@ -3,13 +3,23 @@ package io.github.artcraftandroid.procraft.ui
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import io.github.artcraftandroid.procraft.canvas.TemplateColours
 import org.json.JSONObject
 
 /**
  * A template the app ships: the picture in the assets, what it is called, and the shelf it belongs on.
  * Nothing here draws anything: the artwork is a file, and the app only opens it.
  */
-data class StudioTemplate(val file: String, val name: String, val category: String)
+data class StudioTemplate(
+    val file: String,
+    val name: String,
+    val category: String,
+    /**
+     * The template's own colours, as the file they live in, or null for a template numbered in the
+     * app's palette. Optional: a pack that ships no colours numbers exactly as it always did.
+     */
+    val colours: String? = null,
+)
 
 /**
  * The templates the app ships, read from `assets/templates/templates.json` (the manifest the artwork is
@@ -74,6 +84,17 @@ object TemplateLibrary {
         return picture
     }
 
+    /**
+     * The colours the template brought, or null for one that brought none. A file that is missing or
+     * unreadable is the same as none: the page is then numbered as it always was, never left blank.
+     */
+    fun colours(context: Context, template: StudioTemplate): TemplateColours? {
+        val file = template.colours ?: return null
+        return runCatching {
+            context.assets.open("templates/" + file).use { TemplateColours.fromJson(it.readBytes().decodeToString()) }
+        }.getOrNull()
+    }
+
     private fun read(context: Context): List<StudioTemplate> = runCatching {
         val text = context.assets.open(Manifest).bufferedReader().use { it.readText() }
         val list = JSONObject(text).getJSONArray("templates")
@@ -84,7 +105,11 @@ object TemplateLibrary {
             val name = one.optString("name").trim().ifBlank {
                 file.substringAfterLast('/').removeSuffix(".png").replace('-', ' ').replaceFirstChar { it.uppercase() }
             }
-            StudioTemplate(file, name, one.optString("category").trim().lowercase())
+            val colours = one.optString("colours").trim()
+            StudioTemplate(
+                file, name, one.optString("category").trim().lowercase(),
+                colours.ifBlank { null },
+            )
         }
     }.getOrDefault(emptyList())
 }

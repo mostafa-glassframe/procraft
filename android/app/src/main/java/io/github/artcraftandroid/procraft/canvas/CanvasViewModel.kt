@@ -2,6 +2,7 @@ package io.github.artcraftandroid.procraft.canvas
 
 import io.github.artcraftandroid.procraft.AppLog
 import io.github.artcraftandroid.procraft.ui.CanvasSpace
+import io.github.artcraftandroid.procraft.ui.TemplateLibrary
 import android.app.Application
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -5749,7 +5750,10 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
                 message = "\"" + name + "\" is missing from this build; nothing was added."
                 return@launch
             }
-            insertTemplate(picture, name = name)
+            val colours = TemplateLibrary.all(this@CanvasViewModel)
+                .firstOrNull { it.file == file }
+                ?.let { TemplateLibrary.colours(this@CanvasViewModel, it) }
+            insertTemplate(picture, name = name, colours = colours)
         }
     }
 
@@ -5784,7 +5788,12 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
      * A template from the library, into the artwork open now: its own layer, the artwork's size as
      * it is, and nothing closed - he stays where he was working.
      */
-    fun insertTemplate(picture: android.graphics.Bitmap, private: Boolean = false, name: String? = null) {
+    fun insertTemplate(
+        picture: android.graphics.Bitmap,
+        private: Boolean = false,
+        name: String? = null,
+        colours: TemplateColours? = null,
+    ) {
         val s = session ?: return
         closePanels()
         viewModelScope.launch {
@@ -5798,7 +5807,7 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
             insertedIds += brought
             refresh()
             // a template is a numbered page: left where it was placed to be painted, not moved
-            val made = withContext(Dispatchers.Default) { runCatching { numberedFrom(picture, s) } }
+            val made = withContext(Dispatchers.Default) { runCatching { numberedFrom(picture, s, colours) } }
             val page = made.getOrNull()
             if (page != null && page.count > 0) {
                 // the page is painted over its template, not into it
@@ -5897,7 +5906,7 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
      * places a picture brought in): cut into its regions on a grid a fourth of its size, a dark
      * line kept wherever any of its four pixels is dark so no thin line is lost.
      */
-    private fun numberedFrom(picture: Bitmap, s: CanvasSession): NumberedPage? {
+    private fun numberedFrom(picture: Bitmap, s: CanvasSession, colours: TemplateColours? = null): NumberedPage? {
         val shrink = minOf(1f, MAX_PICTURE / maxOf(picture.width, picture.height).toFloat())
         val iw = (picture.width * shrink).roundToInt().coerceAtLeast(1)
         val ih = (picture.height * shrink).roundToInt().coerceAtLeast(1)
@@ -5933,7 +5942,9 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
         val sw = (iw * scale).roundToInt().coerceAtLeast(1)
         val sh = (ih * scale).roundToInt().coerceAtLeast(1)
         numberedPlace = NumberedPlace(block, scale, ((info.width.toInt() - sw) / 2).toFloat(), ((info.height.toInt() - sh) / 2).toFloat())
-        return NumberedPage.from(pw, ph, lum, touch = if (block >= 4) 5 else 18 / block)
+        // a template that brought its own colours is numbered in them; every other page is
+        // numbered exactly as it always was
+        return NumberedPage.from(pw, ph, lum, touch = if (block >= 4) 5 else 18 / block, templateColours = colours)
     }
 
     /** Canvas pixels to a page pixel: how many canvas pixels one page pixel is. */
@@ -5982,7 +5993,7 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
             if (page.mixed.getOrElse(region) { false }) {
                 numberedMixed[region] = page.argb.getOrElse(region) { 0 }
                 page.mixed[region] = false
-                page.argb[region] = Numbering.palette.getOrElse(page.colours[region]) { 0 }
+                page.argb[region] = page.ownColour(region)
             }
             numberedUnfilled.addLast(region)
         } else {

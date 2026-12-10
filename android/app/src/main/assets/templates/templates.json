@@ -63,7 +63,8 @@
     {
       "file": "anime/anime-girl-twin-tails.png",
       "name": "Anime girl with twin tails",
-      "category": "anime"
+      "category": "anime",
+      "colours": "anime/anime-girl-twin-tails-colours.json"
     },
     {
       "file": "anime/anime-girl-uniform.png",
