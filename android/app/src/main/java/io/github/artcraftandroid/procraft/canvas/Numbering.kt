@@ -297,19 +297,23 @@ object Numbering {
      * edge and count the runs of a neighbour it crosses. An odd count is a neighbour the ray went
      * into and did not come back out of, so that neighbour closes around [l].
      */
-    /** [paper] with the ink's small gaps sealed: a bounded morphological close of the ink. */
+    /**
+     * [paper] with gaps in the ink sealed, but only where the ink meets the page background: the
+     * close can therefore seal the figure's outline against the page and nothing inside the figure,
+     * which is where a drawing's open outline leaves a shape that can never be coloured.
+     */
     private fun closeGaps(paper: BooleanArray, width: Int, height: Int, r: Int): BooleanArray {
         val ink = BooleanArray(paper.size) { !paper[it] }
-        fun spread(src: BooleanArray, want: Boolean): BooleanArray {
+        fun spread(src: BooleanArray, radius: Int, want: Boolean): BooleanArray {
             val out = BooleanArray(src.size)
             for (y in 0 until height) for (x in 0 until width) {
                 var found = false
-                for (dy in -r..r) {
+                for (dy in -radius..radius) {
                     if (found) break
                     val yy = y + dy
                     if (yy < 0 || yy >= height) continue
-                    for (dx in -r..r) {
-                        if (dx * dx + dy * dy > r * r) continue
+                    for (dx in -radius..radius) {
+                        if (dx * dx + dy * dy > radius * radius) continue
                         val xx = x + dx
                         if (xx < 0 || xx >= width) continue
                         if (src[yy * width + xx] == want) { found = true; break }
@@ -319,8 +323,40 @@ object Numbering {
             }
             return out
         }
-        val grown = spread(ink, true)
-        return spread(grown, false)
+        // the paper that runs off the page's edges: the background, not a shape
+        val background = BooleanArray(paper.size)
+        val queue = IntArray(paper.size)
+        var head = 0
+        var tail = 0
+        fun push(i: Int) {
+            if (paper[i] && !background[i]) {
+                background[i] = true
+                queue[tail] = i
+                tail += 1
+            }
+        }
+        for (x in 0 until width) {
+            push(x)
+            push((height - 1) * width + x)
+        }
+        for (y in 0 until height) {
+            push(y * width)
+            push(y * width + width - 1)
+        }
+        while (head < tail) {
+            val i = queue[head]
+            head += 1
+            val x = i % width
+            val y = i / width
+            if (x > 0) push(i - 1)
+            if (x + 1 < width) push(i + 1)
+            if (y > 0) push(i - width)
+            if (y + 1 < height) push(i + width)
+        }
+        val outline = spread(background, r + 1, true)
+        val grown = spread(ink, r, true)
+        val closed = spread(grown, r, false)
+        return BooleanArray(paper.size) { i -> if (outline[i]) closed[i] else paper[i] }
     }
 
     private fun sitsInside(
