@@ -3,73 +3,85 @@
     {
       "file": "anime/anime-boy-basketball.png",
       "name": "Anime boy playing basketball",
-      "category": "anime"
+      "category": "anime",
+      "colours": "anime/anime-boy-basketball-colours.json"
     },
     {
       "file": "anime/anime-boy-guitar.png",
       "name": "Anime boy playing guitar",
-      "category": "anime"
+      "category": "anime",
+      "colours": "anime/anime-boy-guitar-colours.json"
     },
     {
       "file": "anime/anime-boy-hoodie-headphones.png",
       "name": "Anime boy in hoodie with headphones",
-      "category": "anime"
+      "category": "anime",
+      "colours": "anime/anime-boy-hoodie-headphones-colours.json"
     },
     {
       "file": "anime/anime-boy-samurai.png",
       "name": "Anime samurai boy",
-      "category": "anime"
+      "category": "anime",
+      "colours": "anime/anime-boy-samurai-colours.json"
     },
     {
       "file": "anime/anime-boy-skateboard.png",
       "name": "Anime boy on skateboard",
-      "category": "anime"
+      "category": "anime",
+      "colours": "anime/anime-boy-skateboard-colours.json"
     },
     {
       "file": "anime/anime-boy-waving.png",
       "name": "Anime boy waving",
-      "category": "anime"
+      "category": "anime",
+      "colours": "anime/anime-boy-waving-colours.json"
     },
     {
       "file": "anime/anime-boy-young-wizard.png",
       "name": "Young anime wizard with staff",
-      "category": "anime"
+      "category": "anime",
+      "colours": "anime/anime-boy-young-wizard-colours.json"
     },
     {
       "file": "anime/anime-chibi-boy-puppy.png",
       "name": "Chibi anime boy with puppy",
-      "category": "anime"
+      "category": "anime",
+      "colours": "anime/anime-chibi-boy-puppy-colours.json"
     },
     {
       "file": "anime/anime-chibi-girl-cat.png",
       "name": "Chibi anime girl with cat",
-      "category": "anime"
+      "category": "anime",
+      "colours": "anime/anime-chibi-girl-cat-colours.json"
     },
     {
       "file": "anime/anime-face-ribbon.png",
       "name": "Anime face with ribbon",
-      "category": "anime"
+      "category": "anime",
+      "colours": "anime/anime-face-ribbon-colours.json"
     },
     {
       "file": "anime/anime-girl-astronaut.png",
       "name": "Anime girl astronaut",
-      "category": "anime"
+      "category": "anime",
+      "colours": "anime/anime-girl-astronaut-colours.json"
     },
     {
       "file": "anime/anime-girl-sun-hat.png",
       "name": "Anime girl in sun hat",
-      "category": "anime"
+      "category": "anime",
+      "colours": "anime/anime-girl-sun-hat-colours.json"
     },
     {
       "file": "anime/anime-girl-twin-tails.png",
       "name": "Anime girl with twin tails",
-      "category": "anime",
-      "colours": "anime/anime-girl-twin-tails-colours.json"
+      "category": "anime"
     },
     {
       "file": "anime/anime-girl-uniform.png",
       "name": "Anime girl in school uniform",
-      "category": "anime"
+      "category": "anime",
+      "colours": "anime/anime-girl-uniform-colours.json"
     },
     {
       "file": "anime/anime-swordsman-scarf.png",
@@ -79,7 +91,8 @@
     {
       "file": "geometric/geometric-argyle-circle.png",
       "name": "Argyle circle",
-      "category": "geometric"
+      "category": "geometric",
+      "colours": "geometric/geometric-argyle-circle-colours.json"
     },
     {
       "file": "geometric/geometric-cone.png",
@@ -99,32 +112,38 @@
     {
       "file": "geometric/geometric-eight-point-star.png",
       "name": "Eight point star",
-      "category": "geometric"
+      "category": "geometric",
+      "colours": "geometric/geometric-eight-point-star-colours.json"
     },
     {
       "file": "geometric/geometric-flower-of-life.png",
       "name": "Flower of life",
-      "category": "geometric"
+      "category": "geometric",
+      "colours": "geometric/geometric-flower-of-life-colours.json"
     },
     {
       "file": "geometric/geometric-hexagon-pattern.png",
       "name": "Hexagon pattern",
-      "category": "geometric"
+      "category": "geometric",
+      "colours": "geometric/geometric-hexagon-pattern-colours.json"
     },
     {
       "file": "geometric/geometric-hexagram-star.png",
       "name": "Hexagram star",
-      "category": "geometric"
+      "category": "geometric",
+      "colours": "geometric/geometric-hexagram-star-colours.json"
     },
     {
       "file": "geometric/geometric-isometric-cubes.png",
       "name": "Isometric cubes",
-      "category": "geometric"
+      "category": "geometric",
+      "colours": "geometric/geometric-isometric-cubes-colours.json"
     },
     {
       "file": "geometric/geometric-polar-grid.png",
       "name": "Polar grid",
-      "category": "geometric"
+      "category": "geometric",
+      "colours": "geometric/geometric-polar-grid-colours.json"
     },
     {
       "file": "geometric/geometric-pyramid.png",
@@ -139,282 +158,338 @@
     {
       "file": "geometric/geometric-triangle-pattern.png",
       "name": "Triangle pattern",
-      "category": "geometric"
+      "category": "geometric",
+      "colours": "geometric/geometric-triangle-pattern-colours.json"
     },
     {
       "file": "geometric/geometric-truchet-arcs.png",
       "name": "Truchet arcs",
-      "category": "geometric"
+      "category": "geometric",
+      "colours": "geometric/geometric-truchet-arcs-colours.json"
     },
     {
       "file": "geometric/geometric-twisting-squares.png",
       "name": "Twisting squares",
-      "category": "geometric"
+      "category": "geometric",
+      "colours": "geometric/geometric-twisting-squares-colours.json"
     },
     {
       "file": "mandala/mandala-bubble-ring.png",
       "name": "Mandala, bubble ring",
-      "category": "mandala"
+      "category": "mandala",
+      "colours": "mandala/mandala-bubble-ring-colours.json"
     },
     {
       "file": "mandala/mandala-diamonds.png",
       "name": "Mandala, diamonds",
-      "category": "mandala"
+      "category": "mandala",
+      "colours": "mandala/mandala-diamonds-colours.json"
     },
     {
       "file": "mandala/mandala-flower-centre.png",
       "name": "Mandala with flower centre",
-      "category": "mandala"
+      "category": "mandala",
+      "colours": "mandala/mandala-flower-centre-colours.json"
     },
     {
       "file": "mandala/mandala-heart-ring.png",
       "name": "Mandala, heart ring",
-      "category": "mandala"
+      "category": "mandala",
+      "colours": "mandala/mandala-heart-ring-colours.json"
     },
     {
       "file": "mandala/mandala-leaf-petals.png",
       "name": "Mandala, leaf petals",
-      "category": "mandala"
+      "category": "mandala",
+      "colours": "mandala/mandala-leaf-petals-colours.json"
     },
     {
       "file": "mandala/mandala-lotus-petals.png",
       "name": "Mandala, lotus petals",
-      "category": "mandala"
+      "category": "mandala",
+      "colours": "mandala/mandala-lotus-petals-colours.json"
     },
     {
       "file": "mandala/mandala-paisley-drops.png",
       "name": "Mandala, paisley drops",
-      "category": "mandala"
+      "category": "mandala",
+      "colours": "mandala/mandala-paisley-drops-colours.json"
     },
     {
       "file": "mandala/mandala-scallop-rings.png",
       "name": "Mandala, scallop rings",
-      "category": "mandala"
+      "category": "mandala",
+      "colours": "mandala/mandala-scallop-rings-colours.json"
     },
     {
       "file": "mandala/mandala-sun-rays.png",
       "name": "Mandala, sun rays",
-      "category": "mandala"
+      "category": "mandala",
+      "colours": "mandala/mandala-sun-rays-colours.json"
     },
     {
       "file": "mandala/mandala-teardrop-dots.png",
       "name": "Mandala, teardrop petals",
-      "category": "mandala"
+      "category": "mandala",
+      "colours": "mandala/mandala-teardrop-dots-colours.json"
     },
     {
       "file": "mandala/mandala-triangular-petals.png",
       "name": "Mandala, triangular petals",
-      "category": "mandala"
+      "category": "mandala",
+      "colours": "mandala/mandala-triangular-petals-colours.json"
     },
     {
       "file": "mandala/mandala-twelve-star.png",
       "name": "Mandala, twelve point star",
-      "category": "mandala"
+      "category": "mandala",
+      "colours": "mandala/mandala-twelve-star-colours.json"
     },
     {
       "file": "mandala/mandala-wavy-petals.png",
       "name": "Mandala, wavy petals",
-      "category": "mandala"
+      "category": "mandala",
+      "colours": "mandala/mandala-wavy-petals-colours.json"
     },
     {
       "file": "plants/plants-bonsai-tree.png",
       "name": "Bonsai tree",
-      "category": "plants"
+      "category": "plants",
+      "colours": "plants/plants-bonsai-tree-colours.json"
     },
     {
       "file": "plants/plants-cactus.png",
       "name": "Cactus with flowers",
-      "category": "plants"
+      "category": "plants",
+      "colours": "plants/plants-cactus-colours.json"
     },
     {
       "file": "plants/plants-fern.png",
       "name": "Fern frond",
-      "category": "plants"
+      "category": "plants",
+      "colours": "plants/plants-fern-colours.json"
     },
     {
       "file": "plants/plants-fiddle-leaf-fig.png",
       "name": "Fiddle leaf fig",
-      "category": "plants"
+      "category": "plants",
+      "colours": "plants/plants-fiddle-leaf-fig-colours.json"
     },
     {
       "file": "plants/plants-hanging-ivy.png",
       "name": "Hanging ivy basket",
-      "category": "plants"
+      "category": "plants",
+      "colours": "plants/plants-hanging-ivy-colours.json"
     },
     {
       "file": "plants/plants-hanging-pothos.png",
       "name": "Hanging pothos",
-      "category": "plants"
+      "category": "plants",
+      "colours": "plants/plants-hanging-pothos-colours.json"
     },
     {
       "file": "plants/plants-lotus-pond.png",
       "name": "Lotus on a pond",
-      "category": "plants"
+      "category": "plants",
+      "colours": "plants/plants-lotus-pond-colours.json"
     },
     {
       "file": "plants/plants-monstera.png",
       "name": "Monstera in a pot",
-      "category": "plants"
+      "category": "plants",
+      "colours": "plants/plants-monstera-colours.json"
     },
     {
       "file": "plants/plants-palm-leaf.png",
       "name": "Palm leaf",
-      "category": "plants"
+      "category": "plants",
+      "colours": "plants/plants-palm-leaf-colours.json"
     },
     {
       "file": "plants/plants-peony.png",
       "name": "Peony",
-      "category": "plants"
+      "category": "plants",
+      "colours": "plants/plants-peony-colours.json"
     },
     {
       "file": "plants/plants-pineapple-plant.png",
       "name": "Pineapple plant",
-      "category": "plants"
+      "category": "plants",
+      "colours": "plants/plants-pineapple-plant-colours.json"
     },
     {
       "file": "plants/plants-rose.png",
       "name": "Rose with leaves",
-      "category": "plants"
+      "category": "plants",
+      "colours": "plants/plants-rose-colours.json"
     },
     {
       "file": "plants/plants-snake-plant.png",
       "name": "Snake plant",
-      "category": "plants"
+      "category": "plants",
+      "colours": "plants/plants-snake-plant-colours.json"
     },
     {
       "file": "plants/plants-succulents.png",
       "name": "Three succulents",
-      "category": "plants"
+      "category": "plants",
+      "colours": "plants/plants-succulents-colours.json"
     },
     {
       "file": "plants/plants-sunflower.png",
       "name": "Sunflower",
-      "category": "plants"
+      "category": "plants",
+      "colours": "plants/plants-sunflower-colours.json"
     },
     {
       "file": "plants/plants-tulip-daisy-vase.png",
       "name": "Tulips and daisies in a vase",
-      "category": "plants"
+      "category": "plants",
+      "colours": "plants/plants-tulip-daisy-vase-colours.json"
     },
     {
       "file": "epic/epic-mandala-sun.png",
       "name": "Mandala sun",
-      "category": "epic"
+      "category": "epic",
+      "colours": "epic/epic-mandala-sun-colours.json"
     },
     {
       "file": "epic/epic-tree-of-life.png",
       "name": "Tree of life",
-      "category": "epic"
+      "category": "epic",
+      "colours": "epic/epic-tree-of-life-colours.json"
     },
     {
       "file": "epic/epic-bear-head.png",
       "name": "Bear head",
-      "category": "epic"
+      "category": "epic",
+      "colours": "epic/epic-bear-head-colours.json"
     },
     {
       "file": "epic/epic-crescent-moon.png",
       "name": "Crescent moon",
-      "category": "epic"
+      "category": "epic",
+      "colours": "epic/epic-crescent-moon-colours.json"
     },
     {
       "file": "epic/epic-octopus.png",
       "name": "Octopus",
-      "category": "epic"
+      "category": "epic",
+      "colours": "epic/epic-octopus-colours.json"
     },
     {
       "file": "epic/epic-cat.png",
       "name": "Cat",
-      "category": "epic"
+      "category": "epic",
+      "colours": "epic/epic-cat-colours.json"
     },
     {
       "file": "epic/epic-butterfly.png",
       "name": "Butterfly",
-      "category": "epic"
+      "category": "epic",
+      "colours": "epic/epic-butterfly-colours.json"
     },
     {
       "file": "epic/epic-owl.png",
       "name": "Owl",
-      "category": "epic"
+      "category": "epic",
+      "colours": "epic/epic-owl-colours.json"
     },
     {
       "file": "epic/epic-lion-head.png",
       "name": "Lion head",
-      "category": "epic"
+      "category": "epic",
+      "colours": "epic/epic-lion-head-colours.json"
     },
     {
       "file": "epic/epic-mandala-lotus.png",
       "name": "Mandala lotus",
-      "category": "epic"
+      "category": "epic",
+      "colours": "epic/epic-mandala-lotus-colours.json"
     },
     {
       "file": "epic/epic-wolf-head.png",
       "name": "Wolf head",
-      "category": "epic"
+      "category": "epic",
+      "colours": "epic/epic-wolf-head-colours.json"
     },
     {
       "file": "epic/epic-elephant-head.png",
       "name": "Elephant head",
-      "category": "epic"
+      "category": "epic",
+      "colours": "epic/epic-elephant-head-colours.json"
     },
     {
       "file": "epic/epic-peacock.png",
       "name": "Peacock",
-      "category": "epic"
+      "category": "epic",
+      "colours": "epic/epic-peacock-colours.json"
     },
     {
       "file": "anime/anime-cyber-girl-visor.png",
       "name": "Cyber Girl Visor",
-      "category": "anime"
+      "category": "anime",
+      "colours": "anime/anime-cyber-girl-visor-colours.json"
     },
     {
       "file": "anime/anime-arcane-mage.png",
       "name": "Arcane Mage",
-      "category": "anime"
+      "category": "anime",
+      "colours": "anime/anime-arcane-mage-colours.json"
     },
     {
       "file": "anime/anime-kitsune-mask.png",
       "name": "Kitsune Mask",
-      "category": "anime"
+      "category": "anime",
+      "colours": "anime/anime-kitsune-mask-colours.json"
     },
     {
       "file": "anime/anime-shadow-ninja.png",
       "name": "Shadow Ninja",
-      "category": "anime"
+      "category": "anime",
+      "colours": "anime/anime-shadow-ninja-colours.json"
     },
     {
       "file": "anime/anime-mecha-pilot.png",
       "name": "Mecha Pilot",
-      "category": "anime"
+      "category": "anime",
+      "colours": "anime/anime-mecha-pilot-colours.json"
     },
     {
       "file": "anime/anime-chibi-moon-witch.png",
       "name": "Moon Witch",
-      "category": "anime"
+      "category": "anime",
+      "colours": "anime/anime-chibi-moon-witch-colours.json"
     },
     {
       "file": "mandala/mandala-sacred-lotus.png",
       "name": "Sacred Lotus Mandala",
-      "category": "mandala"
+      "category": "mandala",
+      "colours": "mandala/mandala-sacred-lotus-colours.json"
     },
     {
       "file": "mandala/mandala-celestial-sun.png",
       "name": "Celestial Sun Mandala",
-      "category": "mandala"
+      "category": "mandala",
+      "colours": "mandala/mandala-celestial-sun-colours.json"
     },
     {
       "file": "mandala/mandala-islamic-star.png",
       "name": "Islamic Star Mandala",
-      "category": "mandala"
+      "category": "mandala",
+      "colours": "mandala/mandala-islamic-star-colours.json"
     },
     {
       "file": "mandala/mandala-peacock-feathers.png",
       "name": "Peacock Feather Mandala",
-      "category": "mandala"
+      "category": "mandala",
+      "colours": "mandala/mandala-peacock-feathers-colours.json"
     },
     {
       "file": "mandala/mandala-kaleidoscope-bloom.png",
       "name": "Kaleidoscope Bloom",
-      "category": "mandala"
+      "category": "mandala",
+      "colours": "mandala/mandala-kaleidoscope-bloom-colours.json"
     }
   ]
 }
