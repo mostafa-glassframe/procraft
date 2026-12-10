@@ -6126,16 +6126,9 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
             message = "This page cannot be filled: the layer it would paint on is locked."
             return
         }
-        // a colour picked from the strip belongs to the shapes carrying its number: painting a shape
-        // in another number's colour leaves it coloured one thing and numbered another, which is the
-        // one thing a numbered page must never say. It is refused, and the strip's own colour named
-        if (!numberedCustom && !numberedNeon && numberedPicked >= 0 && page.colours[region] != numberedPicked) {
-            val own = page.colours[region] + 1
-            val picked = numberedPicked + 1
-            message = "This shape is number $own. Colour $picked is for the shapes marked $picked: pick $own, or mix a colour of your own."
-            return
-        }
-        // the mixed colour fills it while custom is on; else the picked one; else the shape keeps its own
+        // the mixed colour fills it while custom is on; else the one he picked in the strip; else the
+        // shape keeps its own. Any colour in the strip fills any shape: the number says which colour
+        // the page suggests for it, not which colour it may take
         val custom = numberedCustom
         val colour: Int? = when {
             // a neon page takes its colour from the ramp by where the shape sits, so neighbours step
@@ -6144,7 +6137,9 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
                 page.poles[region * 2 + 1] / (page.height - 1).coerceAtLeast(1).toFloat(), region,
             )
             custom -> colorRgb()
-            else -> page.colourOfNumber(numberedPicked) ?: page.colourOf(region)
+            // the colour he picked, whatever the shape's own number says: no shape refuses a colour
+            numberedPicked >= 0 -> Numbering.palette.getOrNull(numberedPicked) ?: page.colourOf(region)
+            else -> page.colourOf(region)
         }
         if (colour == null) {
             message = "This shape has no colour of its own to fill it with."
