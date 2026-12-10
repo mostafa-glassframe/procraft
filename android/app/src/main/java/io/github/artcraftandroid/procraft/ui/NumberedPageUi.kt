@@ -437,7 +437,9 @@ fun NumberedLegendAt(vm: CanvasViewModel) {
     // the strip fits what height the window has: the phone on its side leaves less than its 470dp,
     // so it takes the room there is and its colours scroll inside it
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
-        val top = 96.dp
+        // the strip's top edge: the top bar's bottom edge and the gap the strip always had under it, so
+        // it keeps that gap wherever the bar sits (the bar drops below the status bar and the camera)
+        val top = Pc.barShown - Pc.BarFloatY + PaletteStripGap
         val room = (maxHeight - top - 12.dp).coerceAtLeast(200.dp)
         val tall = if (room < 470.dp) room else 470.dp
         // the side the strip is on: the side the side bar is not
@@ -497,6 +499,9 @@ private fun PaletteTab(vm: CanvasViewModel, modifier: Modifier = Modifier) {
             },
     )
 }
+
+/** The gap between the top bar's bottom edge and the palette's strip (see [NumberedLegendAt]). */
+private val PaletteStripGap = 51.dp
 
 /**
  * The palette's tab: its width and height, its corners, and how far it is held in from the window's

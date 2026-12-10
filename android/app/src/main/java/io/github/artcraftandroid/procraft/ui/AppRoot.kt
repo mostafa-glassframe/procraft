@@ -13,12 +13,14 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -41,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.viewinterop.AndroidView
 import io.github.artcraftandroid.procraft.core.Adjustment
 import io.github.artcraftandroid.procraft.canvas.CanvasSurfaceView
@@ -205,10 +208,15 @@ private fun ScreensShown(vm: CanvasViewModel, keptClear: Clearance) {
             // keep their buttons out of them, the top bar's under them and the side bar beside them
             // (while a plugin keeps the whole interface clear of them, there are none to keep out of)
             val cutouts = rememberCutouts(keptClear)
+            // the band the system keeps at the top: its status bar (the bars hide, their room stays)
+            val statusTop = with(LocalDensity.current) {
+                WindowInsets.statusBarsIgnoringVisibility.getTop(this).toDp().value
+            }
             val clearOfCutouts = cutoutsClear(
                 cutouts,
                 maxWidth.value,
                 maxHeight.value,
+                statusTop = statusTop,
                 barScale = Pc.partScale(io.github.artcraftandroid.procraft.core.InterfacePart.TOP_BAR),
                 sideScale = Pc.partScale(io.github.artcraftandroid.procraft.core.InterfacePart.SIDE_BAR),
                 barInPlace = vm.barMoved(io.github.artcraftandroid.procraft.core.LayoutBar.TOP_LEFT) == null &&

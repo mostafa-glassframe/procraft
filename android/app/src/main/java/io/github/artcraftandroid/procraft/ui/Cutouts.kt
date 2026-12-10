@@ -9,7 +9,6 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.ui.unit.dp
 
 /**
  * The screen's cutouts (a camera's hole or notch) as the interface lies over them: rectangles in
@@ -112,9 +111,9 @@ data class CutoutsClear(
 /**
  * How the canvas screen's bars keep clear of [cutouts] in a window [width] by [height] (the
  * interface's dp), the top bar at [barScale] of its size and the side bar at [sideScale]:
- * - the top bar's buttons, and the middle of the bar between its halves (the T and the arrow), where
- *   they always are ([barInPlace]: not moved by Edit layout), go down below any cutout over them (one
- *   clear of that middle, as a wide tablet's notch, is over none);
+ * - the top bar's buttons, where they always are ([barInPlace]: not moved by Edit layout), go down
+ *   below the band the system keeps at the top ([statusTop]: its status bar) and below any cutout over
+ *   the bar's whole width, whichever reaches lower, so the bar clears them whatever buttons it holds;
  * - the side bar, where it always is ([sideInPlace]) on the left ([sideOnLeft]) or the right, stands
  *   in from its edge past any cutout beside it anywhere it can be moved, under the top bar;
  * - the button in the top left that shows a hidden interface goes down below any cutout over it.
@@ -128,39 +127,24 @@ fun cutoutsClear(
     barInPlace: Boolean = true,
     sideInPlace: Boolean = true,
     sideOnLeft: Boolean = true,
+    statusTop: Float = 0f,
 ): CutoutsClear {
-    if (cutouts.none || !(width > 0f && height > 0f)) return CutoutsClear()
+    if (!(width > 0f && height > 0f)) return CutoutsClear()
     val bar = if (barScale > 0f) barScale else 1f
-    // the halves as the bar lays them out (see topBarHalfLength), at the bar's size
-    val barWidth = (width / bar).dp
-    val fit = Pc.barFit(barWidth)
-    val end = (fit.margin - TopBarHalfEnd).value * bar
-    val leftLength = topBarHalfLength(true, barWidth).value * bar
-    val rightLength = topBarHalfLength(false, barWidth).value * bar
     val thick = Pc.BarHeight.value * bar
-    val halves = listOf(Rect(end, 0f, end + leftLength, thick), Rect(width - end - rightLength, 0f, width - end, thick))
-    // the middle of the bar, where its row lays it out: the slot between the halves, the T, the divide
-    // and the arrow that opens the rest of the tools (see TopBar). It lies over neither half, so a
-    // camera's hole at the top's middle (his phone's) used to hide the arrow and move nothing. The row
-    // lays the buttons out from the bar's left, so the slot is found from there too, not from the
-    // middle of the window: a wide tablet's notch between them is over nothing.
-    // (the row keeps three buttons a side now: the rest are in the arrow's pane, so the slot between
-    // the halves is the divide and the arrow alone)
-    val slotLeft = (Pc.BarFloat + fit.margin).value * bar + (fit.button * 3 + fit.gap * 3).value * bar
-    val slotRight = slotLeft + fit.gap.value * bar + (BarDivideWidth + BarArrowWidth) * bar
-    val slot = Rect(slotLeft, 0f, slotRight, thick)
-    val drop = if (barInPlace) cutouts.below(halves + slot) else 0f
+    // the whole width the bar takes, from the window's top: a cutout over any of it is over the bar,
+    // so the bar goes below it whatever buttons it holds (a camera's hole at the top's middle hides
+    // the arrow as surely as one over a button, and moving the buttons moved nothing before this)
+    val over = if (cutouts.none) 0f else cutouts.below(listOf(Rect(0f, 0f, width, thick)))
+    // the band the system keeps at the top is the window's, not the bar's: its status bar hides with
+    // the interface, and its room stays (a phone whose only top obstruction is the status bar, with no
+    // cutout to tell, used to drop nothing at all and draw the bar over it)
+    val drop = if (barInPlace) maxOf(statusTop, over) else 0f
     val reach = Pc.SideBarWidth.value * (if (sideScale > 0f) sideScale else 1f)
     val shift = if (sideInPlace) cutouts.beside(sideOnLeft, width, reach, drop + thick, height) else 0f
     val show = cutouts.below(listOf(Rect(ShowButtonX, 0f, ShowButtonX + ShowButtonSide, ShowButtonSide)))
     return CutoutsClear(drop, shift, show)
 }
-
-/** How wide the arrow that opens the rest of the top bar's tools is (see TopBar, and [Pc.BarFit.needs]). */
-private const val BarArrowWidth = 30f
-
-/** How wide the divide between the top bar's text button and its arrow is. */
-private const val BarDivideWidth = 1f
 
 /** Where the button that shows a hidden interface is: in from the left, and its side. */
 private const val ShowButtonX = 20f
