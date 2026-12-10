@@ -28,6 +28,12 @@ class NumberedPage(
      * page has none of its own and [colours] is read against [Numbering.palette].
      */
     val argb: IntArray = IntArray(count + 1),
+    /**
+     * The regions filled with a colour he mixed rather than the page's own, by index; entry 0 is
+     * unused. Such a shape is no longer the colour its number names, so it carries no number, and
+     * [colourOfNumber] answers with the page's colour for that number rather than with his mix.
+     */
+    val mixed: BooleanArray = BooleanArray(count + 1),
 ) {
     /** The region under page pixel ([x], [y]), or 0 for ink, paper, or off the page. */
     fun regionAt(x: Int, y: Int): Int =
@@ -66,7 +72,8 @@ class NumberedPage(
     /** The colour the page gives number [index] + 1: the first region carrying it, or the palette's. */
     fun colourOfNumber(index: Int): Int? {
         for (r in 1..count) {
-            if (colours[r] != index) continue
+            // a shape he mixed a colour into is not the page's colour for that number
+            if (colours[r] != index || mixed.getOrElse(r) { false }) continue
             val own = argb.getOrElse(r) { 0 }
             return if (own != 0) own else Numbering.palette.getOrNull(index)
         }
@@ -108,6 +115,11 @@ class NumberedPage(
             if (r > 1) sb.append(',')
             sb.append(if (filled[r]) '1' else '0')
         }
+        sb.append("],\"mixed\":[")
+        for (r in 1..count) {
+            if (r > 1) sb.append(',')
+            sb.append(if (mixed.getOrElse(r) { false }) '1' else '0')
+        }
         // the labels run-length encoded: a region's own pixels are long runs, the ink between them short
         sb.append("],\"runs\":[")
         var at = 0
@@ -126,16 +138,13 @@ class NumberedPage(
     }
 
     companion object {
-        /** How many regions a page is cut into: the numbered pages' target, above his fifty floor. */
-        const val TARGET = 51
-
         /**
-         * A page from [width] by [height] of [luminance] (0 black, 255 white), cut into about
-         * [target] regions, each with the palette colour its neighbours do not use, and with the
-         * widest point of every region found for its number.
+         * A page from [width] by [height] of [luminance] (0 black, 255 white), cut into the drawing's
+         * own shapes, each with the palette colour its neighbours do not use, and with the widest
+         * point of every region found for its number.
          */
-        fun from(width: Int, height: Int, luminance: IntArray, target: Int = TARGET, touch: Int = 5): NumberedPage {
-            val page = Numbering.split(width, height, luminance, target, touch = touch)
+        fun from(width: Int, height: Int, luminance: IntArray, touch: Int = 5): NumberedPage {
+            val page = Numbering.split(width, height, luminance, touch = touch)
             val (poles, radii) = widestPoints(width, height, page.labels, page.count)
             val argb = IntArray(page.count + 1) { r -> if (r == 0) 0 else Numbering.palette.getOrElse(page.colours[r]) { 0 } }
             return NumberedPage(
@@ -165,6 +174,11 @@ class NumberedPage(
                 val filled = BooleanArray(count + 1)
                 val f = o.getJSONArray("filled")
                 for (r in 1..count) filled[r] = f.getInt(r - 1) != 0
+                val mixed = BooleanArray(count + 1)
+                val m = o.optJSONArray("mixed")
+                if (m != null) {
+                    for (r in 1..count) mixed[r] = r - 1 < m.length() && m.getInt(r - 1) != 0
+                }
                 val labels = IntArray(width * height)
                 val runs = o.getJSONArray("runs")
                 var at = 0
@@ -178,7 +192,7 @@ class NumberedPage(
                 }
                 if (at != labels.size) null else {
                     val (poles, radii) = widestPoints(width, height, labels, count)
-                    NumberedPage(width, height, labels, count, colours, filled, poles, radii, argb)
+                    NumberedPage(width, height, labels, count, colours, filled, poles, radii, argb, mixed)
                 }
             } catch (e: Exception) {
                 null
