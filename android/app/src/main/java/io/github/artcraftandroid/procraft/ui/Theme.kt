@@ -136,12 +136,12 @@ object Pc {
     val BarTileEdge: Color get() = pick(0x40FFFFFF, 0x40000000)
     val BarTileGlow: Color get() = Accent
     val BarTileGlyph = Color(0xFFF4F4F6)
-    val BarTileSize = 32.dp
-    val BarTileGlyphSize = 20.dp
+    val BarTileSize = 36.dp
+    val BarTileGlyphSize = 22.dp
 
-    val BarHeight = 50.dp
+    val BarHeight = 54.dp
     val BarMargin = 40.dp
-    val BarButtonWidth = 38.dp
+    val BarButtonWidth = 42.dp
 
     /** The bar's own slot for its divide and its arrow: half of it empty, the divide, 9dp, the
      *  arrow's 30dp. The buttons are fitted around it, so the arrow owns real room in the row and
@@ -467,7 +467,10 @@ fun isTabletWidth(width: Dp): Boolean = width >= TabletLeast
  * tablet's grows with its shorter side up to 1.5, so a bar, a panel or a word is a finger's size and
  * an eye's size on the screen it is on rather than a phone's on every screen.
  */
-fun chromeScale(width: Dp, height: Dp): Float = (minOf(width, height).value / 720f).coerceIn(1f, 1.5f)
+fun chromeScale(width: Dp, height: Dp): Float {
+    val shortSide = minOf(width, height).value
+    return if (shortSide < 600f) 1f else (shortSide / 680f).coerceIn(1.05f, 1.45f)
+}
 
 /** The most a docked panel is wide: the colour's and the layers' own width. */
 val TabletDockWidth: Dp = 384.dp
@@ -484,20 +487,22 @@ val dockedPanelWidth: Dp get() = TabletDockWidth * Pc.chrome
 /** The place a docked panel takes on a window [maxWidth] by [maxHeight], under the top bar. */
 fun tabletDock(maxWidth: Dp, maxHeight: Dp, rightHanded: Boolean, barShown: Dp): TabletDock {
     val wide = dockedPanelWidth
-    val shelf = TabletShelfHeight * Pc.chrome
     if (maxHeight > maxWidth) {
+        val dockW = (maxWidth - 24.dp).coerceAtMost(maxOf(wide, 520.dp)).coerceAtLeast(280.dp)
+        val shelf = (maxHeight * 0.34f).coerceIn(260.dp, 360.dp)
         return TabletDock(
-            left = ((maxWidth - wide) / 2f).coerceAtLeast(0.dp),
-            top = (maxHeight - shelf).coerceAtLeast(0.dp),
-            width = minOf(wide, maxWidth),
+            left = ((maxWidth - dockW) / 2f).coerceAtLeast(0.dp),
+            top = (maxHeight - shelf - 8.dp).coerceAtLeast(barShown),
+            width = dockW,
             height = shelf,
         )
     }
+    val edgeGap = 8.dp
     return TabletDock(
-        left = if (rightHanded) 0.dp else (maxWidth - wide).coerceAtLeast(0.dp),
-        top = barShown,
+        left = if (rightHanded) edgeGap else (maxWidth - wide - edgeGap).coerceAtLeast(0.dp),
+        top = barShown + 4.dp,
         width = wide,
-        height = (maxHeight - barShown).coerceAtLeast(0.dp),
+        height = (maxHeight - barShown - 12.dp).coerceAtLeast(240.dp),
     )
 }
 

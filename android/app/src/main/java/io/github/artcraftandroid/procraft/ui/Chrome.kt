@@ -17,6 +17,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -180,7 +181,13 @@ fun TopBar(vm: CanvasViewModel, modifier: Modifier = Modifier, drop: Dp = 0.dp) 
                 .clip(shape)
                 .background(Brush.verticalGradient(listOf(Pc.BarGlassLight, Pc.BarGlassTop, Pc.BarGlassBottom)))
                 .border(1.dp, Pc.BarGlassEdge, shape),
-        )
+        ) {
+            Box(
+                Modifier.align(Alignment.TopCenter).padding(top = 3.dp)
+                    .size(34.dp, 3.dp).clip(CircleShape)
+                    .background(Pc.BarGlassEdge.copy(alpha = 0.7f)),
+            )
+        }
         // the arrow's pane comes out first, so the bar's own row and its arrow stay over it: the
         // arrow is always the way to close it again
         if (more) {
@@ -843,6 +850,14 @@ fun SideBar(
                 drawPath(ring, Pc.SliderEdge)
             },
     ) {
+        Row(
+            Modifier.align(Alignment.TopCenter).padding(top = 2.dp),
+            horizontalArrangement = Arrangement.spacedBy(3.dp),
+        ) {
+            repeat(3) {
+                Box(Modifier.size(3.dp).clip(CircleShape).background(Pc.SideGlyph.copy(alpha = 0.55f)))
+            }
+        }
         BrushSlider(vm.size, vm::changeSize, Modifier.offset(x(SliderLeft, Pc.SliderWidth), SizeTrackTop).then(track?.let { rememberFrost(Pc.SliderCorner, it) } ?: Modifier), panel(vm, CanvasViewModel.SliderPanel.SIZE), vm.sizeNotches, trackHeight)
         // the modify button: the next touch on the canvas picks a colour
         // (where it is on the window as a touch goes on: the bar may move under the finger)

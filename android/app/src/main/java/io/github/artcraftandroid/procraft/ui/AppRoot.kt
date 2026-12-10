@@ -5,10 +5,12 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Box
@@ -317,7 +319,37 @@ private fun ScreensShown(vm: CanvasViewModel, keptClear: Clearance) {
                         val barDrop = drop / barK
                         val height = with(androidx.compose.ui.platform.LocalDensity.current) { (Pc.BarHeight + barDrop).toPx() }
                         val topGlass = BarGlass(barsShown, androidx.compose.ui.geometry.Offset(0f, -height * (1f - barsShown)))
-                        TopBar(vm, Modifier.align(Alignment.TopCenter).then(rememberFrost(0.dp, topGlass)).then(up).then(fade), drop = barDrop)
+                        var topDrag by remember { androidx.compose.runtime.mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
+                        var topDragging by remember { androidx.compose.runtime.mutableStateOf(false) }
+                        val maxTopX = with(LocalDensity.current) { (maxWidth * 0.25f).toPx() }
+                        val maxTopY = with(LocalDensity.current) { (maxHeight - Pc.BarHeight - 24.dp).coerceAtLeast(0.dp).toPx() }
+                        TopBar(
+                            vm,
+                            Modifier.align(Alignment.TopCenter)
+                                .offset { androidx.compose.ui.unit.IntOffset(topDrag.x.roundToInt(), topDrag.y.roundToInt()) }
+                                .pointerInput(maxTopX, maxTopY) {
+                                    detectDragGesturesAfterLongPress(
+                                        onDragStart = { topDragging = true },
+                                        onDragEnd = { topDragging = false },
+                                        onDragCancel = { topDragging = false },
+                                    ) { change, dragAmount ->
+                                        change.consume()
+                                        topDrag = androidx.compose.ui.geometry.Offset(
+                                            (topDrag.x + dragAmount.x).coerceIn(-maxTopX, maxTopX),
+                                            (topDrag.y + dragAmount.y).coerceIn(0f, maxTopY),
+                                        )
+                                    }
+                                }
+                                .pointerInput(Unit) {
+                                    detectTapGestures(onDoubleTap = { topDrag = androidx.compose.ui.geometry.Offset.Zero })
+                                }
+                                .then(
+                                    if (topDragging) Modifier.border(1.5.dp, Pc.Accent, androidx.compose.foundation.shape.RoundedCornerShape(Pc.BarCornerRadius))
+                                    else Modifier
+                                )
+                                .then(rememberFrost(0.dp, topGlass)).then(up).then(fade),
+                            drop = barDrop,
+                        )
                         // the bar's +: what it can bring in, just under it
                         if (InsertAsk.open.value) {
                             // (across: the menu hangs under the + itself. The bar's halves are not the
@@ -461,6 +493,10 @@ private fun ScreensShown(vm: CanvasViewModel, keptClear: Clearance) {
                 val sideBarShown = vm.showSideBar && !sideGone && !vm.transforming && !vm.selecting && !vm.guideEditing && !vm.lightingStudioOpen && vm.cropRect == null && vm.textInfo == null &&
                     vm.opacityLayer == null &&
                     (vm.adjustment == null || vm.adjustPencil)
+                var sideDrag by remember { androidx.compose.runtime.mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
+                var sideDragging by remember { androidx.compose.runtime.mutableStateOf(false) }
+                val maxSideX = with(LocalDensity.current) { (maxWidth - Pc.SideBarWidth - 16.dp).coerceAtLeast(0.dp).toPx() }
+                val maxSideY = with(LocalDensity.current) { (maxHeight - barTall - 24.dp).coerceAtLeast(0.dp).toPx() }
                 androidx.compose.animation.AnimatedVisibility(
                     sideBarShown,
                     if (sideMoved != null) {
@@ -496,7 +532,29 @@ private fun ScreensShown(vm: CanvasViewModel, keptClear: Clearance) {
                         SideBar(
                             vm,
                             // (a press on its glass never the canvas's, wherever it is and however it is turned)
-                            Modifier.then(aside).then(fade)
+                            Modifier
+                                .offset { androidx.compose.ui.unit.IntOffset(sideDrag.x.roundToInt(), sideDrag.y.roundToInt()) }
+                                .pointerInput(maxSideX, maxSideY, vm.rightHanded) {
+                                    detectDragGesturesAfterLongPress(
+                                        onDragStart = { sideDragging = true },
+                                        onDragEnd = { sideDragging = false },
+                                        onDragCancel = { sideDragging = false },
+                                    ) { change, dragAmount ->
+                                        change.consume()
+                                        val nx = if (vm.rightHanded) (sideDrag.x + dragAmount.x).coerceIn(-maxSideX, 0f)
+                                            else (sideDrag.x + dragAmount.x).coerceIn(0f, maxSideX)
+                                        val ny = (sideDrag.y + dragAmount.y).coerceIn(-barTop.toPx() + Pc.barShown.toPx(), maxSideY)
+                                        sideDrag = androidx.compose.ui.geometry.Offset(nx, ny)
+                                    }
+                                }
+                                .pointerInput(Unit) {
+                                    detectTapGestures(onDoubleTap = { sideDrag = androidx.compose.ui.geometry.Offset.Zero })
+                                }
+                                .then(
+                                    if (sideDragging) Modifier.border(1.5.dp, Pc.Accent, androidx.compose.foundation.shape.RoundedCornerShape(Pc.SideBarCorner))
+                                    else Modifier
+                                )
+                                .then(aside).then(fade)
                                 // slid into its side by its tab: off the screen, its tab the way back
                                 .onSizeChanged { railTall = with(railDensity) { it.height.toDp() } }
                                 .graphicsLayer {
@@ -549,6 +607,34 @@ private fun ScreensShown(vm: CanvasViewModel, keptClear: Clearance) {
                             }
                             .then(fade),
                     )
+                }
+            }
+            if (!vm.barsHidden && vm.panel == Panel.NONE && !vm.transforming && !vm.selecting) {
+                val activeLayer = vm.layers.firstOrNull { it.current }
+                if (activeLayer != null) {
+                    val pillShape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp)
+                    androidx.compose.foundation.layout.Row(
+                        Modifier
+                            .align(Alignment.TopCenter)
+                            .padding(top = Pc.barShown + 6.dp)
+                            .zIndex(7f)
+                            .clip(pillShape)
+                            .background(Pc.BarGlassTop.copy(alpha = 0.88f))
+                            .border(1.dp, Pc.BarGlassEdge, pillShape)
+                            .clickable { vm.toggle(Panel.LAYERS) }
+                            .padding(horizontal = 12.dp, vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp),
+                    ) {
+                        Box(Modifier.size(7.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Pc.Accent))
+                        Text(
+                            activeLayer.name.ifBlank { "Layer" },
+                            color = Pc.BarGlyph,
+                            fontSize = 12.sp,
+                            fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                            maxLines = 1,
+                        )
+                    }
                 }
             }
             NoticeBand(vm)
