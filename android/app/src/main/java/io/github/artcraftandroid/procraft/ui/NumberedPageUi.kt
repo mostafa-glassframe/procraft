@@ -138,12 +138,12 @@ fun NumberedNumbers(vm: CanvasViewModel) {
                     alpha = (235 * (1f - k)).toInt()
                 }
                 val label = (page.colours[r] + 1).toString()
-                // the room the shape has at its own long axis, in screen pixels: how far it reaches
-                // from its number's place each way along that axis and across it, less a margin off
-                // the line. A petal or a palm frond has a tiny circle however long it is, and a number
+                // the room the shape has at its own long axis, in screen pixels: how far it spans
+                // through its number's place along that axis and across it, less a margin off the
+                // line. A petal or a palm frond has a tiny circle however long it is, and a number
                 // fitted to that circle had no room at all on such a shape
-                val along = page.reachMajor.getOrElse(r) { 0f } * 2f * screen - 4f * density.density
-                val across = page.reachMinor.getOrElse(r) { 0f } * 2f * screen - 4f * density.density
+                val along = page.reachMajor.getOrElse(r) { 0f } * screen - 4f * density.density
+                val across = page.reachMinor.getOrElse(r) { 0f } * screen - 4f * density.density
                 val wide = 0.62f * label.length
                 // the digits run along the shape's own axis: their length takes the room along it,
                 // their height 80% of the room across it, which is what keeps them off the line art
@@ -276,20 +276,22 @@ fun NumberedNumbers(vm: CanvasViewModel) {
 }
 
 /**
- * Whether a number's box, turned to region [r]'s own axis, sits on that region's paper: its four
- * corners and the middle of each side, all in page pixels, [cx] and [cy] being where it stands and
- * [w] and [h] half its width and half its height. A number that crosses the line art is not one he
- * can read, so a box that does gives way to a smaller one.
+ * Whether a number's box, turned to region [r]'s own axis, sits on that region's paper: a grid of
+ * twenty-five points over it, its corners and its sides and its middle, in page pixels, [cx] and
+ * [cy] being where it stands and [w] and [h] half its width and half its height. A number that
+ * crosses the line art is not one he can read, so a box that does gives way to a smaller one.
  */
 private fun numberOnShape(
     page: NumberedPage, r: Int, cx: Float, cy: Float, w: Float, h: Float, cosA: Float, sinA: Float,
 ): Boolean {
-    for (k in 0 until 8) {
-        val dx = when (k) { 0 -> -w; 1 -> w; 2 -> -w; 3 -> w; 4 -> 0f; 5 -> 0f; 6 -> -w; else -> w }
-        val dy = when (k) { 0 -> -h; 1 -> -h; 2 -> h; 3 -> h; 4 -> -h; 5 -> h; 6 -> 0f; else -> 0f }
-        val px = (cx + dx * cosA - dy * sinA).toInt()
-        val py = (cy + dx * sinA + dy * cosA).toInt()
-        if (page.regionAt(px, py) != r) return false
+    for (gy in -2..2) {
+        for (gx in -2..2) {
+            val dx = gx * 0.5f * w
+            val dy = gy * 0.5f * h
+            val px = (cx + dx * cosA - dy * sinA).toInt()
+            val py = (cy + dx * sinA + dy * cosA).toInt()
+            if (page.regionAt(px, py) != r) return false
+        }
     }
     return true
 }

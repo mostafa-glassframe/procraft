@@ -37,7 +37,7 @@ class NumberedPage(
     /** The angle of each region's own long axis, in radians; entry 0 is unused. */
     val axis: FloatArray = FloatArray(count + 1),
     /**
-     * How far a region reaches from its number's place along its own long axis, and across it, in
+     * How far a region spans through its number's place, along its own long axis and across it, in
      * page pixels; entry 0 is unused. A number is sized to these rather than to the region's widest
      * circle: a petal or a palm frond has a tiny circle however long it is, which is why such a
      * shape carried no number at all.
@@ -359,8 +359,11 @@ class NumberedPage(
                     }
                     return d
                 }
-                major[r] = minOf(reach(ux, uy), reach(-ux, -uy))
-                minor[r] = minOf(reach(-uy, ux), reach(uy, -ux))
+                // the whole span through the number's place, both ways, rather than twice the
+                // shorter side: a number that would reach past one side of the shape is turned away
+                // by the box test, and a shape whose widest point sits off its middle keeps its size
+                major[r] = reach(ux, uy) + reach(-ux, -uy)
+                minor[r] = reach(-uy, ux) + reach(uy, -ux)
             }
 
             // the light behind a number: the page's own pixels round its place, the ink in them too,
