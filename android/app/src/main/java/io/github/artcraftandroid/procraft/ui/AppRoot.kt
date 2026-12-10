@@ -321,6 +321,11 @@ private fun ScreensShown(vm: CanvasViewModel, keptClear: Clearance) {
                         TopBar(
                             vm,
                             Modifier.align(Alignment.TopCenter)
+                                // over the layer that closes an open popup on a tap: that layer is the
+                                // window's whole face, and left above the bar it took the bar's own
+                                // taps, the arrow's pane and the + menu with them (nothing in the pane
+                                // could be pressed: the tap closed the pane instead)
+                                .zIndex(9f)
                                 .offset { androidx.compose.ui.unit.IntOffset(topDrag.x.roundToInt(), topDrag.y.roundToInt()) }
                                 .pointerInput(maxTopX, maxTopY) {
                                     detectDragGesturesAfterLongPress(
@@ -386,7 +391,8 @@ private fun ScreensShown(vm: CanvasViewModel, keptClear: Clearance) {
                                     left,
                                     at.vertical,
                                     barWidth,
-                                    Modifier.offset { androidx.compose.ui.unit.IntOffset((at.x * rootDensity).roundToInt(), (at.y * rootDensity).roundToInt()) }
+                                    Modifier.zIndex(9f)
+                                        .offset { androidx.compose.ui.unit.IntOffset((at.x * rootDensity).roundToInt(), (at.y * rootDensity).roundToInt()) }
                                         .collapseSlid(vm.barCollapsePlace(bar), slide, rootDensity)
                                         .then(rememberFrost(Pc.BarHeight / 2, pastEdges(edges, Pc.BarHeight / 2, BarGlass()))).then(fade),
                                     edges,
@@ -496,11 +502,11 @@ private fun ScreensShown(vm: CanvasViewModel, keptClear: Clearance) {
                     sideBarShown,
                     if (sideMoved != null) {
                         // moved by Edit layout: where it was left
-                        Modifier.align(Alignment.TopStart).offset {
+                        Modifier.align(Alignment.TopStart).zIndex(9f).offset {
                             androidx.compose.ui.unit.IntOffset((sideMoved.x * density).roundToInt(), (sideMoved.y * density).roundToInt())
                         }
                     } else {
-                        Modifier.align(if (vm.rightHanded) Alignment.TopEnd else Alignment.TopStart).offset {
+                        Modifier.align(if (vm.rightHanded) Alignment.TopEnd else Alignment.TopStart).zIndex(9f).offset {
                             val outward = if (vm.rightHanded) -1f else 1f
                             // (stretched, what is on it moves out with its far side; its glass reaches back to the edge;
                             // beside a cutout, it stands in from the edge clear of it)
