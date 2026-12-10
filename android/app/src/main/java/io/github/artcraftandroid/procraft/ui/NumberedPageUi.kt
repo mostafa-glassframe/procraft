@@ -143,7 +143,19 @@ fun NumberedNumbers(vm: CanvasViewModel) {
                 // colour is in the strip, and the count above the strip counts it.
                 if (fits < legible) continue
                 // a number at a size that reads
-                val numberSize = minOf(fits, biggest)
+                val natural = minOf(fits, biggest)
+                // a crowded shape gets a smaller number rather than none: he would rather see a squeezed
+                // number than a missing one, so a number with no clear place at its own size tries again
+                // smaller, down to the smallest size that still reads. Only a shape with no room for even
+                // that size goes without
+                val sizes = ArrayList<Float>(5)
+                var s = natural
+                while (sizes.size < 4 && s > legible) {
+                    sizes.add(s)
+                    s *= 0.78f
+                }
+                if (sizes.isEmpty() || sizes[sizes.size - 1] > legible) sizes.add(legible)
+                var numberSize = natural
                 // the digits take their colour from what they sit on: dark on a light fill, light on
                 // a dark one, so the number reads whatever colour the region is given, whether that
                 // colour is the page's own or one he picked. A shape not yet filled sits on the
@@ -159,63 +171,69 @@ fun NumberedNumbers(vm: CanvasViewModel) {
                 val under = if (page.filled.getOrElse(r) { false }) (page.colourOf(r) ?: 0xFFFFFFFF.toInt()) else sheetInk
                 val light = ((under shr 16 and 0xFF) * 299 + (under shr 8 and 0xFF) * 587 + (under and 0xFF) * 114) / 1000
                 paint.color = if (light < 140) 0xFFFFFFFF.toInt() else 0xFF1A1A1A.toInt()
-                paint.textSize = numberSize
                 paint.alpha = alpha
-                // the glyph box stays inside the page: a region against the edge would otherwise
-                // put half its number outside the paper
-                val halfW = paint.measureText(label) / 2f
-                val halfH = numberSize * 0.5f
-                val leftEdge = paperLeft + halfW
-                val rightEdge = paperRight - halfW
-                val topEdge = paperTop + halfH
-                val bottomEdge = paperBottom - halfH
-                // where the number stands: the region's widest point first, then rings out from it that
-                // are still inside the shape, taking the first place no other number has taken, so two
-                // numbers never touch whatever the page is drawn in
                 val gap = 2f * density.density
                 val reach = page.radii.getOrElse(r) { 0f } * 0.75f
+                // where the number stands: the region's widest point first, then rings out from it that
+                // are still inside the shape, taking the first place no other number has taken, so two
+                // numbers never touch whatever the page is drawn in. A size that finds no such place
+                // gives way to the next size down, so a crowded number is squeezed rather than dropped
                 var spot: FloatArray? = null
-                for (step in 0..3) {
+                for (atSize in sizes) {
                     if (spot != null) break
-                    val ring = if (step == 0) 0f else reach * (step / 3f)
-                    val ways = if (step == 0) 1 else 8
-                    for (i in 0 until ways) {
-                        val px: Float
-                        val py: Float
-                        if (step == 0) {
-                            px = page.poles[r * 2]
-                            py = page.poles[r * 2 + 1]
-                        } else {
-                            val angle = i * (Math.PI / 4.0)
-                            px = page.poles[r * 2] + (ring * kotlin.math.cos(angle)).toFloat()
-                            py = page.poles[r * 2 + 1] + (ring * kotlin.math.sin(angle)).toFloat()
-                            // only where it is still the same shape's own paper
-                            if (page.regionAt(px.toInt(), py.toInt()) != r) continue
-                        }
-                        val on = vm.numberedToCanvas(px, py)?.let { vm.canvasToWindow(it) } ?: continue
-                        if (on.x < -80f || on.y < -80f || on.x > size.width + 80f || on.y > size.height + 80f) continue
-                        val nx = if (leftEdge <= rightEdge) on.x.coerceIn(leftEdge, rightEdge) else (paperLeft + paperRight) / 2f
-                        val ny = if (topEdge <= bottomEdge) on.y.coerceIn(topEdge, bottomEdge) else (paperTop + paperBottom) / 2f
-                        val l = nx - halfW - gap
-                        val t = ny - halfH - gap
-                        val rt = nx + halfW + gap
-                        val bt = ny + halfH + gap
-                        var clear = true
-                        for (box in taken) {
-                            if (rt > box[0] && l < box[2] && bt > box[1] && t < box[3]) {
-                                clear = false
-                                break
+                    paint.textSize = atSize
+                    // the glyph box stays inside the page: a region against the edge would otherwise
+                    // put half its number outside the paper
+                    val halfW = paint.measureText(label) / 2f
+                    val halfH = atSize * 0.5f
+                    val leftEdge = paperLeft + halfW
+                    val rightEdge = paperRight - halfW
+                    val topEdge = paperTop + halfH
+                    val bottomEdge = paperBottom - halfH
+                    for (step in 0..3) {
+                        if (spot != null) break
+                        val ring = if (step == 0) 0f else reach * (step / 3f)
+                        val ways = if (step == 0) 1 else 8
+                        for (i in 0 until ways) {
+                            val px: Float
+                            val py: Float
+                            if (step == 0) {
+                                px = page.poles[r * 2]
+                                py = page.poles[r * 2 + 1]
+                            } else {
+                                val angle = i * (Math.PI / 4.0)
+                                px = page.poles[r * 2] + (ring * kotlin.math.cos(angle)).toFloat()
+                                py = page.poles[r * 2 + 1] + (ring * kotlin.math.sin(angle)).toFloat()
+                                // only where it is still the same shape's own paper
+                                if (page.regionAt(px.toInt(), py.toInt()) != r) continue
                             }
+                            val on = vm.numberedToCanvas(px, py)?.let { vm.canvasToWindow(it) } ?: continue
+                            if (on.x < -80f || on.y < -80f || on.x > size.width + 80f || on.y > size.height + 80f) continue
+                            val nx = if (leftEdge <= rightEdge) on.x.coerceIn(leftEdge, rightEdge) else (paperLeft + paperRight) / 2f
+                            val ny = if (topEdge <= bottomEdge) on.y.coerceIn(topEdge, bottomEdge) else (paperTop + paperBottom) / 2f
+                            val l = nx - halfW - gap
+                            val t = ny - halfH - gap
+                            val rt = nx + halfW + gap
+                            val bt = ny + halfH + gap
+                            var clear = true
+                            for (box in taken) {
+                                if (rt > box[0] && l < box[2] && bt > box[1] && t < box[3]) {
+                                    clear = false
+                                    break
+                                }
+                            }
+                            if (!clear) continue
+                            spot = floatArrayOf(nx, ny, l, t, rt, bt)
+                            break
                         }
-                        if (!clear) continue
-                        spot = floatArrayOf(nx, ny, l, t, rt, bt)
-                        break
                     }
+                    if (spot != null) numberSize = atSize
                 }
-                // no place it could stand without touching another number: it says nothing rather than
-                // print two numbers over each other
+                // no place it could stand, even squeezed to the smallest size that reads, without
+                // touching another number: it says nothing rather than print two numbers over each other
                 val at = spot ?: continue
                 taken.add(floatArrayOf(at[2], at[3], at[4], at[5]))
+                paint.textSize = numberSize
                 native.drawText(label, at[0], at[1] + numberSize * 0.36f, paint)
             }
         }
