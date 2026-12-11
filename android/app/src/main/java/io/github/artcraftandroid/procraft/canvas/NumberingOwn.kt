@@ -30,8 +30,14 @@ object NumberingOwn {
         val palette = ArrayList<Int>()
         palette.add(0)
         for (r in order) {
+            // the colours a neighbour already wears, not the palette slots they sit in: taken holds
+            // indices, so the index has to be resolved before it can be compared with a colour
             val near = HashSet<Int>()
-            for (n in page.touches.getOrElse(r) { IntArray(0) }) if (n != r) near.add(taken[n])
+            for (n in page.touches.getOrElse(r) { IntArray(0) }) {
+                if (n == r) continue
+                val t = taken[n]
+                if (t > 0 && t < palette.size) near.add(palette[t])
+            }
             val base = target.getOrElse(r) { -1 }
             var pick = 0
             var best = Double.MAX_VALUE
@@ -41,7 +47,10 @@ object NumberingOwn {
                 for (k in 0 until 3) {
                     val c = families[i][k]
                     if (c in near) continue
-                    val cost = (if (i == base) 0.0 else 60.0) + away + k * 1.5
+                    // the base step first, then its lighter one, then its darker: a page of nothing
+                    // but the lightest step reads washed out
+                    val step = when (k) { 1 -> 0.0; 0 -> 1.5; else -> 3.0 }
+                    val cost = (if (i == base) 0.0 else 60.0) + away + step
                     if (cost < best) { best = cost; pick = c }
                 }
             }

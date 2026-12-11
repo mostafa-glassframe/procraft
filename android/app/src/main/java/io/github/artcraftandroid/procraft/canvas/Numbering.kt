@@ -94,9 +94,9 @@ object Numbering {
         touch: Int = TOUCH,
         /**
          * Keep a shape that sits inside another shape (a pupil inside its iris, a nostril, a button)
-         * instead of folding it away as a speck. Off by default, so a page numbered without a colour
-         * map is the same page it always was; a mapped page turns it on, because the template says
-         * that shape has a colour of its own and folding it away would lose a number.
+         * instead of folding it away as a speck. Every page the app numbers turns this on (see
+         * [NumberedPage.from]): a button the drawing closed off is a shape he can colour, and the
+         * count above the strip is the page's own.
          */
         enclosed: Boolean = false,
         /**
