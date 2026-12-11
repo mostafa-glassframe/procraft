@@ -5751,9 +5751,15 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
                 return@launch
             }
             val context = getApplication<Application>()
-            val colours = TemplateLibrary.all(context)
-                .firstOrNull { it.file == file }
-                ?.let { TemplateLibrary.colours(context, it) }
+            // the pack's manifest names a template's colours; the file sits beside its picture under
+            // the same name. Reading it from the manifest first and from beside the picture second
+            // means a page is never numbered in the app's palette because one lookup missed
+            val listed = TemplateLibrary.all(context).firstOrNull { it.file == file }
+            val colours = (listed?.let { TemplateLibrary.colours(context, it) })
+                ?: TemplateLibrary.coloursBeside(context, file)
+            if (colours == null && listed != null) {
+                message = "\"" + name + "\" has no colour map in this build: its page is numbered in the app's palette."
+            }
             insertTemplate(picture, name = name, colours = colours)
         }
     }
@@ -12426,7 +12432,9 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
         const val MAX_PICTURE = 4096
 
         /** How far from a tap, in page pixels, the nearest shape is still taken as the one meant. */
-        const val NUMBERED_TAP_REACH = 6
+        // a finger's slop round a tap, in page pixels: a shape too small to hold a number (a button,
+        // a buckle) is still a shape he means when he taps at it, so the search reaches past the point
+        const val NUMBERED_TAP_REACH = 14
         /** How long a stroke is held still to snap (milliseconds), how still (points), and how near a handle a touch takes it. */
         const val QUICKSHAPE_MS = 650L
         const val QUICKSHAPE_STILL_DP = 6f

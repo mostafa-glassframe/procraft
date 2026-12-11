@@ -64,7 +64,9 @@ object NumberingOwn {
         var s = if (max <= 0.0) 0.0 else (max - min) / max
         val v = max
         if (max > min) {
-            val d = (max - min) * 255.0
+            // the chroma in the same 0..1 units as the channels: a divisor 255 times too large here
+        // collapsed every colour's hue towards red, so a blue stepped into a pink
+        val d = max - min
             h = when (max) {
                 r / 255.0 -> 60.0 * (((g - b) / 255.0) / d % 6.0)
                 g / 255.0 -> 60.0 * (((b - r) / 255.0) / d + 2.0)

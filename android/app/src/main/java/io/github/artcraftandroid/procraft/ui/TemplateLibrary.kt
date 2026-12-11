@@ -95,6 +95,17 @@ object TemplateLibrary {
         }.getOrNull()
     }
 
+    /**
+     * The colours shipped beside [file]'s picture (`<name>-colours.json`), whether or not the
+     * manifest names them: the same file by the same rule, so a manifest that missed a template
+     * cannot leave its page in the app's palette.
+     */
+    fun coloursBeside(context: Context, file: String): TemplateColours? = runCatching {
+        context.assets.open("templates/" + file.removeSuffix(".png") + "-colours.json").use {
+            TemplateColours.fromJson(it.readBytes().decodeToString())
+        }
+    }.getOrNull()
+
     private fun read(context: Context): List<StudioTemplate> = runCatching {
         val text = context.assets.open(Manifest).bufferedReader().use { it.readText() }
         val list = JSONObject(text).getJSONArray("templates")
