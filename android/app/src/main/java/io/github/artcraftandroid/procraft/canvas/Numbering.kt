@@ -56,6 +56,16 @@ object Numbering {
 
     private const val NEUTRAL = 0
 
+    /**
+     * The luminance a pixel has to be under to be line: the same cut a numbered page's fill uses.
+     * A pour stops at any pixel carrying ink, down to a twentieth of the colour range, which is 12 of
+     * 255, so a pixel at 242 carries ink it stops at and a pixel at 243 does not. The
+     * split reads the page's lines at this cut, so a line the fill stops at is a line the page is
+     * numbered on: a shape's edge is its edge for both, and two shapes never share one number
+     * because the line between them was too faint to count as line.
+     */
+    const val INK = 242
+
     /** How far apart two regions can be, in pixels, and still count as touching across the ink. */
     private const val TOUCH = 18
 
@@ -90,7 +100,8 @@ object Numbering {
         width: Int,
         height: Int,
         luminance: IntArray,
-        ink: Int = 128,
+        /** Under this, a pixel is line; see [INK], which is what a page the app numbers passes. */
+        ink: Int = INK,
         touch: Int = TOUCH,
         /**
          * Keep a shape that sits inside another shape (a pupil inside its iris, a nostril, a button)
