@@ -343,6 +343,66 @@
       "colours": "plants/plants-tulip-daisy-vase-colours.json"
     },
     {
+      "file": "epic/epic-oni.png",
+      "name": "Oni warrior",
+      "category": "epic",
+      "colours": "epic/epic-oni-colours.json"
+    },
+    {
+      "file": "epic/epic-kitsune.png",
+      "name": "Kitsune",
+      "category": "epic",
+      "colours": "epic/epic-kitsune-colours.json"
+    },
+    {
+      "file": "epic/epic-cyber-samurai.png",
+      "name": "Cyber samurai",
+      "category": "epic",
+      "colours": "epic/epic-cyber-samurai-colours.json"
+    },
+    {
+      "file": "epic/epic-tengu.png",
+      "name": "Tengu",
+      "category": "epic",
+      "colours": "epic/epic-tengu-colours.json"
+    },
+    {
+      "file": "epic/epic-ninja.png",
+      "name": "Ninja",
+      "category": "epic",
+      "colours": "epic/epic-ninja-colours.json"
+    },
+    {
+      "file": "epic/epic-knight-dragon.png",
+      "name": "Knight on a dragon",
+      "category": "epic",
+      "colours": "epic/epic-knight-dragon-colours.json"
+    },
+    {
+      "file": "epic/epic-sea-serpent.png",
+      "name": "Sea serpent",
+      "category": "epic",
+      "colours": "epic/epic-sea-serpent-colours.json"
+    },
+    {
+      "file": "epic/epic-elf-archer.png",
+      "name": "Elf archer",
+      "category": "epic",
+      "colours": "epic/epic-elf-archer-colours.json"
+    },
+    {
+      "file": "epic/epic-shrine-priestess.png",
+      "name": "Shrine priestess",
+      "category": "epic",
+      "colours": "epic/epic-shrine-priestess-colours.json"
+    },
+    {
+      "file": "epic/epic-moon-wolf.png",
+      "name": "Moon wolf",
+      "category": "epic",
+      "colours": "epic/epic-moon-wolf-colours.json"
+    },
+    {
       "file": "epic/epic-mandala-sun.png",
       "name": "Mandala sun",
       "category": "epic",
