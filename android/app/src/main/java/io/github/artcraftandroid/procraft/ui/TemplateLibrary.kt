@@ -32,7 +32,9 @@ object TemplateLibrary {
     private const val Manifest = "templates/templates.json"
 
     /** The shelves, in the order they are shown: these first, then any the manifest adds, alphabetically. */
-    private val Shelves = listOf("anime", "geometric", "mandala", "plants")
+    // the shelves in the order the tabs read: All comes before these, then whatever else the pack
+    // brings, in its own name order. Epic sits first after All, as he asked for it.
+    private val Shelves = listOf("epic", "anime", "geometric", "mandala", "plants")
 
     private var manifest: List<StudioTemplate>? = null
 
