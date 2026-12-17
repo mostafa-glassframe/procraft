@@ -226,6 +226,12 @@
                 android:resource="@xml/widget_recent" />
         </receiver>
 
+        <!-- the cutout, in a process of its own: the model's runtime is native, and a native death
+             must end that process and not the editor's -->
+        <service
+            android:name=".gallery.CutoutService"
+            android:process=":cutout"
+            android:exported="false" />
         <!-- hands exported pictures to other apps -->
         <provider
             android:name="androidx.core.content.FileProvider"

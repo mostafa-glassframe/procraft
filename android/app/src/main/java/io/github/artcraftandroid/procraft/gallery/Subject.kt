@@ -54,10 +54,19 @@ object SubjectModel {
     var startError: String? = null
         private set
 
-    /** [photo]'s subject as a mask, [SUBJECT_SIDE] square, row by row; null where the model could not run. */
-    fun mask(assets: android.content.res.AssetManager, photo: Bitmap): FloatArray? = runCatching {
+    /**
+     * [photo]'s subject as a mask, [SUBJECT_SIDE] square, row by row; null where the model could not
+     * run. [onStep] is told before and after each native call, so a process that dies inside one
+     * leaves the step it reached behind it.
+     */
+    fun mask(
+        assets: android.content.res.AssetManager,
+        photo: Bitmap,
+        onStep: (String) -> Unit = {},
+    ): FloatArray? = runCatching {
         // the session first, on its own: a runtime that cannot start is said plainly, not reported
         // as a photo with no subject in it
+        onStep("before the session")
         val ort = try {
             session(assets)
         } catch (e: Throwable) {
@@ -65,6 +74,7 @@ object SubjectModel {
             return@runCatching null
         }
         startError = null
+        onStep("after the session")
         val small = Bitmap.createScaledBitmap(photo, SUBJECT_SIDE, SUBJECT_SIDE, true)
         val plane = SUBJECT_SIDE * SUBJECT_SIDE
         val pixels = IntArray(plane)
@@ -81,6 +91,7 @@ object SubjectModel {
             }
         }
         val shape = longArrayOf(1, 3, SUBJECT_SIDE.toLong(), SUBJECT_SIDE.toLong())
+        onStep("before the run")
         OnnxTensor.createTensor(OrtEnvironment.getEnvironment(), input, shape).use { tensor ->
             ort.run(mapOf(ort.inputNames.first() to tensor)).use { out ->
                 val first = out.get(0) as OnnxTensor
@@ -95,6 +106,7 @@ object SubjectModel {
                 }
                 val span = if (hi - lo > 1e-6f) hi - lo else 1f
                 for (i in mask.indices) mask[i] = ((mask[i] - lo) / span).coerceIn(0f, 1f)
+                onStep("after the run")
                 mask
             }
         }
@@ -116,5 +128,15 @@ fun cutSubject(photo: Bitmap, mask: FloatArray, side: Int, soft: Boolean): Bitma
     return Bitmap.createBitmap(out, w, h, Bitmap.Config.ARGB_8888)
 }
 
-/** The subject a photo gave, the mask it came from and the cut, while the sheet shows it. */
-class SubjectPreview(val photo: Bitmap, val mask: FloatArray, val side: Int, val cut: Bitmap, val soft: Boolean)
+/**
+ * The subject a photo gave, the mask it came from and the cut, while the sheet shows it. Both edges
+ * are cut once, in the cutout process, so the Hard/Soft switch is a swap and never another run.
+ */
+class SubjectPreview(
+    val photo: Bitmap,
+    val mask: FloatArray,
+    val side: Int,
+    val cut: Bitmap,
+    val soft: Boolean,
+    val otherCut: Bitmap = cut,
+)

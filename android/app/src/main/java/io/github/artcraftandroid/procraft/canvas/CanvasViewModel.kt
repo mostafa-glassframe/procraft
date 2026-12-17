@@ -9539,11 +9539,18 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
     var subjectPreview by mutableStateOf<SubjectPreview?>(null)
         private set
 
-    /** Reads [uri] and cuts its subject out, Hard edge first, and shows it in the sheet. */
+    /** Why the cutout last failed, when it did: its own process's reason, or that it never finished. */
+    private var lastCutoutFailure: String? = null
+
+    /**
+     * Reads [uri] and cuts its subject out, and shows it in the sheet. The cut itself runs in the
+     * cutout process ([io.github.artcraftandroid.procraft.gallery.CutoutService]): the model's
+     * runtime is native, a native death cannot be caught, and this is the process that must not die.
+     * The photo is decoded here, where the picker's permission is, and handed over as a file.
+     */
     fun removeBackgroundFrom(uri: android.net.Uri) {
         val app = getApplication<Application>()
         val resolver = app.contentResolver
-        val assets = app.assets
         viewModelScope.launch {
             val made = withContext(Dispatchers.IO) {
                 runCatching {
@@ -9556,20 +9563,51 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
                     }
                     val photo = resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
                         ?: return@runCatching null
-                    val mask = SubjectModel.mask(assets, photo)
-                    if (mask == null) {
+                    val dir = java.io.File(app.cacheDir, "exports").apply { mkdirs() }
+                    io.github.artcraftandroid.procraft.gallery.CutoutService.clear(dir)
+                    val inFile = java.io.File(dir, "cut-in.png")
+                    java.io.FileOutputStream(inFile).use { photo.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                    io.github.artcraftandroid.procraft.gallery.CutoutService.start(app, inFile, dir)
+                    // the cutout says how it went in a file, so a process that dies says nothing at
+                    // all: waiting on that file is what keeps its death out of this one
+                    var waited = 0L
+                    while (waited < CUTOUT_WAIT_MS) {
+                        if (io.github.artcraftandroid.procraft.gallery.CutoutService.status(dir) != null) break
+                        kotlinx.coroutines.delay(CUTOUT_POLL_MS)
+                        waited += CUTOUT_POLL_MS
+                    }
+                    val said = io.github.artcraftandroid.procraft.gallery.CutoutService.status(dir)
+                    if (said != "done") {
+                        val steps = io.github.artcraftandroid.procraft.gallery.CutoutService.trail(dir)
+                        lastCutoutFailure = if (said == null) {
+                            "the cutout stopped at " + (steps.lastOrNull() ?: "nothing at all") + ", after " + steps.size + " steps"
+                        } else {
+                            said.removePrefix("error: ")
+                        }
                         photo.recycle()
                         return@runCatching null
                     }
-                    SubjectPreview(photo, mask, SUBJECT_SIDE, cutSubject(photo, mask, SUBJECT_SIDE, soft = false), soft = false)
+                    val hard = BitmapFactory.decodeFile(java.io.File(dir, io.github.artcraftandroid.procraft.gallery.CutoutService.RESULT_HARD).path)
+                    val other = BitmapFactory.decodeFile(java.io.File(dir, io.github.artcraftandroid.procraft.gallery.CutoutService.RESULT_SOFT).path)
+                    val maskBytes = java.io.File(dir, io.github.artcraftandroid.procraft.gallery.CutoutService.RESULT_MASK).readBytes()
+                    if (hard == null || other == null || maskBytes.size < SUBJECT_SIDE * SUBJECT_SIDE * 4) {
+                        photo.recycle()
+                        return@runCatching null
+                    }
+                    val floats = java.nio.ByteBuffer.wrap(maskBytes).asFloatBuffer()
+                    val mask = FloatArray(SUBJECT_SIDE * SUBJECT_SIDE)
+                    floats.get(mask)
+                    lastCutoutFailure = null
+                    SubjectPreview(photo, mask, SUBJECT_SIDE, hard, soft = false, otherCut = other)
                 }.getOrNull()
             }
             if (made == null) {
-                // a runtime that cannot start says so: it is the app's fault, not the photo's
-                val why = io.github.artcraftandroid.procraft.gallery.SubjectModel.startError
-                message = if (why != null) "The subject model couldn't start on this phone: $why"
+                // the sheet is full screen: it closes so the reason is not left behind it
+                subjectPreview = null
+                val why = lastCutoutFailure ?: io.github.artcraftandroid.procraft.gallery.SubjectModel.startError
+                message = if (why != null) "The cutout failed on this phone: $why"
                 else "This picture's subject couldn't be found."
-                if (why != null) AppLog.e("ProCraft", "the subject model's library did not start", Throwable(why))
+                if (why != null) AppLog.e("ProCraft", "the cutout did not finish: $why")
                 return@launch
             }
             subjectPreview = made
@@ -9580,10 +9618,8 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
     fun setSubjectEdge(soft: Boolean) {
         val shown = subjectPreview ?: return
         if (shown.soft == soft) return
-        viewModelScope.launch {
-            val cut = withContext(Dispatchers.Default) { cutSubject(shown.photo, shown.mask, shown.side, soft) }
-            subjectPreview = SubjectPreview(shown.photo, shown.mask, shown.side, cut, soft)
-        }
+        // both edges were cut once, in the cutout process: the switch is a swap, not another run
+        subjectPreview = SubjectPreview(shown.photo, shown.mask, shown.side, shown.otherCut, soft, shown.cut)
     }
 
     /** Nothing kept: the photo stays as it was, no layer, no undo step. */
@@ -12224,6 +12260,10 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
          * artwork instead of the gallery, so the picture he picked is not lost with the process.
          */
         private const val WAS_IN_ARTWORK = "wasInArtwork"
+
+        /** How long the editor waits for the cutout process, and how often it looks for its news (ms). */
+        private const val CUTOUT_WAIT_MS = 90_000L
+        private const val CUTOUT_POLL_MS = 150L
 
         /** A finished export's check is drawn and shown this long before its card goes (ms, as measured). */
         const val EXPORT_DONE_MS = 450L
