@@ -37,10 +37,14 @@ fun RemoveBackgroundSheet(vm: CanvasViewModel) {
     Dialog(onDismissRequest = { vm.dismissSubject() }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(Modifier.fillMaxSize().background(Color(0xFF101010)).padding(horizontal = 16.dp, vertical = 24.dp)) {
             Row(Modifier.fillMaxWidth().height(56.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    "Remove background", color = Pc.PanelTitle, fontSize = 17.sp, fontWeight = FontWeight.Bold,
-                    maxLines = 1, modifier = Modifier.weight(1f).padding(start = 4.dp),
-                )
+                Column(Modifier.weight(1f).padding(start = 4.dp)) {
+                    Text(
+                        "Remove background", color = Pc.PanelTitle, fontSize = 17.sp, fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                    )
+                    // what state he is in, in words: the cutout is done and can be added, or it is not
+                    Text("Cutout ready", color = Pc.Accent, fontSize = 12.sp, maxLines = 1)
+                }
                 Text(
                     "Cancel", color = Pc.Accent, fontSize = 15.sp, maxLines = 1,
                     modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable { vm.dismissSubject() }.padding(horizontal = 6.dp, vertical = 8.dp),
@@ -48,7 +52,11 @@ fun RemoveBackgroundSheet(vm: CanvasViewModel) {
             }
             Spacer(Modifier.height(8.dp))
             Box(
-                Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0xFF1B1B1B)).padding(10.dp),
+                // the picture is the way on, not a picture to look at: a tap anywhere on it adds the
+                // cutout as a layer, which is what he tried first and what a sheet that shows a result
+                // should do
+                Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0xFF1B1B1B)).padding(10.dp)
+                    .clickable { vm.addSubjectLayer() },
                 contentAlignment = Alignment.Center,
             ) {
                 Image(
@@ -57,7 +65,7 @@ fun RemoveBackgroundSheet(vm: CanvasViewModel) {
                 )
             }
             Spacer(Modifier.height(14.dp))
-            Text("The subject stays, the rest is see-through.", color = Pc.PanelInkDim, fontSize = 13.sp)
+            Text("The subject stays, the rest is see-through. Tap the picture to add it as a layer.", color = Pc.PanelInkDim, fontSize = 13.sp)
             Spacer(Modifier.height(12.dp))
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text("Edge", color = Pc.PanelTitle, fontSize = 15.sp, modifier = Modifier.weight(1f))

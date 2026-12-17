@@ -9539,6 +9539,16 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
     var subjectPreview by mutableStateOf<SubjectPreview?>(null)
         private set
 
+    /** Whether [b] has any pixel at all in it: a cut that kept nothing is a failure, not a result. */
+    private fun hasAnything(b: Bitmap): Boolean {
+        val small = Bitmap.createScaledBitmap(b, 32, 32, true)
+        val pixels = IntArray(32 * 32)
+        small.getPixels(pixels, 0, 32, 0, 0, 32, 32)
+        if (small !== b) small.recycle()
+        for (p in pixels) if ((p ushr 24) and 0xFF > 0) return true
+        return false
+    }
+
     /** Why the cutout last failed, when it did: its own process's reason, or that it never finished. */
     private var lastCutoutFailure: String? = null
 
@@ -9565,6 +9575,7 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
                         ?: return@runCatching null
                     val dir = java.io.File(app.cacheDir, "exports").apply { mkdirs() }
                     io.github.artcraftandroid.procraft.gallery.CutoutService.clear(dir)
+                    message = "Cutting the subject out\u2026"
                     val inFile = java.io.File(dir, "cut-in.png")
                     java.io.FileOutputStream(inFile).use { photo.compress(Bitmap.CompressFormat.PNG, 100, it) }
                     io.github.artcraftandroid.procraft.gallery.CutoutService.start(app, inFile, dir)
@@ -9591,6 +9602,13 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
                     val other = BitmapFactory.decodeFile(java.io.File(dir, io.github.artcraftandroid.procraft.gallery.CutoutService.RESULT_SOFT).path)
                     val maskBytes = java.io.File(dir, io.github.artcraftandroid.procraft.gallery.CutoutService.RESULT_MASK).readBytes()
                     if (hard == null || other == null || maskBytes.size < SUBJECT_SIDE * SUBJECT_SIDE * 4) {
+                        lastCutoutFailure = "the cutout came back unreadable"
+                        photo.recycle()
+                        return@runCatching null
+                    }
+                    // a cut with nothing in it is a failure, not a sheet with an empty picture in it
+                    if (!hasAnything(hard)) {
+                        lastCutoutFailure = "the cutout came back empty: nothing of the photo was kept"
                         photo.recycle()
                         return@runCatching null
                     }
@@ -12262,7 +12280,7 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
         private const val WAS_IN_ARTWORK = "wasInArtwork"
 
         /** How long the editor waits for the cutout process, and how often it looks for its news (ms). */
-        private const val CUTOUT_WAIT_MS = 90_000L
+        private const val CUTOUT_WAIT_MS = 20_000L
         private const val CUTOUT_POLL_MS = 150L
 
         /** A finished export's check is drawn and shown this long before its card goes (ms, as measured). */
