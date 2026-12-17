@@ -131,6 +131,13 @@ private const val EDIT_SNAP = 16f
  */
 private const val NUMBERED_FILL_THRESHOLD = 0.05f
 
+/**
+ * How many pixels of clean paper make a shape rather than a crumb, when a page looks for the shapes
+ * its ink reading left no cell of: the same size the split calls a speck, at a picture the size of
+ * the pages (a twentieth of a percent of it).
+ */
+private const val BARE_SHAPE = 300
+
 /** The name the core gives a fill's undo step (see crates/core/src/pour.rs): a numbered shape's fill is one. */
 private const val FILL_STEP_NAME = "ColorDrop"
 
@@ -5934,17 +5941,24 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
         val pw = iw / block
         val ph = ih / block
         if (pw < 8 || ph < 8) return null
+        // every pixel's own tone first, then the page's grid from it: the grid keeps the darkest
+        // pixel of each cell, and the pixels themselves are what tell a shape one cell wide from
+        // the line round it
+        val tone = IntArray(iw * ih)
+        for (i in px.indices) {
+            val c = px[i]
+            val a = (c ushr 24) and 0xFF
+            val l = (((c shr 16) and 0xFF) * 299 + ((c shr 8) and 0xFF) * 587 + (c and 0xFF) * 114) / 1000
+            // clear paper is white
+            tone[i] = (l * a + 255 * (255 - a)) / 255
+        }
         val lum = IntArray(pw * ph)
         for (y in 0 until ph) {
             for (x in 0 until pw) {
                 var low = 255
                 for (dy in 0 until block) {
                     for (dx in 0 until block) {
-                        val c = px[(y * block + dy) * iw + x * block + dx]
-                        val a = (c ushr 24) and 0xFF
-                        val l = (((c shr 16) and 0xFF) * 299 + ((c shr 8) and 0xFF) * 587 + (c and 0xFF) * 114) / 1000
-                        // clear paper is white
-                        val v = (l * a + 255 * (255 - a)) / 255
+                        val v = tone[(y * block + dy) * iw + x * block + dx]
                         if (v < low) low = v
                     }
                 }
@@ -5960,7 +5974,65 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
         numberedPlace = NumberedPlace(block, scale, ((info.width.toInt() - sw) / 2).toFloat(), ((info.height.toInt() - sh) / 2).toFloat())
         // a template that brought its own colours is numbered in them; every other page is
         // numbered exactly as it always was
-        return NumberedPage.from(pw, ph, lum, touch = if (block >= 4) 5 else 18 / block, templateColours = colours)
+        return NumberedPage.from(
+            pw, ph, lum,
+            touch = if (block >= 4) 5 else 18 / block,
+            templateColours = colours,
+            seeds = bareShapes(tone, iw, ih, pw, ph, block, lum),
+        )
+    }
+
+    /**
+     * The cells of shapes the ink reading leaves no cell of: a clean area of the drawing's own paper
+     * (a tone of 242 or more, which is no ink a fill would stop at) that no cell of the page is
+     * paper for, big enough to be a shape, and not the sheet the page is printed on. The page reads
+     * its lines at the fill's own darkness, and a shape one cell wide is then line on every side of
+     * it; read at the picture's own resolution that shape is plain, and it is given its own cell
+     * here so it keeps a number. Nothing else about the page changes.
+     */
+    private fun bareShapes(
+        tone: IntArray,
+        iw: Int,
+        ih: Int,
+        pw: Int,
+        ph: Int,
+        block: Int,
+        grid: IntArray,
+    ): IntArray {
+        val clean = BooleanArray(iw * ih) { tone[it] >= Numbering.INK }
+        val seen = BooleanArray(iw * ih)
+        val stack = IntArray(iw * ih)
+        val found = LinkedHashSet<Int>()
+        for (start in 0 until iw * ih) {
+            if (!clean[start] || seen[start]) continue
+            var head = 0
+            var tail = 0
+            stack[tail++] = start
+            seen[start] = true
+            var area = 0
+            var onEdge = false
+            var coversPaper = false
+            var home = -1
+            while (head < tail) {
+                val i = stack[head++]
+                area += 1
+                val x = i % iw
+                val y = i / iw
+                if (x == 0 || y == 0 || x + 1 == iw || y + 1 == ih) onEdge = true
+                val cell = (y / block) * pw + (x / block)
+                if (cell in grid.indices) {
+                    if (grid[cell] > Numbering.INK) coversPaper = true else if (home < 0) home = cell
+                }
+                if (x > 0 && clean[i - 1] && !seen[i - 1]) { seen[i - 1] = true; stack[tail++] = i - 1 }
+                if (x + 1 < iw && clean[i + 1] && !seen[i + 1]) { seen[i + 1] = true; stack[tail++] = i + 1 }
+                if (y > 0 && clean[i - iw] && !seen[i - iw]) { seen[i - iw] = true; stack[tail++] = i - iw }
+                if (y + 1 < ih && clean[i + iw] && !seen[i + iw]) { seen[i + iw] = true; stack[tail++] = i + iw }
+            }
+            if (onEdge || coversPaper || home < 0) continue
+            if (area < BARE_SHAPE) continue
+            found.add(home)
+        }
+        return found.toIntArray()
     }
 
     /** Canvas pixels to a page pixel: how many canvas pixels one page pixel is. */

@@ -191,6 +191,12 @@ class NumberedPage(
             luminance: IntArray,
             touch: Int = 5,
             templateColours: TemplateColours? = null,
+            /**
+             * Cells a shape of the drawing is known to stand on and the ink reading above leaves no
+             * cell of: see [Numbering.split]'s seeds. The page's caller finds them at the picture's
+             * own resolution, so a shape one cell wide still gets a number.
+             */
+            seeds: IntArray = IntArray(0),
         ): NumberedPage {
             // every page the app numbers seals: its gaps closed by 2 cells and its enclosed shapes
             // kept, so a pupil, a nostril or a petal the drawing closed off is a shape of its own and
@@ -200,7 +206,7 @@ class NumberedPage(
             // renumbered.
             val page = Numbering.split(
                 width, height, luminance, touch = touch,
-                enclosed = true, close = GAP_CLOSE,
+                enclosed = true, close = GAP_CLOSE, seeds = seeds,
             )
             val mapped = templateColours != null &&
                 templateColours.width == width && templateColours.height == height

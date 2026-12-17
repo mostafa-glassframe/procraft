@@ -117,11 +117,20 @@ object Numbering {
          * colour and the drawing's gap would otherwise leave it paper.
          */
         close: Int = 0,
+        /**
+         * Cells a shape of its own is known to stand on: a clean area of the drawing's paper that
+         * the ink reading above leaves no cell of. Each one is paper whatever its neighbours read,
+         * and is never folded away as a speck, so a shape the drawing has and the page would skip
+         * keeps a number of its own. The page's own caller finds them at the picture's resolution,
+         * where a shape one cell wide is still a shape.
+         */
+        seeds: IntArray = IntArray(0),
     ): Page {
         val n = width * height
         var mask = BooleanArray(n)
         for (i in 0 until n) mask[i] = luminance[i] > ink
         if (close > 0) mask = closeGaps(mask, width, height, close)
+        for (s in seeds) if (s in 0 until n) mask[s] = true
         val paper = mask
 
         // one label per joined patch of paper: two passes of union-find over four neighbours
@@ -204,8 +213,10 @@ object Numbering {
             }
         }
         val wide = HashMap<Int, HashMap<Int, HashMap<Int, Int>>>()
+        val seeded = HashSet<Int>()
+        for (s in seeds) if (s in 0 until n && labels[s] != 0) seeded.add(labels[s])
         repeat(6) {
-            val small = live.entries.filter { it.value < speck && it.key !in border }.map { it.key }
+            val small = live.entries.filter { it.value < speck && it.key !in border && it.key !in seeded }.map { it.key }
             if (small.isEmpty()) return@repeat
             val near = nearMap(labels, width, height, touch)
             for (l in small) {
