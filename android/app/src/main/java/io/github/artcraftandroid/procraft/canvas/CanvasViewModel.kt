@@ -9589,12 +9589,17 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
             val uri = withContext(Dispatchers.IO) {
                 runCatching {
                     val app = getApplication<Application>()
-                    val file = java.io.File(app.cacheDir, "subject.png")
+                    // under the one folder the FileProvider is configured to hand out (cache/exports):
+                    // written at the cache root, getUriForFile threw and the layer was never added
+                    val dir = java.io.File(app.cacheDir, "exports").apply { mkdirs() }
+                    val file = java.io.File(dir, "subject.png")
                     java.io.FileOutputStream(file).use { out -> shown.cut.compress(Bitmap.CompressFormat.PNG, 100, out) }
                     androidx.core.content.FileProvider.getUriForFile(app, app.packageName + ".files", file)
                 }.getOrNull()
             }
             if (uri == null) {
+                // the sheet is full screen: it closes so the reason is not left behind it
+                subjectPreview = null
                 message = "The subject couldn't be kept."
                 return@launch
             }
@@ -9654,12 +9659,16 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
             val kept = withContext(Dispatchers.IO) {
                 runCatching {
                     val app = getApplication<Application>()
-                    val file = java.io.File(app.cacheDir, "upscaled.png")
+                    // the same folder the FileProvider hands out, for the same reason
+                    val dir = java.io.File(app.cacheDir, "exports").apply { mkdirs() }
+                    val file = java.io.File(dir, "upscaled.png")
                     java.io.FileOutputStream(file).use { out -> shown.scaled.compress(Bitmap.CompressFormat.PNG, 100, out) }
                     androidx.core.content.FileProvider.getUriForFile(app, app.packageName + ".files", file)
                 }.getOrNull()
             }
             if (kept == null) {
+                // the sheet is full screen: it closes so the reason is not left behind it
+                upscalePreview = null
                 message = "The bigger picture couldn't be kept."
                 return@launch
             }
