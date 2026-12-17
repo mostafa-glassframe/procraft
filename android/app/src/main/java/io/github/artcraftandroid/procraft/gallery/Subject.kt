@@ -101,130 +101,18 @@ object SubjectModel {
     }.getOrNull()
 }
 
-/** A box mean over [a], [r] to each side, the edges repeating: the only blur this uses. */
-private fun boxAlpha(a: FloatArray, w: Int, h: Int, r: Int): FloatArray {
-    val k = 2 * r + 1
-    val rows = FloatArray(w * h)
-    for (y in 0 until h) {
-        var sum = 0f
-        for (i in -r..r) sum += a[y * w + i.coerceIn(0, w - 1)]
-        for (x in 0 until w) {
-            rows[y * w + x] = sum / k
-            sum += a[y * w + (x + r + 1).coerceIn(0, w - 1)] - a[y * w + (x - r).coerceIn(0, w - 1)]
-        }
-    }
-    val out = FloatArray(w * h)
-    for (x in 0 until w) {
-        var sum = 0f
-        for (i in -r..r) sum += rows[i.coerceIn(0, h - 1) * w + x]
-        for (y in 0 until h) {
-            out[y * w + x] = sum / k
-            sum += rows[(y + r + 1).coerceIn(0, h - 1) * w + x] - rows[(y - r).coerceIn(0, h - 1) * w + x]
-        }
-    }
-    return out
-}
-
-/** [p], refined as a guided filter of the guide [i] would refine it: box means only, no Gaussians. */
-private fun guidedAlpha(i: FloatArray, p: FloatArray, w: Int, h: Int, r: Int, eps: Float): FloatArray {
-    val mi = boxAlpha(i, w, h, r)
-    val mp = boxAlpha(p, w, h, r)
-    val mii = FloatArray(w * h).also { sq -> for (k in i.indices) sq[k] = i[k] * i[k] }.let { boxAlpha(it, w, h, r) }
-    val mip = FloatArray(w * h).also { both -> for (k in i.indices) both[k] = i[k] * p[k] }.let { boxAlpha(it, w, h, r) }
-    val a = FloatArray(w * h)
-    val b = FloatArray(w * h)
-    for (k in i.indices) {
-        val variance = mii[k] - mi[k] * mi[k]
-        val covariance = mip[k] - mi[k] * mp[k]
-        a[k] = covariance / (variance + eps)
-        b[k] = mp[k] - a[k] * mi[k]
-    }
-    val ma = boxAlpha(a, w, h, r)
-    val mb = boxAlpha(b, w, h, r)
-    val out = FloatArray(w * h)
-    for (k in i.indices) out[k] = ma[k] * i[k] + mb[k]
-    return out
-}
-
-/** [a] with only the largest connected part of what is in front kept: the subject, not its litter. */
-private fun keepLargest(a: FloatArray, w: Int, h: Int): FloatArray {
-    val label = IntArray(w * h)
-    val stack = IntArray(w * h)
-    var marks = 0
-    var best = 0
-    var bestSize = 0
-    for (start in a.indices) {
-        if (a[start] < 0.5f || label[start] != 0) continue
-        marks++
-        var top = 0
-        stack[top++] = start
-        label[start] = marks
-        var size = 0
-        while (top > 0) {
-            val at = stack[--top]
-            size++
-            val y = at / w
-            val x = at % w
-            for (dy in -1..1) {
-                for (dx in -1..1) {
-                    val ny = y + dy
-                    val nx = x + dx
-                    if (ny < 0 || nx < 0 || ny >= h || nx >= w) continue
-                    val n = ny * w + nx
-                    if (a[n] >= 0.5f && label[n] == 0) {
-                        label[n] = marks
-                        stack[top++] = n
-                    }
-                }
-            }
-        }
-        if (size > bestSize) {
-            bestSize = size
-            best = marks
-        }
-    }
-    if (best == 0) return FloatArray(w * h)
-    val out = FloatArray(w * h)
-    for (k in a.indices) if (label[k] == best) out[k] = a[k]
-    return out
-}
-
 /**
  * [photo]'s subject cut out: its pixels with the mask's alpha, at the photo's own size. [soft] keeps
  * the refined edge as it is (about a pixel of feather); not [soft] is a clean cut, half and a pixel
- * of anti-alias, with no halo.
+ * of anti-alias, with no halo. The work itself is in [SubjectCut], off Android so it can be run and
+ * measured on its own.
  */
 fun cutSubject(photo: Bitmap, mask: FloatArray, side: Int, soft: Boolean): Bitmap {
     val w = photo.width
     val h = photo.height
     val pixels = IntArray(w * h)
     photo.getPixels(pixels, 0, w, 0, 0, w, h)
-    // the mask at the photo's own size
-    var alpha = FloatArray(w * h)
-    for (y in 0 until h) {
-        val my = (y.toLong() * side / h).toInt().coerceIn(0, side - 1)
-        for (x in 0 until w) {
-            val mx = (x.toLong() * side / w).toInt().coerceIn(0, side - 1)
-            alpha[y * w + x] = mask[my * side + mx]
-        }
-    }
-    // refined against the photo's own luma, so the edge lands on the real edge
-    val luma = FloatArray(w * h)
-    for (i in pixels.indices) {
-        val p = pixels[i]
-        luma[i] = (0.2126f * ((p shr 16) and 0xFF) + 0.7152f * ((p shr 8) and 0xFF) + 0.0722f * (p and 0xFF)) / 255f
-    }
-    alpha = guidedAlpha(luma, alpha, w, h, 8, 1e-3f)
-    alpha = keepLargest(alpha, w, h)
-    if (!soft) {
-        for (i in alpha.indices) alpha[i] = if (alpha[i] >= 0.5f) 1f else 0f
-    }
-    alpha = boxAlpha(alpha, w, h, 1)
-    val out = IntArray(w * h)
-    for (i in out.indices) {
-        val a = (alpha[i].coerceIn(0f, 1f) * 255f).toInt()
-        out[i] = if (a <= 0) 0 else (pixels[i] and 0x00FFFFFF) or (a shl 24)
-    }
+    val out = SubjectCut.cutPixels(pixels, w, h, mask, side, soft)
     return Bitmap.createBitmap(out, w, h, Bitmap.Config.ARGB_8888)
 }
 

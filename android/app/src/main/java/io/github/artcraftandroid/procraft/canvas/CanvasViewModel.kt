@@ -361,6 +361,12 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
 
     private val interfacePrefs = app.getSharedPreferences("interface", android.content.Context.MODE_PRIVATE)
 
+    init {
+        // the artwork he was in when the app last went out of sight: opened again on the way in, so a
+        // process the system ended behind the photo picker comes back to the drawing, not the gallery
+        if (interfacePrefs.getBoolean(WAS_IN_ARTWORK, false)) openMostRecent()
+    }
+
     /** Whether the size and opacity side bar shows, kept with the interface settings. */
     var showSideBar by mutableStateOf(interfacePrefs.getBoolean(SHOW_SIDE_BAR, true))
         private set
@@ -4558,6 +4564,7 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
         artworkDir = null
         panel = Panel.NONE
         screen = Screen.GALLERY
+        interfacePrefs.edit().putBoolean(WAS_IN_ARTWORK, false).apply()
         forgetReference()
         closingSaves.incrementAndGet()
         viewModelScope.launch {
@@ -4876,6 +4883,8 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun start(s: CanvasSession, dir: File, brushesLoaded: Boolean = false) {
+        // what the next start reads: a run the system ended while he was in here comes back to it
+        interfacePrefs.edit().putBoolean(WAS_IN_ARTWORK, true).apply()
         // Gradient Map maps by the library
         s.useGradients(gradientLibrary)
         // the canvas's colours are P3 or sRGB numbers: the colour panel and swatches follow
@@ -12208,6 +12217,13 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
          * the layer it comes in on is called this, which is how [insertedPicture] knows it.
          */
         const val INSERTED_IMAGE_NAME = "Inserted Image"
+
+        /**
+         * Whether the app was in an artwork when it last went out of sight: a run the system ended
+         * while it was away (a photo picker in front, the phone short of memory) comes back into that
+         * artwork instead of the gallery, so the picture he picked is not lost with the process.
+         */
+        private const val WAS_IN_ARTWORK = "wasInArtwork"
 
         /** A finished export's check is drawn and shown this long before its card goes (ms, as measured). */
         const val EXPORT_DONE_MS = 450L
