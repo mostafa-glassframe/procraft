@@ -45,8 +45,26 @@ object SubjectModel {
         }
     }
 
+    /**
+     * Why the model last failed to start, when it did: an old runtime on a new phone refuses its
+     * own library, and that is a different thing to tell him from a photo whose subject was not
+     * found. Null once it has started.
+     */
+    @Volatile
+    var startError: String? = null
+        private set
+
     /** [photo]'s subject as a mask, [SUBJECT_SIDE] square, row by row; null where the model could not run. */
     fun mask(assets: android.content.res.AssetManager, photo: Bitmap): FloatArray? = runCatching {
+        // the session first, on its own: a runtime that cannot start is said plainly, not reported
+        // as a photo with no subject in it
+        val ort = try {
+            session(assets)
+        } catch (e: Throwable) {
+            startError = e.toString()
+            return@runCatching null
+        }
+        startError = null
         val small = Bitmap.createScaledBitmap(photo, SUBJECT_SIDE, SUBJECT_SIDE, true)
         val plane = SUBJECT_SIDE * SUBJECT_SIDE
         val pixels = IntArray(plane)
@@ -62,7 +80,6 @@ object SubjectModel {
                 input.put(c * plane + i, (v - means[c]) / spreads[c])
             }
         }
-        val ort = session(assets)
         val shape = longArrayOf(1, 3, SUBJECT_SIDE.toLong(), SUBJECT_SIDE.toLong())
         OnnxTensor.createTensor(OrtEnvironment.getEnvironment(), input, shape).use { tensor ->
             ort.run(mapOf(ort.inputNames.first() to tensor)).use { out ->

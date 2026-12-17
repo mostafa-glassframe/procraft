@@ -9556,7 +9556,11 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
                 }.getOrNull()
             }
             if (made == null) {
-                message = "This picture's subject couldn't be found."
+                // a runtime that cannot start says so: it is the app's fault, not the photo's
+                val why = io.github.artcraftandroid.procraft.gallery.SubjectModel.startError
+                message = if (why != null) "The subject model couldn't start on this phone: $why"
+                else "This picture's subject couldn't be found."
+                if (why != null) AppLog.e("ProCraft", "the subject model's library did not start", Throwable(why))
                 return@launch
             }
             subjectPreview = made
